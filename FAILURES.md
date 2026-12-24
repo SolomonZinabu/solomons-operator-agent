@@ -55,3 +55,20 @@ level is still protected (outbox keys), so the worst case is a duplicate
 deferred/handled answer, never a duplicate send. The live run runs under a
 crash supervisor; full event-map persistence is a post-run fix if the platform
 restarts us.
+
+## 6. The server's registry path (caught by the smoke test, before any live run)
+
+**Symptom.** First `npm run smoke` run: the server never came up — `ENOENT:
+market/registries/rules.json`.
+
+**Cause.** `server.ts` computed the rules path as `src/../registries/`, i.e.
+the repo root — but the registries live under `src/registries/`. The test
+suite always reached them through `import.meta.url`, so the wrong path never
+surfaced: **the HTTP server had never actually booted until the smoke test
+ran.**
+
+**Fix.** Path corrected; `scripts/smoke.mts` (6 checks over real HTTP:
+tools/list, describe strings, run_id/event_id idempotency, registry-priced
+reply, status, stop) is now the pre-run green gate — it runs before any live
+attempt. The second lesson: tools being tested is not the same as the server
+being runnable; boot the real wire before you need it.

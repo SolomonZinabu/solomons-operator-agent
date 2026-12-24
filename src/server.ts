@@ -9,9 +9,11 @@ import { ContractTools } from "./contract/tools.js";
 import { defaultDispatch } from "./agents/dispatch.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dataDir = join(here, "..", "data");
+// DATA_DIR lets the smoke test run the real server against a temp dir without
+// touching live-run state; the live run uses the default data/.
+const dataDir = process.env.DATA_DIR ?? join(here, "..", "data");
 mkdirSync(dataDir, { recursive: true });
-const rulesPath = join(here, "..", "registries", "rules.json");
+const rulesPath = join(here, "registries", "rules.json");   // src/registries — smoke test caught the old ../ path
 const tools = new ContractTools(dataDir, rulesPath, defaultDispatch);
 
 const TOOL_DEFS = [
