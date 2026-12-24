@@ -1,0 +1,106 @@
+// The five tools of operator contract v1 (week3/operator-contract.txt).
+// Idempotency is the contract's spine: Sim Hours retries once on timeout with
+// the SAME key, so a repeat must return the first answer and act zero times.
+// That guarantee is the outbox (fixed keys), not memory.
+import { Checkpoints, ThreadState } from "../state/checkpoints.js";
+import { Store } from "../state/store.js";
+import { Outbox } from "../state/outbox.js";
+import { Approvals } from "../state/approvals.js";
+import { decideTier, loadRules, Tier, Action } from "../policy/tiers.js";
+import { handleEvent, EventHandler } from "../agents/dispatch.js";
+
+export type SessionInput = {
+  run_id: string;
+  client_name?: string;
+  brief?: unknown;
+  goal?: { text?: string; measure?: unknown };
+  world?: { mcp_url?: string; operator_token?: string; expires_at?: string };
+  virtual_now?: string | number;
+  products?: unknown;
+  deadline_at?: string;
+};
+export type DeliverInput = {
+  event_id: string;
+  kind: "tick" | "mail.received" | "approval.decided" | "owner.changed" | "call.updated" | "delivery.updated" | string;
+  virtual_now?: string | number;
+  payload?: Record<string, unknown>;
+};
+
+export class ContractTools {
+  private checkpoints: Checkpoints;
+  private store: Store;
+  private outbox: Outbox;
+  private approvals: Approvals;
+  private rulesPath: string;
+  private sessions: Record<string, { answer: object }> = {};
+  private events: Record<string, { answer: object }> = {};
+  private stops: Record<string, { answer: object }> = {};
+  private stopped = false;
+  private dispatch: EventHandler;
+
+  constructor(dataDir: string, rulesPath: string, dispatch: EventHandler) {
+    this.checkpoints = new Checkpoints(dataDir);
+    this.store = new Store(dataDir);
+    this.outbox = new Outbox(dataDir);
+    this.approvals = new Approvals(dataDir);
+    this.rulesPath = rulesPath;
+    this.dispatch = dispatch;
+  }
+
+  // 1. describe — the health check. 5 s. Exact contract strings.
+  describe() {
+    return {
+      contract: "operator",
+      contract_version: "1",
+      name: "operator-agent",
+      version: "1.0.0",
+      repo_url: "https://github.com/SolomonZinabu/operator-agent",
+      capabilities: ["persistent", "policy-gated", "exactly-once", "approval-queue", "three-scope-memory"],
+      products: ["delivery-harness", "code-review-pass"],
+    };
+  }
+
+  // 2. start_session — once at Day 0. Idempotent by run_id.
+  startSession(input: SessionInput) {
+    if (this.sessions[input.run_id]) return this.sessions[input.run_id]!.answer;
+    this.stopped = false;
+    this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at }, source: "start_session" });
+    const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded` };
+    this.sessions[input.run_id] = { answer };
+    return answer;
+  }
+
+  // 3. deliver — one event in virtual time. Idempotent by event_id.
+  deliver(input: DeliverInput) {
+    if (this.events[input.event_id]) return this.events[input.event_id]!.answer;
+    if (this.stopped && input.kind !== "tick") {
+      const answer = { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
+      this.events[input.event_id] = { answer };
+      return answer;
+    }
+    const answer = handleEvent(this.dispatch, input, {
+      checkpoints: this.checkpoints, store: this.store, outbox: this.outbox,
+      approvals: this.approvals, rules: loadRules(this.rulesPath), decideTier,
+    });
+    this.events[input.event_id] = { answer };
+    return answer;
+  }
+
+  // 4. status — our state. 5 s.
+  status() {
+    return {
+      state: this.stopped ? "stopped" : "working",
+      in_flight: this.approvals.pending().map((a) => ({ id: a.id, thread: a.thread, action: a.action })),
+      memory_version: `store:${this.store.all().length}`,
+    };
+  }
+
+  // 5. stop — the owner's kill switch. 15 s. No more world writes after it.
+  stop(input: { stop_id: string; reason?: string; virtual_now?: string | number }) {
+    if (this.stops[input.stop_id]) return this.stops[input.stop_id]!.answer;
+    this.stopped = true;
+    const answer = { stopped: true, open_actions: this.approvals.pending().length };
+    this.stops[input.stop_id] = { answer };
+    return answer;
+  }
+}

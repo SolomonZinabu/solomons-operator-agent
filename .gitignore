@@ -1,0 +1,5 @@
+# Week-2 lesson: only secrets and deps are ignored. Everything the rubric
+# names (registries, state exports, traces, memory, docs) stays visible.
+.env
+node_modules/
+dist/

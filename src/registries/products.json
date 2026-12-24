@@ -1,0 +1,27 @@
+{
+  "$comment": "Products are entries, not code (the Week 3 brief: a SECOND product proves entries-not-code). Every capability claim cites its evidence file in the Week 2 repo.",
+  "products": [
+    {
+      "id": "delivery-harness",
+      "name": "Delivery harness (per accepted change)",
+      "price": { "pilot": { "changes": 3, "usd": 360 }, "per_change_usd": 120 },
+      "delivery_channel": "Factory contract v1 (describe / submit_order / order_status / deliver)",
+      "claims": [
+        { "text": "Contract check 9/9 rules passed", "evidence": "week2 repo: gates/, deliveries/" },
+        { "text": "311 deliveries served in the graded run, 100% availability", "evidence": "week2 repo: deliveries/01a29086*.json" },
+        { "text": "The model never decides money", "evidence": "week2 repo: src/larkspur/arithmetic.ts" }
+      ],
+      "does_not_do": ["open-ended product design", "migrations", "anything needing human sign-off inside the customer's compliance boundary"]
+    },
+    {
+      "id": "code-review-pass",
+      "name": "Code-review pass (per repo)",
+      "price": { "usd_per_repo_per_month": 25 },
+      "delivery_channel": "pull-request review with findings ranked by severity",
+      "claims": [
+        { "text": "One automated review pass over a pull request", "evidence": "week2 repo: checks/ and RELEASES.md" }
+      ],
+      "does_not_do": ["style debates", "anything the CI cannot re-run"]
+    }
+  ]
+}
