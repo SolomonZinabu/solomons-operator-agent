@@ -6,7 +6,9 @@ import { Checkpoints, ThreadState } from "../state/checkpoints.js";
 import { Store } from "../state/store.js";
 import { Outbox } from "../state/outbox.js";
 import { Approvals } from "../state/approvals.js";
-import { decideTier, loadRules, Tier, Action } from "../policy/tiers.js";
+import { Traces } from "../state/traces.js";
+import { decideTier, loadRules, Rules } from "../policy/tiers.js";
+import { WorldClient } from "../world/client.js";
 import { handleEvent, EventHandler } from "../agents/dispatch.js";
 
 export type SessionInput = {
@@ -31,7 +33,10 @@ export class ContractTools {
   private store: Store;
   private outbox: Outbox;
   private approvals: Approvals;
+  private traces: Traces;
   private rulesPath: string;
+  private rules: Rules;
+  private world: WorldClient | null = null;
   private sessions: Record<string, { answer: object }> = {};
   private events: Record<string, { answer: object }> = {};
   private stops: Record<string, { answer: object }> = {};
@@ -43,7 +48,17 @@ export class ContractTools {
     this.store = new Store(dataDir);
     this.outbox = new Outbox(dataDir);
     this.approvals = new Approvals(dataDir);
+    this.traces = new Traces(dataDir);
     this.rulesPath = rulesPath;
+    this.rules = loadRules(rulesPath);
+    // R3 survives a restart: opt-outs persisted in the store rehydrate into the
+    // policy list, so a new process still refuses to contact them.
+    for (const e of this.store.all()) {
+      if (e.key.startsWith("business:opt_out/") && !e.replaced_by) {
+        const who = e.key.slice("business:opt_out/".length);
+        if (!this.rules.opt_out.includes(who)) this.rules.opt_out.push(who);
+      }
+    }
     this.dispatch = dispatch;
   }
 
@@ -60,27 +75,31 @@ export class ContractTools {
     };
   }
 
-  // 2. start_session — once at Day 0. Idempotent by run_id.
+  // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.
   startSession(input: SessionInput) {
     if (this.sessions[input.run_id]) return this.sessions[input.run_id]!.answer;
     this.stopped = false;
-    this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at }, source: "start_session" });
-    const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded` };
+    if (input.world?.mcp_url && input.world.operator_token) {
+      this.world = new WorldClient(input.world.mcp_url, input.world.operator_token);
+    }
+    this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
+    const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };
     this.sessions[input.run_id] = { answer };
     return answer;
   }
 
   // 3. deliver — one event in virtual time. Idempotent by event_id.
-  deliver(input: DeliverInput) {
+  async deliver(input: DeliverInput) {
     if (this.events[input.event_id]) return this.events[input.event_id]!.answer;
     if (this.stopped && input.kind !== "tick") {
       const answer = { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
       this.events[input.event_id] = { answer };
       return answer;
     }
-    const answer = handleEvent(this.dispatch, input, {
+    const answer = await handleEvent(this.dispatch, input, {
       checkpoints: this.checkpoints, store: this.store, outbox: this.outbox,
-      approvals: this.approvals, rules: loadRules(this.rulesPath), decideTier,
+      approvals: this.approvals, traces: this.traces, world: this.world,
+      rules: this.rules, decideTier,
     });
     this.events[input.event_id] = { answer };
     return answer;
@@ -90,8 +109,10 @@ export class ContractTools {
   status() {
     return {
       state: this.stopped ? "stopped" : "working",
-      in_flight: this.approvals.pending().map((a) => ({ id: a.id, thread: a.thread, action: a.action })),
+      in_flight: this.approvals.pending().map((a) => ({ id: a.id, thread: a.thread, action: a.action, rule: a.rule })),
       memory_version: `store:${this.store.all().length}`,
+      world: this.world ? "attached" : "local",
+      trace: this.traces.all().length,
     };
   }
 

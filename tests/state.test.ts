@@ -50,11 +50,11 @@ test("store: a newer fact replaces, the older one stays in history; forget wipes
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("runAction: wait tier enqueues exactly one approval (the interrupt trap)", () => {
+test("runAction: wait tier enqueues exactly one approval (the interrupt trap)", async () => {
   const dir = mkDir();
   const ctx = { checkpoints: new Checkpoints(dir), store: new Store(dir), outbox: new Outbox(dir), approvals: new Approvals(dir), rules, decideTier: (a: any) => (a.kind === "discount" ? "wait" : "act") } as never;
-  const r1 = runAction({ kind: "discount", to: "bramble" }, "15% off, 288 USD", ctx, "prospect:bramble");
-  const r2 = runAction({ kind: "discount", to: "bramble" }, "15% off, 288 USD", ctx, "prospect:bramble");
+  const r1 = await runAction({ kind: "discount", to: "bramble" }, "15% off, 288 USD", ctx, "prospect:bramble");
+  const r2 = await runAction({ kind: "discount", to: "bramble" }, "15% off, 288 USD", ctx, "prospect:bramble");
   assert.equal(r1.tier, "wait");
   assert.equal(r1.ran, false);
   assert.equal(r2.ran, false);
@@ -64,10 +64,10 @@ test("runAction: wait tier enqueues exactly one approval (the interrupt trap)", 
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("runAction: never tier blocks outright", () => {
+test("runAction: never tier blocks outright", async () => {
   const dir = mkDir();
   const ctx = { checkpoints: new Checkpoints(dir), store: new Store(dir), outbox: new Outbox(dir), approvals: new Approvals(dir), rules, decideTier: () => "never" } as never;
-  const r = runAction({ kind: "send_reply", to: "petra" }, "hello", ctx, "prospect:petra");
+  const r = await runAction({ kind: "send_reply", to: "petra" }, "hello", ctx, "prospect:petra");
   assert.equal(r.ran, false);
   assert.equal((ctx.approvals as Approvals).pending().length, 0);  // never enqueues nothing
   rmSync(dir, { recursive: true, force: true });

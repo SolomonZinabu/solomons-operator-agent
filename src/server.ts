@@ -41,16 +41,22 @@ createServer((req, res) => {
     if (method === "tools/call") {
       const name = String(params.name ?? "");
       const args = params.arguments ?? {};
-      try {
-        if (name === "describe") return reply({ content: [{ type: "text", text: JSON.stringify(tools.describe()) }] });
-        if (name === "start_session") return reply({ content: [{ type: "text", text: JSON.stringify(tools.startSession(args as never)) }] });
-        if (name === "deliver") return reply({ content: [{ type: "text", text: JSON.stringify(tools.deliver(args as never)) }] });
-        if (name === "status") return reply({ content: [{ type: "text", text: JSON.stringify(tools.status()) }] });
-        if (name === "stop") return reply({ content: [{ type: "text", text: JSON.stringify(tools.stop(args as never)) }] });
-        return reply({ content: [{ type: "text", text: JSON.stringify({ error: `unknown tool ${name}` }) }], isError: true });
-      } catch (e) {
-        return reply({ content: [{ type: "text", text: JSON.stringify({ error: String(e) }) }], isError: true });
-      }
+      // deliver can await a world send, so the handler is async.
+      void (async () => {
+        try {
+          let result: unknown;
+          if (name === "describe") result = tools.describe();
+          else if (name === "start_session") result = tools.startSession(args as never);
+          else if (name === "deliver") result = await tools.deliver(args as never);
+          else if (name === "status") result = tools.status();
+          else if (name === "stop") result = tools.stop(args as never);
+          else return reply({ content: [{ type: "text", text: JSON.stringify({ error: `unknown tool ${name}` }) }], isError: true });
+          reply({ content: [{ type: "text", text: JSON.stringify(result) }] });
+        } catch (e) {
+          reply({ content: [{ type: "text", text: JSON.stringify({ error: String(e) }) }], isError: true });
+        }
+      })();
+      return;
     }
     res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id ?? null, error: { code: -32601, message: `method not found: ${method}` } }));
   });

@@ -28,4 +28,8 @@ export class Checkpoints {
   get(thread: string): ThreadState | undefined {
     return this.load()[thread];
   }
+  /** Every thread's current state — owner.changed unpins them all. */
+  all(): ThreadState[] {
+    return Object.values(this.load());
+  }
 }

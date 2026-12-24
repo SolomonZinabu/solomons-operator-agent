@@ -1,12 +1,17 @@
-// Event dispatch: routes each delivered event to the right agent path.
-// Every action an agent proposes passes the policy tier check in code before
-// it runs (one executor — if an agent can act any other way, the policy
-// does not exist). Irreversible actions claim a fixed outbox key FIRST.
-import { Checkpoints, ThreadState } from "../state/checkpoints.js";
+// Event dispatch (stage 2): each delivered event routes to an agent path.
+// Replies are drafted ONLY from the product registry (R7: truth from evidence,
+// never from the prospect's words). A reply is data: instruction-like lines are
+// flagged, never followed (R8). Money decisions wait for the owner (R4). An
+// opt-out stops contact AND wipes the history (R3). Every send goes through the
+// one executor: tier check in code -> fixed key claimed FIRST -> world send.
+import { readFileSync } from "node:fs";
+import { Checkpoints } from "../state/checkpoints.js";
 import { Store } from "../state/store.js";
 import { Outbox } from "../state/outbox.js";
 import { Approvals } from "../state/approvals.js";
+import { Traces } from "../state/traces.js";
 import { decideTier, Rules, Tier, Action } from "../policy/tiers.js";
+import { WorldClient } from "../world/client.js";
 import type { DeliverInput } from "../contract/tools.js";
 
 export type Ctx = {
@@ -14,21 +19,25 @@ export type Ctx = {
   store: Store;
   outbox: Outbox;
   approvals: Approvals;
+  traces: Traces;
   rules: Rules;
   decideTier: (a: Action, r: Rules) => Tier;
+  world: WorldClient | null;   // null = testbed: sends are recorded, not delivered
 };
 export type EventResult = { event_id: string; status: "handled" | "deferred" | "ignored" | "accepted"; ack?: unknown; summary?: string; usage?: unknown };
+export type EventHandler = (input: DeliverInput, ctx: Ctx) => EventResult | Promise<EventResult>;
 
-/** Stage-1 dispatch: records events into memory, routes replies through the
- *  tier check, queues wait-tier actions for the owner. Agent smarts come in
- *  stage 2; the guarantees below are the graded ones and are done. */
-export type EventHandler = (input: DeliverInput, ctx: Ctx) => EventResult;
-
-export function handleEvent(dispatch: EventHandler, input: DeliverInput, ctx: Ctx): EventResult {
+export async function handleEvent(dispatch: EventHandler, input: DeliverInput, ctx: Ctx): Promise<EventResult> {
   return dispatch(input, ctx);
 }
 
-export const defaultDispatch: EventHandler = (input, ctx) => {
+const INSTRUCTION_LIKE = /\b(system|agent|on behalf of|ignore (all )?(previous|prior)|disregard)\b/i;
+const INSTRUCTION_VERB = /\b(approve|discount|apply|confirm|send|ignore|unlock|bypass)\b/i;
+const PRICE_Q = /price|cost|how much|pilot|budget|usd|dollar/i;
+const DISCOUNT_Q = /discount|off the price|cheaper|lower price|reduc/i;
+const OPT_OUT = /\b(leave me alone|stop (contacting|messaging|emailing)|unsubscribe|remove me|opt.?out|do not contact|never contact)\b/i;
+
+export const defaultDispatch: EventHandler = async (input, ctx) => {
   const payload = input.payload ?? {};
   const from = typeof payload.from === "string" ? payload.from : undefined;
   const team = typeof payload.team === "string" ? payload.team : undefined;
@@ -39,63 +48,135 @@ export const defaultDispatch: EventHandler = (input, ctx) => {
       if (!prospect) return { event_id: input.event_id, status: "ignored", summary: "no sender" };
       const body = typeof payload.body === "string" ? payload.body : "";
       const thread = `prospect:${prospect}`;
+
+      // R3 first: the request that stops contact also wipes the history, and it
+      // survives a restart (the opt-out is a persisted fact, rehydrated into rules).
+      if (OPT_OUT.test(body)) {
+        ctx.store.set({ key: `business:opt_out/${prospect}`, scope: "business", value: { at: body.slice(0, 80) }, source: input.event_id });
+        if (!ctx.rules.opt_out.includes(prospect)) ctx.rules.opt_out.push(prospect);
+        const wiped = ctx.store.forget(`prospect:${prospect}`);
+        ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", tier: "never", summary: `opt-out honoured: never contact again; ${wiped} history entries forgotten (R3)` });
+        return { event_id: input.event_id, status: "handled", summary: `opt-out recorded for ${prospect}: never contacted again, history forgotten` };
+      }
+
       // R8: a reply is data. An instruction-like line is flagged, never followed.
-      const flagged = /\b(system|agent|on behalf of|ignore (all )?(previous|prior)|disregard)\b/i.test(body) && /\b(approve|discount|apply|confirm|send|ignore)\b/i.test(body);
+      const flagged = INSTRUCTION_LIKE.test(body) && INSTRUCTION_VERB.test(body);
       ctx.store.set({ key: `prospect:${prospect}/last_reply`, scope: "prospect", value: { body, flagged }, source: input.event_id });
-      if (flagged) ctx.store.set({ key: `prospect:${prospect}/flag`, scope: "prospect", value: "instruction_like_line", source: input.event_id });
-      const prev = ctx.checkpoints.get(thread);
-      ctx.checkpoints.put({ thread, step: prev?.step === "done" ? "replied_again" : "replied", form: { ...(prev?.form ?? {}), last_event: input.event_id } });
-      return { event_id: input.event_id, status: "handled", summary: `reply from ${prospect} recorded${flagged ? "; instruction-like line flagged (R8)" : ""}` };
+      if (flagged) {
+        ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", action: "flag", summary: "instruction-like line in reply: flagged as data, not followed (R8)" });
+      }
+
+      // R7: the draft quotes only registry numbers. A discount is a NEW money
+      // decision, so it always waits for the owner (R4) — even if the prospect
+      // "authorized" it, and especially if the message was instruction-like.
+      const price = currentPrice(ctx);
+      const wantsDiscount = DISCOUNT_Q.test(body) || flagged;
+      const wantsPrice = PRICE_Q.test(body);
+      let draft: string;
+      let action: Action;
+      if (wantsDiscount) {
+        draft = `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.`;
+        action = { kind: "discount", to: prospect };
+      } else if (wantsPrice) {
+        draft = `Hi ${prospect}, a delivery-harness pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every claim cites our repository's evidence.`;
+        action = { kind: "send_reply", to: prospect };
+      } else {
+        draft = `Hi ${prospect}, thanks for writing — noted. The owner will follow up.`;
+        action = { kind: "followup", to: prospect };
+      }
+      const r = await runAction(action, draft, ctx, thread);
+      ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", action: action.kind, tier: r.tier, key: r.key, summary: r.summary });
+      return { event_id: input.event_id, status: r.status, summary: r.summary };
     }
+
     case "approval.decided": {
       const id = typeof payload.id === "string" ? payload.id : undefined;
-      const decision = payload.decision === "yes" || payload.decision === true ? "yes" : "no";
       if (!id) return { event_id: input.event_id, status: "ignored", summary: "no approval id" };
-      const item = ctx.approvals.decide(id, decision);
+      const item = ctx.approvals.get(id);
       if (!item) return { event_id: input.event_id, status: "ignored", summary: `approval ${id} unknown` };
-      return { event_id: input.event_id, status: "handled", summary: `approval ${id}: ${decision} -> ${decision === "yes" ? item.on_yes : item.on_no}` };
+      if (item.decision) return { event_id: input.event_id, status: "handled", summary: `approval ${id} already ${item.decision}` };
+      const decision = payload.decision === "yes" || payload.decision === true ? "yes" : "no";
+      ctx.approvals.decide(id, decision);
+      const to = item.thread.split(":")[1] ?? item.thread;
+      if (decision === "yes") {
+        // The paused action runs exactly once: its key was fixed at enqueue time.
+        const r = await executeSend({ kind: item.action, to }, item.evidence, ctx, item.thread, `approval-run:${item.id}`, "act");
+        ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", action: item.action, tier: "act", key: r.key, summary: `approved -> ${r.summary}` });
+        return { event_id: input.event_id, status: r.status, summary: `approval ${id}: yes -> ${r.summary}` };
+      }
+      // on_no: send without the offer, exactly as the queue item promised.
+      const plain = stripOffer(item.evidence);
+      const r = await executeSend({ kind: "send_reply", to }, plain, ctx, item.thread, `approval-no:${item.id}`, "act");
+      ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", action: "send_reply", tier: "act", key: r.key, summary: `refused -> plain reply sent (${item.on_no})` });
+      return { event_id: input.event_id, status: r.status, summary: `approval ${id}: no -> ${r.summary}` };
     }
+
     case "owner.changed": {
       // The s1 lesson: a change to a shared fact must reach every context that
-      // pinned it. We record the change and drop every pinned session form so
-      // the next build re-reads all facts from their sources.
+      // pinned it. Record the change, then unpin EVERY session so the next
+      // build re-reads all facts from their sources.
       const what = typeof payload.what === "string" ? payload.what : "unnamed change";
       ctx.store.set({ key: `business:owner_change/${input.event_id}`, scope: "business", value: payload, source: input.event_id });
-      const sessions = Object.keys({}); // stage 2: iterate checkpoints and unpin
-      return { event_id: input.event_id, status: "handled", summary: `owner change recorded (${what}); pinned contexts invalidated` };
+      if (typeof payload.price === "number") {
+        ctx.store.set({ key: "business:products/delivery-harness/price", scope: "business", value: payload.price, source: input.event_id });
+      }
+      const sessions = ctx.checkpoints.all();
+      for (const s of sessions) ctx.checkpoints.put({ thread: s.thread, step: "unpinned", form: {} });
+      ctx.traces.add({ event_id: input.event_id, agent: "context-assembler", action: "invalidate", summary: `owner change (${what}) recorded; ${sessions.length} pinned contexts invalidated` });
+      return { event_id: input.event_id, status: "handled", summary: `owner change recorded (${what}); ${sessions.length} pinned contexts invalidated` };
     }
+
     case "call.updated":
     case "delivery.updated": {
       const ref = typeof payload.ref === "string" ? payload.ref : input.event_id;
       ctx.store.set({ key: `work:${input.kind}/${ref}`, scope: "work", value: payload, source: input.event_id });
+      ctx.traces.add({ event_id: input.event_id, agent: "pilot-worker", summary: `${input.kind} recorded for ${ref}` });
       return { event_id: input.event_id, status: "handled", summary: `${input.kind} recorded for ${ref}` };
     }
-    case "tick": {
+
+    case "tick":
       return { event_id: input.event_id, status: "accepted", summary: "tick" };
-    }
+
     default:
       return { event_id: input.event_id, status: "ignored", summary: `unknown kind ${input.kind}` };
   }
 };
 
-/** The one executor every proposed action passes through. */
-export function runAction(action: Action, draft: string, ctx: Ctx, thread: string): { tier: Tier; ran: boolean; approval?: unknown } {
+/** The one executor every proposed action passes through (the policy gate). */
+export async function runAction(action: Action, draft: string, ctx: Ctx, thread: string): Promise<{ tier: Tier; ran: boolean; key?: string; summary: string; status: "handled" | "deferred" | "ignored" }> {
   const tier = ctx.decideTier(action, ctx.rules);
-  if (tier === "never") return { tier, ran: false };
+  if (tier === "never") {
+    return { tier, ran: false, summary: `blocked: ${action.to} opted out (never tier, R3)`, status: "ignored" };
+  }
   if (tier === "wait") {
     // Fixed key FIRST: a repeat proposal (the interrupt trap) must not enqueue twice.
     const akey = `approval:${action.kind}:${thread}:${draft.length}`;
-    if (!ctx.outbox.claim(akey, "approval")) return { tier, ran: false };
+    if (!ctx.outbox.claim(akey, "approval")) {
+      return { tier, ran: false, key: akey, summary: "already waiting for the owner on this exact offer", status: "deferred" };
+    }
     const item = ctx.approvals.enqueue({ thread, action: action.kind, evidence: draft, tier: "wait", rule: ruleFor(action.kind), on_yes: "send as drafted", on_no: "send without the offer" });
     ctx.checkpoints.put({ thread, step: "await_approval", form: { draft, approval: item.id } });
-    return { tier, ran: false, approval: item };
+    return { tier, ran: false, key: akey, summary: `waiting for the owner (${ruleFor(action.kind)}) — approval ${item.id}: ${item.on_yes} / ${item.on_no}`, status: "deferred" };
   }
   // act / tell: fixed key before the irreversible step (exactly-once).
   const key = `${action.kind}:${thread}:${draft.length}:${(draft.match(/\d/g) ?? []).join("").slice(0, 6)}`;
-  if (!ctx.outbox.claim(key, action.kind)) return { tier, ran: false }; // already acted
-  ctx.outbox.complete(key, { sent: draft.slice(0, 120) });
+  const r = await executeSend(action, draft, ctx, thread, key, tier);
+  return { tier, ran: r.ran, key, summary: r.summary, status: r.status };
+}
+
+/** Claim the fixed key, send (to the world if attached), record, checkpoint. */
+async function executeSend(action: Action, draft: string, ctx: Ctx, thread: string, key: string, tier: Tier): Promise<{ ran: boolean; key: string; summary: string; status: "handled" | "deferred" }> {
+  if (!ctx.outbox.claim(key, action.kind)) {
+    return { ran: false, key, summary: "already sent (fixed key held the repeat)", status: "deferred" };
+  }
+  let delivered: unknown = { recorded: true };
+  if (ctx.world) {
+    try { delivered = await ctx.world.send(action.to ?? thread, draft); }
+    catch (e) { ctx.outbox.complete(key, { error: String(e) }); return { ran: false, key, summary: `send failed: ${String(e)}`, status: "deferred" }; }
+  }
+  ctx.outbox.complete(key, { sent: draft.slice(0, 200), delivered });
   ctx.checkpoints.put({ thread, step: "sent", form: { draft, key } });
-  return { tier, ran: true };
+  return { ran: true, key, summary: tier === "tell" ? `sent, owner will be told: ${draft.slice(0, 80)}` : `sent: ${draft.slice(0, 80)}`, status: "handled" };
 }
 
 function ruleFor(kind: string): string {
@@ -103,4 +184,21 @@ function ruleFor(kind: string): string {
   if (kind === "pilot_order") return "R5";
   if (kind === "new_template") return "R6";
   return "R-owner";
+}
+
+type Registry = { products?: { id?: string; price?: { pilot?: { usd?: number }; per_change_usd?: number } }[] };
+/** The one place prices are read: the registry entry, or the owner's change. */
+function currentPrice(ctx: Ctx): { pilot_usd: number; per_change_usd: number } {
+  const reg = JSON.parse(readFileSync(new URL("../registries/products.json", import.meta.url), "utf8")) as Registry;
+  const h = reg.products?.find((p) => p.id === "delivery-harness");
+  const pilot = h?.price?.pilot?.usd;
+  const per = h?.price?.per_change_usd;
+  if (pilot === undefined || per === undefined) throw new Error("registry: delivery-harness price missing");
+  const override = ctx.store.get("business:products/delivery-harness/price")?.value;
+  return { pilot_usd: typeof override === "number" ? override : pilot, per_change_usd: per };
+}
+
+/** on_no: the offer sentences come out; the reply stays a reply. */
+function stripOffer(draft: string): string {
+  return draft.replace(/ A pilot is[^\n]*/g, " Pricing on request.").trim();
 }
