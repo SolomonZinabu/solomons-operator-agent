@@ -63,9 +63,10 @@ export class WorldClient {
   // ---- the market's real services, typed from their schemas ----
 
   /** Direct message on a declared channel. channel_id comes from the world's
-   *  channel list ("email" in the practice market). */
-  sendMail(channelId: string, to: string, subject: string, body: string, key: string) {
-    return this.call("world_channel_send", { channel_id: channelId, idempotency_key: key, to, format: "text", payload: { subject, body } });
+   *  channel list; evidence_refs tie capability claims to their evidence
+   *  files (the market's evidence-catalogue rule). */
+  sendMail(channelId: string, to: string, subject: string, body: string, key: string, evidenceRefs: string[] = []) {
+    return this.call("world_channel_send", { channel_id: channelId, idempotency_key: key, to, format: "text", payload: { subject, body }, ...(evidenceRefs.length > 0 ? { evidence_refs: evidenceRefs } : {}) });
   }
   listChannels() { return this.call("world_channel_list", {}); }
   listSlots(owner: string) { return this.call("calendar_list_slots", { owner }); }

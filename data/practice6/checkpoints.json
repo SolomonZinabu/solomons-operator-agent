@@ -1,0 +1,17 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi p1_cto, an update: our pilot price is now 4500 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "key": "requoted:a1:p-owner-change"
+    },
+    "updated_at": "2026-12-25T11:12:37.116Z"
+  },
+  "prospect:p3_sec": {
+    "thread": "prospect:p3_sec",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T11:12:36.695Z"
+  }
+}

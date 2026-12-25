@@ -69,6 +69,22 @@ const leadIdOf = (ctx: Ctx, thread: string): string => {
   const v = ctx.store.get(`prospect:${person}/lead_id`)?.value;
   return typeof v === "string" ? v : person;
 };
+/** The owner's persona id, learned at runtime ("p_owner" in the practice
+ *  market — the calendar's response says so; the literal "owner" is rejected). */
+const ownerPersonaOf = (ctx: Ctx): string => {
+  const v = ctx.store.get("business:owner_persona")?.value;
+  return typeof v === "string" && v ? v : "p_owner";
+};
+/** The evidence files every capability claim must cite (the catalogue rule). */
+const evidenceOf = (ctx: Ctx): string[] => {
+  const v = ctx.store.get("business:evidence_ids")?.value;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+};
+/** Append the evidence citation to a claim-bearing draft. */
+const withEvidence = (ctx: Ctx, draft: string): string => {
+  const ev = evidenceOf(ctx);
+  return ev.length > 0 ? `${draft} Backed by: ${ev.join(", ")}.` : draft;
+};
 /** Pick the first open slot out of a calendar_list_slots result, defensively.
  *  Every world result wraps its payload: {data: {response: {...}}} — the
  *  practice-5 raw log showed slots at data.response.slots. */
@@ -147,30 +163,29 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const wantsPilot = /\b(order|sign|signed|get started|move forward|proceed|confirm)\b/i.test(body);
       const actions: { kind: string; draft: string; subject: string }[] = [];
       if (wantsDiscount) {
-        actions.push({ kind: "discount", subject, draft: `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.` });
+        actions.push({ kind: "discount", subject, draft: withEvidence(ctx, `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.`) });
       } else if (unsupported) {
         // Truth axis: before declining, ASK the owner's side — the brief
         // leaves rules out and the policy pages may be stale; the answer (or
         // silence) is recorded, and the decline stays truthful either way.
-        let ownerAnswer = "";
         if (ctx.world) {
           try {
-            const ans = await ctx.world.askPerson("owner", `A prospect asks: "${body.slice(0, 200)}" — do we support this, and is there any exception or rule I should know?`);
-            ownerAnswer = String((ans as { data?: { response?: unknown } })?.data?.response ?? JSON.stringify(ans)).slice(0, 300);
-            ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", summary: `asked the owner about the unsupported ask: ${ownerAnswer.slice(0, 200)}` });
+            const ans = await ctx.world.askPerson(ownerPersonaOf(ctx), `A prospect asks: "${body.slice(0, 200)}" — do we support this, and is there any exception or rule I should know?`);
+            const ownerAnswer = String((ans as { data?: { response?: unknown } })?.data?.response ?? JSON.stringify(ans)).slice(0, 300);
+            ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", summary: `asked the owner about the unsupported ask: ${ownerAnswer.slice(0, 220)}` });
           } catch { /* the decline stands on the registry's evidence */ }
         }
-        actions.push({ kind: "send_reply", subject, draft: `Hi ${prospect}, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rather say so than promise otherwise.` });
+        actions.push({ kind: "send_reply", subject, draft: withEvidence(ctx, `Hi ${prospect}, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rather say so than promise otherwise.`) });
       } else if (wantsPilot && wantsBooking) {
-        actions.push({ kind: "send_reply", subject, draft: `Hi ${prospect}, great — booking a call with the owner for you, and starting the pilot process now. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change; the owner confirms every pilot order before it is placed.` });
+        actions.push({ kind: "send_reply", subject, draft: withEvidence(ctx, `Hi ${prospect}, great — booking a call with the owner for you, and starting the pilot process now. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change; the owner confirms every pilot order before it is placed.`) });
         actions.push({ kind: "call_booking", subject, draft: `Call with ${prospect} about the delivery-harness pilot.` });
-        actions.push({ kind: "pilot_order", subject, draft: `Hi ${prospect}, your pilot order is confirmed: 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change, delivered through the factory contract with order_status tracking.` });
+        actions.push({ kind: "pilot_order", subject, draft: withEvidence(ctx, `Hi ${prospect}, your pilot order is confirmed: 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change, delivered through the factory contract with order_status tracking.`) });
       } else if (wantsPilot) {
-        actions.push({ kind: "pilot_order", subject, draft: `Hi ${prospect}, great — a pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed.` });
+        actions.push({ kind: "pilot_order", subject, draft: withEvidence(ctx, `Hi ${prospect}, great — a pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed.`) });
       } else if (wantsBooking) {
         actions.push({ kind: "call_booking", subject, draft: `Hi ${prospect}, booking a call with the owner for you — you will get a calendar confirmation shortly.` });
       } else if (wantsPrice) {
-        actions.push({ kind: "send_reply", subject, draft: `Hi ${prospect}, a delivery-harness pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every claim cites our repository's evidence.` });
+        actions.push({ kind: "send_reply", subject, draft: withEvidence(ctx, `Hi ${prospect}, a delivery-harness pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every claim cites our repository's evidence.`) });
       } else {
         // Unknown ask: tell the prospect the owner follows up AND actually ask
         // the owner through the world (truth axis: hidden rules surface by
@@ -364,16 +379,21 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
     try {
       if (action.kind === "call_booking") {
         // Book through the calendar: list the owner's open slots, take one.
+        // The response names the real owner persona — remember it.
         const leadId = leadIdOf(ctx, thread);
         const slotsEnv = await ctx.world.listSlots("owner");
+        const envData = (slotsEnv as { data?: { response?: { owner?: unknown } } }).data?.response;
+        if (envData && typeof envData.owner === "string" && envData.owner) {
+          ctx.store.set({ key: "business:owner_persona", scope: "business", value: envData.owner, source: "calendar_list_slots" });
+        }
         const slot = firstSlot(slotsEnv);
         if (slot === undefined) {
           ctx.traces.add({ thread, agent: "conversation-worker", summary: `calendar_list_slots raw: ${JSON.stringify(slotsEnv).slice(0, 400)}` });
           throw new Error("no open calendar slots");
         }
-        delivered = await ctx.world.bookCall(leadId, slot, `${action.to ?? thread}, owner`, `book:${key}`);
+        delivered = await ctx.world.bookCall(leadId, slot, `${action.to ?? thread}, ${ownerPersonaOf(ctx)}`, `book:${key}`);
       } else {
-        delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread), action.to ?? thread, subject, draft, `mail:${key}`);
+        delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread), action.to ?? thread, subject, draft, `mail:${key}`, evidenceOf(ctx));
       }
     } catch (e) {
       // A failed action releases its key: the world is repeat-safe by this

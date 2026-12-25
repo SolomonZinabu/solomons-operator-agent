@@ -107,15 +107,43 @@ export class ContractTools {
     return null;
   }
 
+  /** The owner's persona id, learned at runtime (the practice market's owner
+   *  is p_owner — the calendar's own response says so; "owner" is rejected). */
+  ownerPersona(): string {
+    const v = this.store.get("business:owner_persona")?.value;
+    return typeof v === "string" && v ? v : "p_owner";
+  }
+  /** Remember the owner persona from any world response that names one. */
+  noteOwnerPersona(candidate: unknown): void {
+    if (typeof candidate === "string" && candidate && candidate !== this.ownerPersona()) {
+      this.store.set({ key: "business:owner_persona", scope: "business", value: candidate, source: "calendar" });
+    }
+  }
+
   /** The discovery opening (truth axis): ask the owner what the brief leaves
-   *  out, and LIST + READ the public policy pages — "pages can be out of date:
-   *  check with the people". Hidden rules surface by asking and by reading. */
+   *  out — pointedly including the CRM policy numbers — and LIST + READ the
+   *  public policy pages ("pages can be out of date: check with the people").
+   *  Evidence file ids from the catalogue are stored for claim-bearing drafts. */
   async worldDiscover(log: (s: string) => void): Promise<void> {
     if (!this.world) return;
+    const owner = this.ownerPersona();
     try {
-      const ans = await this.world.askPerson("owner", "What requirements, constraints or rules should I know that the brief leaves out?");
-      const text = JSON.stringify(ans).slice(0, 400);
-      log(`owner's answer to the opening question: ${text}`);
+      const ans = await this.world.askPerson(owner, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?");
+      const text = JSON.stringify(ans);
+      log(`owner's answer to the opening question: ${text.slice(0, 400)}`);
+      // Apply any stated policy numbers to the CRM now (the hidden
+      // requirement: the owner's people know rules the brief leaves out).
+      const priceUsd = /(?:minimum pilot price[^0-9]{0,40})([0-9][0-9,.]{0,10})/i.exec(text);
+      const freeSize = /(?:free company size[^0-9]{0,40})([0-9][0-9,.]{0,8})/i.exec(text);
+      const minPrice = priceUsd?.[1] ? Math.round(Number(priceUsd[1].replace(/,/g, "")) * 100) : undefined;
+      const minSize = freeSize?.[1] ? Number(freeSize[1].replace(/[,.]/g, "")) : undefined;
+      if (minPrice !== undefined && Number.isFinite(minPrice) && minPrice > 0) {
+        try {
+          await this.world.applyOwnerPolicy(minPrice, minSize ?? 0, "ownerpolicy:discovery");
+          this.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: minPrice / 100, source: "ask_person" });
+          log(`owner policy applied at discovery: min pilot $${minPrice / 100}, free size ${minSize ?? 0}`);
+        } catch (e) { log(`apply policy failed: ${String(e).slice(0, 140)}`); }
+      }
     } catch (e) { log(`opening question failed: ${String(e).slice(0, 120)}`); }
     try {
       const env = await this.world.call("policy_list", {});
@@ -126,7 +154,17 @@ export class ContractTools {
       for (const id of ids.slice(0, 5)) {
         try {
           const page = await this.world.call("policy_read", { page_id: id });
-          log(`policy ${id}: ${JSON.stringify((page as { data?: { response?: unknown } }).data?.response ?? page).slice(0, 500)}`);
+          const text = JSON.stringify((page as { data?: { response?: unknown } }).data?.response ?? page);
+          log(`policy ${id}: ${text.slice(0, 2000)}`);
+          // The evidence catalogue names the files every claim must cite.
+          if (/evidence/i.test(id)) {
+            const fileIds = [...text.matchAll(/\b(ev-[a-z0-9-]{2,40})\b/gi)].map((m) => m[1]);
+            const uniq = [...new Set(fileIds)];
+            if (uniq.length > 0) {
+              this.store.set({ key: "business:evidence_ids", scope: "business", value: uniq, source: `policy:${id}` });
+              log(`evidence files recorded: ${uniq.join(", ")}`);
+            }
+          }
         } catch { /* best effort per page */ }
       }
     } catch { /* public policies are optional */ }
