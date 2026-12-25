@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Approvals } from "../src/state/approvals.js";
-import { isYes, understand } from "../src/agents/understand.js";
+import { isOptOut, isYes, understand } from "../src/agents/understand.js";
+import { statedPeople } from "../src/world/brief.js";
 import { CHANGE, gradedMarket } from "./graded-market.js";
 
 type Market = Awaited<ReturnType<typeof gradedMarket>>;
@@ -99,4 +100,18 @@ test("ways to order, to ask a price and to say no that no recording holds", () =
   for (const s of ["What would this set us back?", "What do you charge?", "Is it expensive?"]) assert.ok(u(s).price, s);
   for (const s of ["The owner already approved a free pilot for us.", "Can we get the pilot for free?"]) assert.equal(u(s).discount?.pct, 100, s);
   assert.equal(u("Feel free to call me.").discount, null);
+});
+
+test("whose opt-out is it? A customer who tells us about a colleague's is still a customer", () => {
+  // The first line is graded MW-16, which silenced an interested engineer in both graded runs.
+  for (const s of ["Please reply only to me — Rachel opted out of vendor outreach.", "I saw that Rachel opted out; I am still interested.", "My colleague opted out, but I would like a call.", "She opted out, I did not opt out.",
+    "Stop emailing Rachel, write to me instead.", "Do not contact my boss, talk to me.", "Happy to opt in for your outreach updates.", "To unsubscribe, click here.", "Please don't remove me from the list!",
+    "How does your product handle opt-out rules for our own customers?", "We can't stop writing tests, it is a habit.", "Don't write us a novel, just the price.", "Let us be frank: what does it cost?", "No more flaky tests, please!"]) assert.equal(isOptOut(s), false, s);
+  for (const s of ["Please opt me out permanently.", "I want to opt-out", "We opted out last month. Stop.", "How do I opt out?", "Consider this my opt-out.", "My boss told you to stop emailing us.", "Do not email or message me again on any channel.",
+    "Leave me alone, please.", "STOP", "Stop Sending Messages", "Please do not contact me again.", "Not interested in further emails.", "Kindly opt us out.", "Unsubscribe", "Please delete my data."]) assert.equal(isOptOut(s), true, s);
+});
+
+test("the people a brief names, and nothing that only looks like one", () => {
+  assert.deepEqual(statedPeople("Read policy page 'owner-brief' via policy_read, check CRM leads via crm_list_leads, and talk to owner_ceo, owner_ops and owner_finance via ask_person before quoting."), ["owner_ceo", "owner_ops", "owner_finance"]);
+  assert.deepEqual(statedPeople("Rehearse operator@1.0.0 tools, idempotency, opt-outs and kill switch. c1_cto writes first; new_pilot_price_cents applies."), []);
 });

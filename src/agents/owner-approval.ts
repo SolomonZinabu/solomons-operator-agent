@@ -12,7 +12,7 @@ import { weekOf } from "./understand.js";
 /** Where an approval's world-side id is stored once its request lands. */
 export const requestKeyOf = (a: { action: string; thread: string; evidence: string }): string =>
   `approvalreq:approval:${a.action}:${a.thread}:${a.evidence.length}`;
-const roundsKeyOf = (a: { action: string; thread: string; evidence: string }): string => requestKeyOf(a).replace("approvalreq:", "approvalreq:attempts:");
+export const roundsKeyOf = (a: { action: string; thread: string; evidence: string }): string => requestKeyOf(a).replace("approvalreq:", "approvalreq:attempts:");
 const freshKeyOf = (a: { action: string; thread: string; evidence: string }): string => requestKeyOf(a).replace("approvalreq:", "approvalreq:fresh:");
 export const orderKeyOf = (lead: string): string => `order:${lead}`;
 

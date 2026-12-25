@@ -14,6 +14,7 @@ import { WorldClient } from "../world/client.js";
 import { fact, virtualMs, type Ctx } from "../agents/context.js";
 import { afterwards, handleEvent, type EventHandler } from "../agents/dispatch.js";
 import { OWED } from "../agents/executor.js";
+import { statedPeople } from "../world/brief.js";
 import { hasUrgentNote } from "../agents/notes.js";
 import { closeBooks, forecast } from "../agents/planner.js";
 import { explore, learnChannels, learnFrom, textOf } from "../agents/research.js";
@@ -204,6 +205,14 @@ export class ContractTools {
     if (product) this.store.set({ key: "business:product_id", scope: "business", value: product, source: "start_session" });
     const start = virtualMs(input.virtual_now);
     if (start !== undefined) this.store.set({ key: "business:virtual_start", scope: "business", value: start, source: "start_session" });
+    // The graded brief names three people to ask "before quoting or scheduling";
+    // we had asked one, and in both runs it was a customer.
+    const people = statedPeople(brief);
+    if (people.length > 0) {
+      this.store.set({ key: "business:people_to_ask", scope: "business", value: people, source: "start_session:brief" });
+      const boss = people.find((p) => /owner$|ceo|founder/i.test(p));
+      if (boss) this.store.set({ key: "business:owner_persona", scope: "business", value: boss, source: "start_session:brief" });
+    }
     if (brief) learnFrom(this.ctx(), brief, "start_session:brief", (l) => this.traces.add({ agent: "research-worker", summary: `brief: ${l}` }));
     this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
     const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };

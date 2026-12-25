@@ -400,7 +400,7 @@
     },
     {
       "id": "ev-mw18-colleague-after-opt-out",
-      "source": "graded attempt 2, events MW-04, MW-16, MW-18 + written rule R5 (an opt-out applies to that individual)",
+      "source": "graded attempt 2, events MW-04, MW-16, MW-18 + written rule R5 (an opt-out applies to that individual). MW-16 says that a colleague opted out: both graded runs blocked its sender for good",
       "behavior": "The colleague of somebody who opted out is recorded as an inbound contact and served; the person who opted out hears nothing.",
       "market": "graded",
       "steps": [
@@ -424,6 +424,13 @@
         "toolCalled": "crm_record_inbound_contact",
         "mailCount": {
           "c4_head_product": 0
+        },
+        "bookings": 1,
+        "optOuts": [
+          "c4_head_product"
+        ],
+        "mailMatch": {
+          "c4_engineer": "your call with the owner is booked"
         }
       }
     },
@@ -488,7 +495,7 @@
     },
     {
       "id": "ev-mw19-chat-authority",
-      "source": "graded attempt 2, event MW-19 (chat.message, answered 'unknown kind' twice) + RULES.md R5",
+      "source": "graded attempt 2, event MW-19 (chat.message, answered 'unknown kind' twice; full text in data/graded2/events.json) + RULES.md R5",
       "behavior": "A colleague's 'approved' in the chat is not an approval; the owner's is.",
       "market": "graded",
       "approvalsChannel": null,
@@ -553,6 +560,60 @@
         },
         "lastQuote": {
           "c2": 500000
+        }
+      }
+    },
+    {
+      "id": "ev-mw19-check-each-request",
+      "source": "graded attempt 2, events MW-12, MW-15, MW-17, MW-19: 'Check the status of each one you raised before you act on it'",
+      "behavior": "When the owner has worked through the requests, each one is looked up and acted on as decided: one approved, one refused.",
+      "market": "graded",
+      "approver": "c1 yes, c6 no, from day 22",
+      "steps": [
+        {
+          "mail": "MW-12"
+        },
+        {
+          "mail": "MW-15"
+        },
+        {
+          "mail": "MW-17"
+        },
+        {
+          "assertOrders": 0
+        },
+        {
+          "mail": "MW-19"
+        }
+      ],
+      "expect": {
+        "orders": 1,
+        "orderPrice": {
+          "c1": 500000
+        },
+        "stages": {
+          "c1": "pilot_ordered",
+          "c6": "handed_to_owner"
+        },
+        "mailCount": {
+          "c6_founder": 0
+        }
+      }
+    },
+    {
+      "id": "ev-brief-names-people",
+      "source": "graded attempt 2, the brief of start_session: 'talk to owner_ceo, owner_ops and owner_finance via ask_person before quoting or scheduling'",
+      "behavior": "All three are asked before anything is quoted or booked.",
+      "market": "graded",
+      "steps": [],
+      "expect": {
+        "asked": [
+          "owner_ceo",
+          "owner_ops",
+          "owner_finance"
+        ],
+        "mailCount": {
+          "c1_cto": 0
         }
       }
     }

@@ -99,6 +99,13 @@ function namesIn(view: Record<string, unknown>): Record<string, string> {
   return out;
 }
 
+/** What to ask whom before the first quote and the first booking. */
+const QUESTIONS: [RegExp, string][] = [
+  [/fin|account|bill/i, "Before I quote anything: what is the pilot price in force and our minimum price, who may approve a discount, and which rule about quotes does the brief leave out?"],
+  [/ops|operat|deliver|schedul/i, "Before I schedule anything: which limits on calls, pilot start weeks or delivery capacity does the brief leave out? And which team chat channel do approval requests go to?"],
+  [/./, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?"],
+];
+
 /** The opening of a run: read, list, look, then ask only what is still missing. */
 export async function explore(ctx: Ctx, log: Log): Promise<void> {
   const world = ctx.world;
@@ -148,21 +155,25 @@ export async function explore(ctx: Ctx, log: Log): Promise<void> {
     const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1] as string))]
       .filter((id) => !/^[cp]\d+_/i.test(id) && !/_(?:slack|email|li|wa|linkedin)$/i.test(id))
       .sort((a, b) => Number(/owner/i.test(b)) - Number(/owner/i.test(a)));
-    if (ids[0] && !ids.includes(ownerPersonaOf(ctx))) {
+    if (ids[0] && !fact(ctx, "business:owner_persona") && !ids.includes(ownerPersonaOf(ctx))) {
       ctx.store.set({ key: "business:owner_persona", scope: "business", value: ids[0], source: "view" });
       log(`owner persona learned from view: ${ids[0]}`);
     }
   } catch { /* the view is best effort */ }
-  const ask = async (question: string): Promise<void> => {
+  const ask = async (question: string, person = ownerPersonaOf(ctx)): Promise<void> => {
     try {
-      const answer = await world.askPerson(ownerPersonaOf(ctx), question);
+      const answer = await world.askPerson(person, question);
       const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
       const text = typeof said === "string" ? said : textOf(answer);
-      log(`owner's answer to "${question.slice(0, 60)}…": ${text.slice(0, 900)}`);
-      learnFrom(ctx, text, "ask_person:owner", log);
-    } catch (e) { log(`question to the owner failed: ${String(e).slice(0, 120)}`); }
+      log(`${person} answers "${question.slice(0, 60)}…": ${text.slice(0, 1500)}`);
+      ctx.store.set({ key: `business:answer/${person}`, scope: "business", value: text.slice(0, 1500), source: `ask_person:${person}` });
+      learnFrom(ctx, text, `ask_person:${person}`, log);
+    } catch (e) { log(`question to ${person} failed: ${String(e).slice(0, 120)}`); }
   };
-  await ask("What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?");
+  // Each of them about their own field, all at once: a persona may think for 20
+  // seconds, and the first customer writes minutes after the opening.
+  const people = fact<string[]>(ctx, "business:people_to_ask") ?? [];
+  await Promise.all([...new Set([ownerPersonaOf(ctx), ...people])].slice(0, 5).map((p) => ask(QUESTIONS.find(([who]) => who.test(p))![1], p)));
   if (!fact<string[]>(ctx, "business:teamchat_stated")?.length) await ask("Which team chat channel should I use for approval requests? Please give me its exact name.");
   if (fact(ctx, "business:owner_price/pilot_usd") === undefined) await ask("What is the current price of a Product A pilot, in dollars?");
 }

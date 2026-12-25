@@ -14,7 +14,7 @@ import { badSignature } from "../src/webhook.js";
 import { slotText, virtualMs } from "../src/agents/context.js";
 import { notBefore } from "../src/agents/understand.js";
 import { DAY } from "../market/sim/world.js";
-import { gradedMarket } from "./graded-market.js";
+import { START, gradedMarket } from "./graded-market.js";
 import { PILOT, ok, refuse, world, lands, decided } from "./stub-world.js";
 
 const PRICE = "What does a pilot cost?";
@@ -134,7 +134,7 @@ test("an order that is late reaches the customer and the owner; the same state i
 });
 
 test("a calendar outage: the booking comes later, and then the customer hears the time", async () => {
-  const m = await gradedMarket({ outage: (tool, now) => tool.startsWith("calendar_") && now < Date.parse("2027-01-04T08:00:00Z") + 2 * DAY });
+  const m = await gradedMarket({ outage: (tool, now) => tool.startsWith("calendar_") && now < START + 2 * DAY });
   await m.mail("MW-02", 1);
   assert.match(m.to("c1_cto")[0]!, /will send you the time/);
   assert.equal(m.w.bookings.size, 0);

@@ -15,11 +15,12 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | Practice 7 | 85 | claims cite evidence, the owner is found | `traces/practice7…` |
 | Practice 8, 9, 10, 11 | 85 each | 6 of 7 end states; "roi below target" | `traces/practice8…` to `11…` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
-| **Graded 2** | **57** | the same; four mails misread | `traces/graded2…` |
+| **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
 
 In both graded runs the agent sent 9 mails, asked for 5 approvals, got no
-decision and placed no order. The two opt-outs it recorded include one mistake:
-an interested engineer whose mail said "opt in".
+decision and placed no order. It recorded two opt-outs, and one was a mistake: an
+interested engineer wrote that a *colleague* had opted out, and we never answered
+them again (FAILURES.md #10).
 
 **Nothing below has been scored live yet.** The fixes of 26 December were made
 while the platform's relay was down.
@@ -48,15 +49,15 @@ number mostly shows that nothing is broken. It earned its keep by what it broke:
 the first complete run lost a booking to an outage, and reading the transcript
 showed an order we had taken for small talk (FAILURES.md #13).
 
-## 3. Evals: the same 18 cases before and after
+## 3. Evals: the same 20 cases before and after
 
-`npm run evals` runs every case three times from a clean state. Eleven of them
-replay events recorded in graded run 2.
+`npm run evals` runs every case three times from a clean state. Thirteen of them
+replay events recorded in graded run 2 (`data/graded2/events.json`).
 
 | Version | Cases passing three times out of three |
 |---|---|
-| `139fa15`, 25 December | 8 of 18 |
-| this version | 18 of 18 |
+| `139fa15`, 25 December | 8 of 20 |
+| this version | 20 of 20 |
 
 Per case: [evals/results.md](evals/results.md). The old version was measured
 with today's cases against today's simulated market.

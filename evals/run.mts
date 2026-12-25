@@ -13,7 +13,7 @@ import { Approvals } from "../src/state/approvals.js";
 import { Store } from "../src/state/store.js";
 import { Traces } from "../src/state/traces.js";
 import { Outbox } from "../src/state/outbox.js";
-import { CHANGE, closeMarkets, gradedMarket } from "../market/sim/graded.js";
+import { CHANGE, START, closeMarkets, gradedMarket } from "../market/sim/graded.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rulesPath = join(here, "..", "src", "registries", "rules.json");
@@ -25,7 +25,7 @@ type CaseResult = { id: string; source: string; behavior: string; runs: { pass: 
 /** A case on the graded market: recorded events in, the market's own records out. */
 async function onGradedMarket(c: any): Promise<{ failures: string[]; evidence: string }> {
   const failures: string[] = [], proof: string[] = [], e = c.expect ?? {};
-  const m = await gradedMarket({ ...(c.approver ? { approver: () => c.approver } : {}), ...("approvalsChannel" in c ? { approvalsChannel: c.approvalsChannel } : {}) });
+  const m = await gradedMarket({ ...(c.approver === "rejected" ? { approver: () => "rejected" as const } : c.approver ? { approver: (r: { subject: string }, now: number) => now < START + 22 * 86_400_000 ? "pending" as const : r.subject === "order:c1" ? "approved" as const : "rejected" as const } : {}), ...("approvalsChannel" in c ? { approvalsChannel: c.approvalsChannel } : {}) });
   try {
     let n = 0;
     for (const s of c.steps) {
@@ -47,6 +47,9 @@ async function onGradedMarket(c: any): Promise<{ failures: string[]; evidence: s
     for (const [p, re] of Object.entries(e.mailMatch ?? {})) { const text = m.to(p).join("\n"); check(`mail to ${p}`, new RegExp(String(re), "s").test(text), text.slice(0, 90)); }
     for (const [p, re] of Object.entries(e.mailNotMatch ?? {})) { const hit = new RegExp(String(re)).exec(m.to(p).join("\n")); check(`no /${String(re)}/ to ${p}`, !hit, hit?.[0] ?? "none"); }
     for (const [p, k] of Object.entries(e.mailCount ?? {})) check(`mails to ${p}`, m.to(p).length === k, String(m.to(p).length));
+    if (e.bookings !== undefined) check("calls really booked", m.w.bookings.size === e.bookings, String(m.w.bookings.size));
+    if (e.optOuts) check("opt-outs on record", JSON.stringify([...m.w.optOuts]) === JSON.stringify(e.optOuts), [...m.w.optOuts].join(", "));
+    if (e.asked) { const who = [...new Set(m.called("ask_person").map((c) => String(c.args.persona_id)))]; check("people asked", e.asked.every((p: string) => who.includes(p)), who.join(", ")); }
     if (e.posts !== undefined) check("posts", m.w.posts.length === e.posts, String(m.w.posts.length));
     if (e.postNotMatch) check("post text", !m.w.posts.some((p) => new RegExp(e.postNotMatch).test(p.title + p.body)), m.w.posts[0]?.title ?? "none");
     if (e.roiAbove !== undefined) { const c = new Outbox(m.dir).channelNumbers(); check("channel return", c.revenue_cents > e.roiAbove * c.spend_cents, `${c.revenue_cents} / ${c.spend_cents} cents (simulated)`); }

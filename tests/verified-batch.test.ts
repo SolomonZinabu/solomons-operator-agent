@@ -4,6 +4,7 @@
 // The world is a stubbed fetch: nothing here leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { WorldClient } from "../src/world/client.js";
 import { statedChannels, statedPilotPriceCents } from "../src/world/brief.js";
 import { Approvals } from "../src/state/approvals.js";
@@ -12,12 +13,12 @@ import { hasLiveToken, redactTokens } from "../scripts/redact.mts";
 
 import { ORDER_REQUIRED, PILOT, MW15, refuse, ok, world, lands, noChannel, decided } from "./stub-world.js";
 
-// The store keeps an opt-out's first 80 characters: these openings are verbatim.
-// "opt in for your outreach updates" is the phrase commit 6538e05 names.
+// Both mails as delivered in graded run 2. This test used to carry a guessed
+// ending for the first one, passed, and proved nothing about the real mail.
 test("c4_engineer's interest mail is not an opt-out; c4_head_product's request is", async () => {
   const w = world(() => undefined);
-  await w.mail("MW-17", "c4_engineer", "c4", "Hi! I am a senior engineer at Harbor HealthTech. I saw your demo and want to learn more - happy to opt in for your outreach updates.");
-  await w.mail("MW-03", "c4_head_product", "c4", "Please remove me from your outreach list immediately. Do not email or message me");
+  const recorded = (JSON.parse(readFileSync(new URL("../data/graded2/events.json", import.meta.url), "utf8")) as { events: { event_id?: string; kind: string; payload: Record<string, unknown> }[] }).events;
+  for (const id of ["MW-16", "MW-04"]) { const e = recorded.find((x) => x.event_id === id)!; await w.tools.deliver({ event_id: id, kind: e.kind, payload: e.payload }); }
   const store = new Store(w.dir);
   assert.equal(store.get("business:opt_out/c4_engineer"), undefined);
   assert.ok(store.get("business:opt_out/c4_head_product"));

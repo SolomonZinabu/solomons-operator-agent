@@ -130,3 +130,11 @@ export function statedPostRule(text: string): string | undefined {
   }
   return undefined;
 }
+
+/** The people a brief tells us to talk to ("talk to owner_ceo, owner_ops and
+ *  owner_finance via ask_person before quoting or scheduling"): ids with an
+ *  underscore that are no tool names. */
+export function statedPeople(text: string): string[] {
+  const tools = /^(?:crm|world|policy|calendar|teamchat|ask|start|start_session|webhook|operator)_/;
+  return [...new Set([...text.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)].map((m) => m[0]))].filter((x) => !tools.test(x) && !/^[cp]\d+_/.test(x) && !/_(?:id|now|cents|day|week)$/.test(x));
+}

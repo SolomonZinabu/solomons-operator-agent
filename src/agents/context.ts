@@ -108,7 +108,8 @@ export const ticksAreRare = (ctx: Ctx, now: When): boolean => {
 };
 
 /** What we call a person: the market's own name for them, when it gives one. */
-export const nameOf = (ctx: Ctx, person: string): string => fact<Record<string, string>>(ctx, "business:names")?.[person] ?? person;
+export const nameOf = (ctx: Ctx, person: string): string =>
+  fact<Record<string, string>>(ctx, "business:names")?.[person] ?? fact<string>(ctx, `prospect:${person}/name`) ?? person;
 
 // ---- company size ----
 

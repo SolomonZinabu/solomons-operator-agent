@@ -8,7 +8,7 @@ import { recordInWorld, sendOnce, stageOf } from "./executor.js";
 import type { Inbound } from "./messages.js";
 import { noteForOwner } from "./notes.js";
 import { pipelineLine } from "./planner.js";
-import { applyApprovalDecision, askAgain, orderKeyOf, requestKeyOf } from "./owner-approval.js";
+import { applyApprovalDecision, askAgain, orderKeyOf, requestKeyOf, roundsKeyOf, serveApprovals } from "./owner-approval.js";
 import { newPrice } from "./replies.js";
 
 const CUSTOMER = /^[cp]\d+_/i;
@@ -120,6 +120,12 @@ export async function onOwnerSaid(input: DeliverInput, ctx: Ctx, msg: Inbound): 
   const { text } = msg, event = input.event_id;
   const p = input.payload ?? {};
   const did: string[] = [];
+  // The owner is writing in a chat channel: whatever we had guessed, this one
+  // exists and the owner reads it.
+  if (msg.channel && !(fact<string[]>(ctx, "business:channels") ?? []).includes(msg.channel)) {
+    const known = fact<string[]>(ctx, "business:teamchat_stated") ?? [];
+    if (known[0] !== msg.channel) ctx.store.set({ key: "business:teamchat_stated", scope: "business", value: [msg.channel, ...known.filter((c) => c !== msg.channel)], source: event });
+  }
   ctx.traces.add({ event_id: event, agent: "owner-approval", summary: `the owner wrote${msg.channel ? ` in ${msg.channel}` : ""}: ${text.slice(0, 600)}` });
   const cents = /\b(?:now|effective|from today|new price|changes? to|raise[sd]?|lower(?:ed)?)\b/i.test(text) ? statedPilotPriceCents(text, fact<string>(ctx, "business:product_id")) : undefined;
   const floor = statedSizeFloor(text);
@@ -127,6 +133,16 @@ export async function onOwnerSaid(input: DeliverInput, ctx: Ctx, msg: Inbound): 
   for (const d of decisionsIn(ctx, text, p.approval_id)) {
     if (d.id) did.push((await applyApprovalDecision(ctx, d.id, d.decision, event, input.virtual_now, d.ref ? { approval_id: d.ref } : {})).summary);
     else { did.push(`a ${d.decision} that names none of my open approvals`); noteForOwner(ctx, `You wrote "${text.slice(0, 100)}". Which one do you mean? Open: ${ctx.approvals.pending().map((a) => orderKeyOf(leadIdOf(ctx, a.thread))).join(", ") || "nothing"}.`, true); }
+  }
+  // Graded MW-19, word for word: "I have worked through the approval requests in
+  // this channel. Check the status of each one you raised before you act on it."
+  if (/\b(?:approvals?|requests?)\b/i.test(text) && /\b(?:worked through|went through|gone through|reviewed|decided|answered|status|done)\b/i.test(text)) {
+    for (const a of ctx.approvals.pending()) if (!fact(ctx, requestKeyOf(a))) ctx.store.note(roundsKeyOf(a), 0, event);   // never landed: ask again, the channel is known now
+    const before = ctx.approvals.pending().map((a) => a.id);
+    await serveApprovals(ctx, event, input.virtual_now, false);
+    const said = before.map((id) => { const a = ctx.approvals.get(id)!; return `${orderKeyOf(leadIdOf(ctx, a.thread))} ${a.decision === "yes" ? "approved" : a.decision === "no" ? "refused" : "not decided yet"}`; });
+    noteForOwner(ctx, `I checked each request I raised: ${said.join(", ") || "none is open"}.`);
+    did.push(`checked ${before.length} open requests: ${said.join(", ") || "none"}`);
   }
   if (/\b(?:status|progress|pipeline|report|how (?:is|are|many)|update)\b[^.!]*\?/i.test(text)) { noteForOwner(ctx, pipelineLine(ctx, input.virtual_now), true); did.push("status sent"); }
   if (did.length === 0) noteForOwner(ctx, `I read your message "${text.slice(0, 120)}" and found nothing I may act on alone. Is there something you want me to do?`, true);

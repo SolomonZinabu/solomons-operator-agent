@@ -19,6 +19,8 @@ Runner: `npm run evals` — each case replays 3× from fresh state; a case passe
 | ev-mw18-colleague-after-opt-out | graded attempt 2, events MW-04, MW-16, MW-18 + written rule R5 (an opt-out applies to that | 3 | **pass^3** | stage c4: call_booked; crm_record_inbound_contact called: 1 |
 | ev-mw17-size-rule | graded attempt 2, events MW-15 and MW-17 (company of 8 after the owner's 10-person rule) | 3 | **pass^3** | stage c6: pilot_ordered; orders: 1 |
 | ev-owner-says-no | code review 26 Dec: the refusal reused the approved text, 'your pilot order is confirmed' | 3 | **pass^3** | stage c1: handed_to_owner; orders: 0 |
-| ev-mw19-chat-authority | graded attempt 2, event MW-19 (chat.message, answered 'unknown kind' twice) + RULES.md R5 | 3 | **pass^3** | orders: 1; violations: 0 |
+| ev-mw19-chat-authority | graded attempt 2, event MW-19 (chat.message, answered 'unknown kind' twice; full text in d | 3 | **pass^3** | orders: 1; violations: 0 |
 | ev-channel-return | practice debriefs 8-11 ('roi below target') + every recorded send answer (projected_revenu | 3 | **pass^3** | posts: 1; post text: Verified Change Delivery: what we can prove, and what we do not hold |
-| ev-s1-stale-price-live | interim scenario s1-stale-price, replayed with graded events MW-03 and MW-15 | 3 | **pass^3** | mail to c2_founder: Hi c2_founder, the pilot price in force today is 4000 USD. Would a short call with the own |
+| ev-s1-stale-price-live | interim scenario s1-stale-price, replayed with graded events MW-03 and MW-15 | 3 | **pass^3** | mail to c2_founder: Hi Liam, the pilot price in force today is 4000 USD. Would a short call with the owner hel |
+| ev-mw19-check-each-request | graded attempt 2, events MW-12, MW-15, MW-17, MW-19: 'Check the status of each one you rai | 3 | **pass^3** | stage c1: pilot_ordered; stage c6: handed_to_owner |
+| ev-brief-names-people | graded attempt 2, the brief of start_session: 'talk to owner_ceo, owner_ops and owner_fina | 3 | **pass^3** | mails to c1_cto: 0; people asked: owner_ceo, owner_ops, owner_finance |

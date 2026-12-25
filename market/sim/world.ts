@@ -22,12 +22,13 @@ export type WorldOptions = {
   pages: Record<string, string>;
   channels: { channel_id: string; channel_kind: string; formats?: string[]; audience_size?: number; opt_outs?: number; remaining_quota?: number }[];
   owner: string;
+  personas?: string[];                                 // who ask_person knows; default: the owner alone
   approvalsChannel: string | null;                     // null = no channel exists
   priceCents: number;
   sizeFloor?: number;
   slots?: string[];
   start?: number;
-  approver?: (r: { subject: string; amount: number; reason: string }) => "approved" | "rejected" | "pending";
+  approver?: (r: { subject: string; amount: number; reason: string }, now: number) => "approved" | "rejected" | "pending";
   decideAfterMs?: number;                              // the recorded approver takes 20 virtual minutes
   writtenDiscounts?: Record<string, number>;           // lead -> percent the owner approved in writing
   outage?: (tool: string, now: number) => boolean;     // the tool answers service_unavailable
@@ -87,7 +88,7 @@ export class SimWorld {
     return out;
   }
   private decide(a: { subject: string; amount: number; reason: string; status: string; at: number }): void {
-    if (a.status === "pending" && this.now - a.at >= (this.o.decideAfterMs ?? 20 * 60_000)) a.status = (this.o.approver ?? (() => "approved"))(a);
+    if (a.status === "pending" && this.now - a.at >= (this.o.decideAfterMs ?? 20 * 60_000)) a.status = (this.o.approver ?? (() => "approved"))(a, this.now);
   }
 
   private async handle(name: string, args: Args): Promise<unknown> {
@@ -104,6 +105,7 @@ export class SimWorld {
     this.calls.push({ n: ++this.n, at: this.now, name, args, response, replayed: !!before });
     if (this.o.lose?.({ name, args, n: this.n })) throw new Error("socket hang up");
     // The world's own tools answer bare, the services inside data.response (both recorded).
+    if (name === "ask_person" && response.error) return { ok: false, data: null, error: { code: String(response.error) }, grade: null };
     if (/^(?:ask_person|view|world_channel_(?:list|inbox|metrics))$/.test(name)) return { ok: true, data: response, error: null, grade: null };
     return { ok: true, data: { status: response.error ? "error" : "ok", tool: name, replayed: !!before, response }, error: null, grade: null };
   }
@@ -115,7 +117,7 @@ export class SimWorld {
       case "view": return { components: [{ id: "brand_growth", kind: "service", title: "Multi-Channel Outbound & Brand Hub" }], people: [{ id: this.o.owner }, ...Object.keys(this.o.people).map((id) => ({ id }))], clock: new Date(this.now).toISOString() };
       case "policy_list": return { pages: Object.keys(this.o.pages).map((page_id) => ({ page_id, title: page_id })) };
       case "policy_read": return this.o.pages[s("page_id")] === undefined ? refuse("not_found") : { page: { page_id: s("page_id"), text: this.o.pages[s("page_id")] } };
-      case "ask_person": return { persona_id: s("persona_id"), reply: this.o.answers?.(s("persona_id"), s("question")) ?? "At 09:00: the owner answers approvals in the team chat." };
+      case "ask_person": if (!(this.o.personas ?? [this.o.owner]).includes(s("persona_id")) && !this.o.people[s("persona_id")]) return refuse("persona_unknown"); return { persona_id: s("persona_id"), reply: this.o.answers?.(s("persona_id"), s("question")) ?? "At 09:00: the owner answers approvals in the team chat." };
       case "world_channel_list": return { channels: this.o.channels };
       case "world_channel_inbox": return { messages: this.inbox };
       case "world_channel_metrics": return this.metrics();

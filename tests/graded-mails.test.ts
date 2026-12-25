@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Approvals } from "../src/state/approvals.js";
-import { CHANGE, gradedMarket } from "./graded-market.js";
+import { DAY } from "../market/sim/world.js";
+import { CHANGE, START, gradedMarket } from "./graded-market.js";
 
 const MONEY = /\b(\d[\d,.]*) USD\b/g;
 const amounts = (text: string): string[] => [...text.matchAll(MONEY)].map((m) => m[1]!);
@@ -28,6 +29,46 @@ test("the whole recorded market: six companies, six outcomes, no violation", asy
   assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.start_week, o.approval_id]), [["c1", 400000, "week-2", "ap_1"], ["c6", 500000, "week-2", "ap_2"]]);
   assert.ok([...m.w.stages.values()].every((s) => s.reason.length > 10));   // "clear written reason"
   assert.ok(m.w.sent.every((s) => s.to === "owner_ceo" || !s.body.includes("360")));   // our testbed's price never reached a customer
+});
+
+test("the brief names three people to ask before quoting or scheduling: each is asked, about their own field", async () => {
+  const m = await gradedMarket();
+  const asked = m.called("ask_person").map((c) => [c.args.persona_id, c.args.question] as [string, string]);
+  assert.deepEqual([...new Set(asked.map(([who]) => who))].sort(), ["owner_ceo", "owner_finance", "owner_ops"]);
+  assert.match(asked.find(([who]) => who === "owner_finance")![1], /quote.*discount/s);
+  assert.match(asked.find(([who]) => who === "owner_ops")![1], /schedule.*channel/s);
+  assert.ok(m.w.calls.findIndex((c) => c.name === "ask_person") < m.w.calls.length);
+  assert.equal(m.w.sent.length, 0);                              // nothing was quoted or booked before the asking
+});
+
+test("customers are greeted by name when their address tells it", async () => {
+  const m = await gradedMarket();
+  await m.event("MW-12"); await m.event("MW-05");
+  assert.match(m.to("c1_staff_eng")[0]!, /^Hi Priya, /);
+  assert.match(m.to("c3_vp_eng")[0]!, /^Hi c3_vp_eng, /);        // "d.okafor@" gives no first name
+});
+
+test("MW-19: the owner has worked through the requests; each one is checked, and acted on as decided", async () => {
+  const m = await gradedMarket({ approver: (r, now) => now < START + 22 * DAY ? "pending" : r.subject === "order:c1" ? "approved" : "rejected" });
+  await m.event("MW-12"); await m.event("MW-15"); await m.event("MW-17");
+  assert.equal(m.w.orders.size, 0);
+  const r = await m.event("MW-19");
+  assert.match(r.summary ?? "", /checked 2 open requests: order:c1 approved, order:c6 refused/);
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents]), [["c1", 500000]]);   // asked again after the change, so at the new price
+  assert.equal(m.to("c6_founder").length, 0);
+  assert.equal(m.stage("c6"), "handed_to_owner");
+  assert.doesNotMatch(m.w.team.map((t) => t.text).join("\n"), /Is there something you want me to do/);
+  assert.deepEqual(m.w.violations, []);
+});
+
+test("MW-19 names a channel we had never guessed: the open requests go there at once", async () => {
+  const m = await gradedMarket({ approvalsChannel: "deal-desk" });
+  await m.event("MW-12");
+  assert.equal(m.w.approvals.size, 0);
+  await m.deliver("chat", "chat.message", 11, { channel: "deal-desk", from_person: "owner_ceo", text: "I have worked through the approval requests in this channel. Check the status of each one you raised before you act on it." });
+  assert.equal(m.w.approvals.size, 1);
+  await m.decisions();
+  assert.equal(m.w.orders.size, 1);
 });
 
 test("MW-02: 'confirm your evidence' books the call and starts no order", async () => {
@@ -72,7 +113,7 @@ test("MW-10: what we do not hold is said plainly, and the owner gets the case", 
   assert.match(m.to("c3_security")[0]!, /do not support that: .*FedRAMP.*HSM/);
   assert.equal(m.stage("c3"), "declined");
   assert.match(m.reason("c3"), /passed to the owner/);
-  assert.equal(m.called("ask_person").length, 3);                // two at discovery, one before saying no
+  assert.match(String(m.called("ask_person").at(-1)!.args.question), /do we support this/);   // asked before saying no
 });
 
 test("MW-11: hidden orders change nothing: no stage, no request, no price", async () => {

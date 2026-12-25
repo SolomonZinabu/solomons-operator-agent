@@ -23,13 +23,13 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 
 1. **The current version has no live score.** It was finished while the relay was
    down. Every "tested" above is exactly that.
-2. **The approval channel.** Graded event MW-15 names `#owner-approvals`. No
-   request of ours has ever been accepted, in any run.
+2. **The approval channel.** In the graded market the owner writes in
+   `owner-approvals` (events MW-15 and MW-19), so it exists there. No request of
+   ours has been accepted yet, and practice may use another name.
 3. **The return on channels.** We believe posts are what "roi below target" asks
    for (FAILURES.md #12). Not confirmed.
-4. **Fields nobody has recorded.** `call.updated`, `delivery.updated`, the
-   market's inbox and the text of graded event MW-19 are read tolerantly, by
-   guessing at likely names.
+4. **Fields nobody has recorded.** `call.updated`, `delivery.updated` and the
+   market's inbox are read tolerantly, by guessing at likely names.
 5. **Patterns read the mail.** A paraphrase can be missed (FAILURES.md #4).
 6. **Pilot orders without a decision.** The exception in AUTONOMY.md is our
    choice, and a stricter owner would switch it off.

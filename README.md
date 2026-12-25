@@ -22,8 +22,8 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # strict TypeScript
-npm test              # 114 tests, about 5 seconds
-npm run evals         # 18 cases, three times each; 11 replay graded run 2
+npm test              # 120 tests, about 5 seconds
+npm run evals         # 20 cases, three times each; 13 replay graded run 2
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
 npm start             # MCP server on PORT (default 18100), POST /mcp

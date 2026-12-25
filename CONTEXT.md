@@ -7,7 +7,7 @@ moment they are needed, and each fact has one place it is read from.
 
 | Role | Enters | From | Size | May write | Kept out |
 |---|---|---|---|---|---|
-| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages, 3 questions of up to 500 characters | shared facts: price, size rule, approval channel, evidence, names | customers' mails |
+| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages; one question to each person the brief names, two more if the price or the channel is still unknown | shared facts: price, size rule, approval channel, evidence, names | customers' mails |
 | outreach-drafter | one campaign entry, the evidence catalogue, one research card, who is waiting or quiet | `campaigns.json`, `store` | one template, one card | posts, first contact, follow-ups | every price; the text of customers' mails |
 | conversation-worker | one message, the price in force, the evidence catalogue, this company's call and order | the event, `store` | the message plus about ten facts | replies, bookings, facts about this person | other companies' facts; any number that is not in force |
 | pilot-worker | the approved item, the price in force, the start week the customer named | `approvals`, `store` | one item | orders, order status | the rest of the customer's mail |

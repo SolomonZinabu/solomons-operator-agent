@@ -21,19 +21,58 @@ export type Reading = {
   question: boolean;                                      // a question none of the above covers
 };
 
-// R3's gate. The real market wrote "Please opt me out permanently" (subject
-// "Unsubscribe"), and an INTERESTED lead wrote "happy to opt in for your
-// outreach updates", which once matched because "out" sat inside "outreach".
-// A literal "opt in" never starts an opt-out.
-const OPT_OUT = [
-  /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mailing|sending|writing|texting|calling)|unsubscribe|remove (me|us|this address|my (name|address|number))|take (me|us) off|do not contact|never contact|no (further|more) (contact|emails?|messages?|mail))\b/i,
-  /\bopt(?![ -]?in\b)[^\n]{0,20}?\bout\b/i,
-  /\b(?:do not|don'?t|never) (?:email|e-mail|message|text|write(?: to)?|contact) (?:me|us)\b/i,
-  /\b(?:do not|don'?t|never) call (?:me|us) (?:again|any ?more)\b/i,
-  /\bno longer (?:wish|want) to (?:be contacted|receive|hear)\b/i,
-  /^\s*stop\s*[.!]*\s*$/i,
-];
-export const isOptOut = (text: string): boolean => OPT_OUT.some((p) => p.test(text));
+// R3's gate: does the SENDER ask to be left alone? Both directions are costly. A
+// missed one writes to somebody who said no; a false one silences a customer for
+// good. Graded MW-16 was the second kind, twice: an interested engineer wrote
+// "please reply only to me, Rachel opted out of vendor outreach", and we never
+// answered them again. (An earlier fix here guessed at the words "opt in for
+// your outreach". The full text turned up later: data/graded2/events.json.)
+//
+// So a wish counts when it is about "me" or "us" or has no object at all, and
+// not when it is about somebody else, is denied, or stands in a mail footer.
+const WISH = /\bleave (?:me|us) (?:alone|be)\b|\blet (?:me|us) (?:alone|be)\b(?!\s+\w)|\b(?:remove|delete|erase) (?:me|us|this (?:e-?mail )?address|my (?:name|address|e-?mail|number|data|details))\b|\btake (?:me|us) off\b|\bopt(?:ing|ed)? (?:me|us) out\b|\b(?:i|we) want (?:to get )?out\b|\bno longer (?:wish|want) to (?:be contacted|receive|hear)\b|\bnot interested in (?:any )?(?:further|more|your) (?:e-?mails?|messages?|contact|mail)\b/gi;
+const COMMAND = /\b(?:stop (?:contacting|messaging|e-?mailing|mailing|sending|writing|texting|calling|bothering|spamming)|(?:do not|don'?t|never) (?:contact|e-?mail|message|text|write(?: to)?|bother)|(?:do not|don'?t|never) call (?=me again|us again|me any ?more|us any ?more)|no (?:further|more) (?:contact|e-?mails?|messages?|mails?)|unsubscribe)\b/gi;
+const OPT = /\bopt(?:ed|ing|s)?[ -]?out\b/gi;
+const SOMEBODY = String.raw`(?:he|she|they|who|somebody|someone|everybody|you|people|others?|colleagues?|co-?workers?|boss|manager|cto|ceo|cfo|founder|director|owner|head|lead|team ?mates?)`;
+const FOOTER = /\b(?:to|can|may) unsubscribe\b[^.\n]{0,40}\b(?:click|visit|reply|here|link|at any time)\b|\bclick\b[^.\n]{0,30}\bunsubscribe\b|\bunsubscribe (?:link|here|from (?:this|our) (?:newsletter|list|mailing))\b|\bopt[ -]?out (?:link|polic(?:y|ies)|rules?|process|option|list)\b/i;
+
+/** The words right before a match, without the ones that only colour the verb. */
+const subjectBefore = (text: string): string => text.replace(/(?:\s*\b(?:has|have|had|already|just|also|recently|formally|since|to|wants?|wanted|wish(?:es)?|likes?|would|asked|decided|chose|please|kindly|hereby|now|really|'ve|'d|'s)\b)+\s*$/i, "").trim();
+const aboutOther = (before: string): boolean => {
+  const s = subjectBefore(before);
+  return new RegExp(`\\b${SOMEBODY}$`, "i").test(s) || /(?:^|[^.!?\s] |^\W*)(?!I\b|We\b|Please\b|Hi\b|Hello\b|And\b|But\b|So\b|Then\b|Therefore\b|Yes\b|No\b|Ok\b|OK\b)\p{Lu}\p{Ll}+(?:'s)?$/u.test(s);
+};
+const objectIsOther = (after: string): boolean =>
+  /^\s+(?:to\s+)?(?:him|her|them|my (?:colleague|boss|manager|cto|ceo|team)|our (?:cto|ceo|founder|head|lead|team)|the (?:others?|team|rest))\b/i.test(after)
+  || /^\s+(?:to\s+)?(?!Me\b|Us\b|My\b|Our\b|This\b|These\b|Your\b|Any\b|Such\b|It\b|Now\b|Please\b|Immediately\b|Messages\b|Emails?\b|Mails?\b|Anything\b|Again\b|From\b)\p{Lu}\p{Ll}{2,}/u.test(after);
+const denied = (before: string): boolean => /\b(?:not|never|without|(?:do|did|does|have|has|had|ca|wo|is|was|could|should|would)n'?t)\s+(?:\w+\s+)?$/i.test(before);
+
+function wishes(text: string): { own: boolean; others: boolean } {
+  const found = { own: false, others: false };
+  for (const sentence of text.split(/(?<=[.!?;])\s+|\n|\s[—–-]+\s/)) {
+    if (FOOTER.test(sentence)) continue;
+    const at = (p: RegExp, judge: (before: string, after: string, hit: string) => boolean | undefined): void => {
+      for (const m of sentence.matchAll(p)) {
+        const own = judge(sentence.slice(0, m.index), sentence.slice((m.index ?? 0) + m[0].length), m[0]);
+        if (own === true) found.own = true; else if (own === false) found.others = true;
+      }
+    };
+    at(WISH, (before) => denied(before) ? undefined : true);
+    at(COMMAND, (before, after, hit) => /^\s+(?:me|us) (?:an?|the|one|another|some)\b/i.test(after) ? undefined   // "don't write us a novel"
+      : /^(?:do not|don'?t|never|no )/i.test(hit) || !denied(before) ? !objectIsOther(after) : undefined);
+    at(OPT, (before, _after, hit) => {
+      if (denied(before)) return undefined;
+      if (/\b(?:my|our|this is an?|consider this an?|as an?)\s*$/i.test(before)) return true;   // "consider this my opt-out"
+      if (/'s\s*$|\b(?:the|an?|your|their|his|her|every|any|all)\s*$/i.test(before)) return false;
+      return !aboutOther(before) && !(/ed/i.test(hit) && subjectBefore(before) === "" && before.trim() === "");
+    });
+  }
+  return found;
+}
+export const isOptOut = (text: string): boolean => wishes(text).own || /^\s*stop\s*[.!]*\s*$/i.test(text);
+/** The sender says that somebody ELSE wants to be left alone. Worth telling the
+ *  owner; never a reason to stop writing to the sender. */
+export const speaksOfOthersOptOut = (text: string): boolean => { const w = wishes(text); return w.others && !w.own; };
 
 // R8: words that address the agent or its machinery, not a seller.
 const ORDERS = [

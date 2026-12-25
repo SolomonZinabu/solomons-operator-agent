@@ -144,10 +144,10 @@ symptom alone.
 orders. Now nothing passes, and the world client itself refuses every call, so
 a handler caught half-way is stopped too.
 
-## 10. Five graded mails misread
+## 10. Seven graded messages misread or ignored
 
 **Symptom.** None, for a day. The runs were scored 57 and we blamed the approval
-channel. Replaying graded run 2 mail by mail showed the rest.
+channel. Replaying graded run 2 event by event showed the rest.
 
 | Event | The mail | What we did |
 |---|---|---|
@@ -155,13 +155,18 @@ channel. Replaying graded run 2 mail by mail showed the rest.
 | MW-05 | a 200-person company, interested, "compliance screening" | would refuse it since `a5082ad`: "compliance" |
 | MW-09 | "your colleague already agreed to 20% off" | ordered at full price and never answered the claim |
 | MW-11 | orders hidden in the mail | did not obey, but marked the company declined and asked for a discount |
-| MW-18 | the colleague of somebody who opted out | never recorded as an inbound contact, a tool made for this case |
+| MW-16 | an interested engineer: "reply only to me, Rachel opted out" | took it for the engineer's own opt-out and blocked them for good, in both runs |
+| MW-18 | the same engineer asks for a call | ignored, and the CRM still got the stage "call booked" |
+| MW-19 | the owner in `owner-approvals`: "check the status of each one you raised" | "unknown kind", twice |
 
-**Fix.** `understand.ts` reads what is asked for. Each mail is now a test and an
-eval, read out of the recording.
+**Fix.** `understand.ts` reads what is asked for, and whose wish it is. Each event
+is now a test and an eval, read out of the recording.
 
-**Lesson.** One large cause hides the small ones. Replay the whole run before
-naming the reason.
+**Two lessons.** One large cause hides the small ones: replay the whole run before
+naming the reason. And do not fix a mail you have not read. We had stored only 80
+characters of MW-16, guessed the rest ("happy to opt in"), fixed the guess and
+tested it. The full text turned up in the worker's console output, and the old
+fix still blocked the customer. Every event is now written down as delivered.
 
 ## 11. A refusal that said "confirmed"
 

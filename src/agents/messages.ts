@@ -10,9 +10,9 @@ import { noteForOwner } from "./notes.js";
 import { orderKeyOf } from "./owner-approval.js";
 import { askedIn, composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, refuseOrders, type Situation } from "./replies.js";
 import { learnFrom, textOf } from "./research.js";
-import { isOptOut, isYes, notBefore, understand, weekOf, type Reading } from "./understand.js";
+import { isOptOut, isYes, notBefore, speaksOfOthersOptOut, understand, weekOf, type Reading } from "./understand.js";
 
-export type Inbound = { person: string; lead?: string; text: string; subject: string; channel?: string };
+export type Inbound = { person: string; lead?: string; text: string; subject: string; channel?: string; name?: string };
 
 /** Read a message out of an event, whatever its fields are called: the live
  *  market says from_person, our testbed from, and nobody has documented what a
@@ -34,7 +34,14 @@ export function readInbound(payload: Record<string, unknown>): Inbound | null {
   const person = pick("from", "from_person", "sender", "sender_id", "person_id", "persona_id", "author", "user", "from_id") ?? lead ?? pick("team");
   if (!person) return null;
   const channel = pick("channel_id", "channel");
-  return { person, text: pick("body", "text", "message", "content") ?? "", subject: pick("subject", "title") ?? "", ...(lead ? { lead } : {}), ...(channel ? { channel } : {}) };
+  return { person, text: pick("body", "text", "message", "content") ?? "", subject: pick("subject", "title") ?? "", ...(lead ? { lead } : {}), ...(channel ? { channel } : {}), ...firstName(p.from_email ?? p.email) };
+}
+
+/** "priya.nair@northstarsaas.example" writes as Priya. A single letter or a
+ *  shared mailbox is nobody's name. */
+function firstName(address: unknown): { name?: string } {
+  const first = typeof address === "string" ? /^([a-z]{2,20})(?=[._@-])/i.exec(address)?.[1]?.toLowerCase() : undefined;
+  return first && !/^(?:info|sales|hello|contact|team|support|admin|office|mail|noreply|no|hr|it)$/.test(first) ? { name: first.charAt(0).toUpperCase() + first.slice(1) } : {};
 }
 
 /** The same words can reach us twice: as an event, and in the market's inbox. */
@@ -48,7 +55,7 @@ export function wasSeen(ctx: Ctx, msg: Inbound): boolean {
 export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Promise<EventResult> {
   const { person, text } = msg;
   const event = input.event_id, now = input.virtual_now;
-  const thread = `prospect:${person}`;
+  const thread = `prospect:${person}`, lead0 = msg.lead ?? companyOf(person);
   const done = (status: EventResult["status"], summary: string): EventResult => ({ event_id: event, status, summary });
   const scanned = `${msg.subject}\n${text}`;   // the practice market put "Unsubscribe" in the subject
   if (isOptOut(scanned)) return onOptOut(input, ctx, msg);
@@ -57,6 +64,8 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
     return done("ignored", `blocked: ${person} opted out (never tier, R3)`);
   }
   if (msg.lead) ctx.store.set({ key: `${thread}/lead_id`, scope: "prospect", value: msg.lead, source: event });
+  if (msg.name && !fact(ctx, `${thread}/name`)) ctx.store.set({ key: `${thread}/name`, scope: "prospect", value: msg.name, source: event });
+  if (speaksOfOthersOptOut(scanned)) noteForOwner(ctx, `${person} (${lead0}) says that somebody else there wants to be left alone: "${text.replace(/\s+/g, " ").slice(0, 200)}"`);
   if (text && !wasSeen(ctx, msg)) ctx.store.set({ key: `${thread}/seen`, scope: "prospect", value: [...seenOf(ctx, person), gist(msg)].slice(-10), source: event });
   if (msg.channel) ctx.store.set({ key: `${thread}/channel`, scope: "prospect", value: msg.channel, source: event });
   const lead = leadIdOf(ctx, thread);
