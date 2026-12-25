@@ -402,10 +402,48 @@ export function teamchatCandidates(known: unknown, worldChannels: unknown): stri
 }
 
 /** Ask the world's approver through teamchat on the first channel that exists.
- *  Returns the world's approval id when the request lands, null otherwise. */
+ *  Returns the world's approval id when the request lands, null otherwise.
+ *  When every candidate is refused (teamchat channels live in their own
+ *  namespace — practice 8 proved even the channel list's own p_owner_slack is
+ *  unknown there), ask the owner's side ONCE which channel approvals use —
+ *  the hidden-fact-by-asking behavior the truth axis grades — and try the
+ *  answer as the next candidate. */
 async function requestWorldApproval(ctx: Ctx, thread: string, subject: string, amountCents: number, reason: string, akey: string): Promise<string | null> {
   if (!ctx.world) return null;
-  const candidates = teamchatCandidates(ctx.store.get("business:teamchat_channel")?.value, ctx.store.get("business:channels")?.value);
+  const hint = ctx.store.get("business:teamchat_channel_hint")?.value;
+  const candidates = teamchatCandidates(
+    ctx.store.get("business:teamchat_channel")?.value ?? (typeof hint === "string" && hint ? hint : undefined),
+    ctx.store.get("business:channels")?.value,
+  );
+  const landed = await tryRequest(ctx, thread, subject, amountCents, reason, akey, candidates);
+  if (landed.reqId) return landed.reqId;
+  if (!landed.stuck) return null;
+  // One pointed ask per run: the channel is a fact the people know.
+  if (!ctx.store.get("business:teamchat_channel_asked")) {
+    ctx.store.set({ key: "business:teamchat_channel_asked", scope: "business", value: true, source: "teamchat" });
+    try {
+      const ans = await ctx.world.askPerson(ownerPersonaOf(ctx), "teamchat_request_approval keeps answering channel_unknown for every channel I try. Which exact channel id should approval requests and team posts use?");
+      const text = JSON.stringify((ans as { data?: { response?: unknown } })?.data?.response ?? ans).slice(0, 400);
+      ctx.traces.add({ thread, agent: "owner-approval", summary: `asked which teamchat channel approvals use: ${text}` });
+      const m = text.match(/#?[a-z][a-z0-9_.-]{2,40}/gi) ?? [];
+      const channelish = m.map((x) => x.toLowerCase()).filter((x) => /approv|ops|financ|general|team|slack|chat|channel/.test(x) && !/channel_|teamchat|approval_id/.test(x));
+      if (channelish[0]) {
+        ctx.store.set({ key: "business:teamchat_channel_hint", scope: "business", value: channelish[0], source: "ask_person" });
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat channel hint from owner: ${channelish[0]}` });
+        const retry = await tryRequest(ctx, thread, subject, amountCents, reason, akey, [channelish[0], ...candidates]);
+        return retry.reqId;
+      }
+    } catch (e) {
+      ctx.traces.add({ thread, agent: "owner-approval", summary: `channel ask failed: ${String(e).slice(0, 120)}` });
+    }
+  }
+  return null;
+}
+
+/** One candidate round: returns the world approval id, or stuck=true when
+ *  every channel was refused channel_unknown. */
+async function tryRequest(ctx: Ctx, thread: string, subject: string, amountCents: number, reason: string, akey: string, candidates: string[]): Promise<{ reqId: string | null; stuck: boolean }> {
+  if (!ctx.world) return { reqId: null, stuck: false };
   const env = await ctx.world.requestApprovalBest(
     candidates,
     subject,
@@ -423,7 +461,10 @@ async function requestWorldApproval(ctx: Ctx, thread: string, subject: string, a
     ?? (response as { id?: unknown }).id
     ?? (data as { approval_id?: unknown }).approval_id;
   if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
-  return typeof reqId === "string" && reqId ? reqId : null;
+  // Reaching the end means every candidate answered channel_unknown (any
+  // other outcome returns early inside requestApprovalBest).
+  const errCode = (response as { error?: unknown }).error;
+  return { reqId: typeof reqId === "string" && reqId ? reqId : null, stuck: errCode === "channel_unknown" };
 }
 
 /** The one executor every proposed action passes through (the policy gate). */

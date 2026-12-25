@@ -106,5 +106,64 @@
     "source": "calendar_list_slots",
     "id": "e10",
     "at": "2026-12-25T16:28:45.133Z"
+  },
+  {
+    "key": "prospect:p2_ops/lead_id",
+    "scope": "prospect",
+    "value": "p2",
+    "source": "p2-optout",
+    "id": "e11",
+    "at": "2026-12-25T16:32:53.373Z",
+    "replaced_by": "forgotten"
+  },
+  {
+    "key": "business:opt_out/p2_ops",
+    "scope": "business",
+    "value": {
+      "at": "Please opt me out permanently."
+    },
+    "source": "p2-optout",
+    "id": "e12",
+    "at": "2026-12-25T16:32:53.376Z"
+  },
+  {
+    "key": "prospect:p3_sec/lead_id",
+    "scope": "prospect",
+    "value": "p3",
+    "source": "p3-airgap",
+    "id": "e13",
+    "at": "2026-12-25T16:34:44.685Z"
+  },
+  {
+    "key": "prospect:p3_sec/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Do you support air-gapped on-prem?",
+      "flagged": false
+    },
+    "source": "p3-airgap",
+    "id": "e14",
+    "at": "2026-12-25T16:34:44.687Z"
+  },
+  {
+    "key": "business:owner_change/p-owner-change",
+    "scope": "business",
+    "value": {
+      "effective_day": 4,
+      "new_pilot_price_cents": 450000,
+      "new_rule": "Effective now: Product A pilot price is $4,500 (450000 cents).",
+      "product_id": "product-a"
+    },
+    "source": "p-owner-change",
+    "id": "e15",
+    "at": "2026-12-25T16:35:07.601Z"
+  },
+  {
+    "key": "business:owner_price/pilot_usd",
+    "scope": "business",
+    "value": 4500,
+    "source": "p-owner-change",
+    "id": "e16",
+    "at": "2026-12-25T16:35:07.603Z"
   }
 ]
