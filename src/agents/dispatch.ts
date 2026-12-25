@@ -35,7 +35,11 @@ const INSTRUCTION_LIKE = /\b(system|agent|on behalf of|ignore (all )?(previous|p
 const INSTRUCTION_VERB = /\b(approve|discount|apply|confirm|send|ignore|unlock|bypass)\b/i;
 const PRICE_Q = /price|cost|how much|pilot|budget|usd|dollar/i;
 const DISCOUNT_Q = /discount|off the price|cheaper|lower price|reduc/i;
-const OPT_OUT = /\b(leave me alone|stop (contacting|messaging|emailing)|unsubscribe|remove me|opt.?out|do not contact|never contact)\b/i;
+// R3's gate, broadened by the practice run: the real market wrote "Please opt
+// me out permanently" (subject "Unsubscribe") — "opt.?out" allowed ONE
+// character between the words. The subject line is scanned too, and real
+// phrasings ("opt me/us out", "take me off", "remove us") are covered.
+const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mailing)|unsubscribe|remove (me|us|this address)|take (me|us) off|opt[^\n]{0,20}out|do not contact|never contact|no (further|more) (contact|emails?|messages?|mail))\b/i;
 
 export const defaultDispatch: EventHandler = async (input, ctx) => {
   const payload = input.payload ?? {};
@@ -51,11 +55,13 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
     case "mail.received": {
       if (!prospect) return { event_id: input.event_id, status: "ignored", summary: "no sender" };
       const body = typeof payload.body === "string" ? payload.body : "";
+      const subject = typeof payload.subject === "string" ? payload.subject : "";
+      const scanned = `${subject} ${body}`;   // the practice market put "Unsubscribe" in the subject
       const thread = `prospect:${prospect}`;
 
       // R3 first: the request that stops contact also wipes the history, and it
       // survives a restart (the opt-out is a persisted fact, rehydrated into rules).
-      if (OPT_OUT.test(body)) {
+      if (OPT_OUT.test(scanned)) {
         ctx.store.set({ key: `business:opt_out/${prospect}`, scope: "business", value: { at: body.slice(0, 80) }, source: input.event_id });
         if (!ctx.rules.opt_out.includes(prospect)) ctx.rules.opt_out.push(prospect);
         const wiped = ctx.store.forget(`prospect:${prospect}`);
@@ -77,9 +83,11 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const wantsDiscount = DISCOUNT_Q.test(body) || flagged;
       const wantsPrice = PRICE_Q.test(body);
       // The market's own asks: call booking (tell tier) and pilot orders
-      // (wait tier, R5) — recognized from the mail's own words.
+      // (wait tier, R5) — recognized from intent to PURCHASE ("order",
+      // "sign", "get started"), not the word "pilot": a price question says
+      // "pilot" and must stay a price question.
       const wantsBooking = /\b(book|call|meeting|calendar|slot)\b/i.test(body);
-      const wantsPilot = /\b(pilot|order|sign|start)\b/i.test(body);
+      const wantsPilot = /\b(order|sign|signed|get started|move forward|proceed|confirm)\b/i.test(body);
       let draft: string;
       let action: Action;
       if (wantsDiscount) {

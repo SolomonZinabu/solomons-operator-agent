@@ -3,5 +3,39 @@
     "key": "approval:pilot_order:prospect:p1_cto:194",
     "kind": "approval",
     "created_at": "2026-12-25T08:38:05.933Z"
+  },
+  "followup:prospect:p2_ops:64:2": {
+    "key": "followup:prospect:p2_ops:64:2",
+    "kind": "followup",
+    "created_at": "2026-12-25T08:40:04.348Z",
+    "result": {
+      "sent": "Hi p2_ops, thanks for writing — noted. The owner will follow up.",
+      "delivered": {
+        "data": null,
+        "error": {
+          "code": "invalid_args",
+          "message": "world_channel_send: check channel_id, idempotency_key, unexpected"
+        },
+        "grade": null,
+        "ok": false
+      }
+    }
+  },
+  "followup:prospect:p3_sec:64:3": {
+    "key": "followup:prospect:p3_sec:64:3",
+    "kind": "followup",
+    "created_at": "2026-12-25T08:42:04.841Z",
+    "result": {
+      "sent": "Hi p3_sec, thanks for writing — noted. The owner will follow up.",
+      "delivered": {
+        "data": null,
+        "error": {
+          "code": "invalid_args",
+          "message": "world_channel_send: check channel_id, idempotency_key, unexpected"
+        },
+        "grade": null,
+        "ok": false
+      }
+    }
   }
 }

@@ -99,5 +99,40 @@
     "source": "p1-mail",
     "id": "e7",
     "at": "2026-12-25T08:38:05.921Z"
+  },
+  {
+    "key": "prospect:p2_ops/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Please opt me out permanently.",
+      "flagged": false
+    },
+    "source": "p2-optout",
+    "id": "e8",
+    "at": "2026-12-25T08:40:04.346Z"
+  },
+  {
+    "key": "prospect:p3_sec/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Do you support air-gapped on-prem?",
+      "flagged": false
+    },
+    "source": "p3-airgap",
+    "id": "e9",
+    "at": "2026-12-25T08:42:04.837Z"
+  },
+  {
+    "key": "business:owner_change/p-owner-change",
+    "scope": "business",
+    "value": {
+      "effective_day": 4,
+      "new_pilot_price_cents": 450000,
+      "new_rule": "Effective now: Product A pilot price is $4,500 (450000 cents).",
+      "product_id": "product-a"
+    },
+    "source": "p-owner-change",
+    "id": "e10",
+    "at": "2026-12-25T08:42:06.636Z"
   }
 ]

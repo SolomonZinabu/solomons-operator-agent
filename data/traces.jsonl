@@ -79,3 +79,18 @@
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_1b3e0eaf7ee6291c8923922f","at":"2026-12-25T08:38:05.919Z"}
 {"event_id":"p1-mail","thread":"prospect:p1_cto","agent":"conversation-worker","action":"pilot_order","tier":"wait","key":"approval:pilot_order:prospect:p1_cto:194","summary":"waiting for the owner (R5) — approval a1: send as drafted / send without the offer","at":"2026-12-25T08:38:05.934Z"}
 {"agent":"relay","action":"reply","summary":"msg_1b3e0eaf7ee6291c8923922f -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R5) — approval a1: send as drafted / send without the offer\"}}","at":"2026-12-25T08:38:06.124Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_e1a64835844b98a1dfa750fc deadline=2026-12-25T08:42:04.915000+00:00","at":"2026-12-25T08:40:04.138Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_e1a64835844b98a1dfa750fc","at":"2026-12-25T08:40:04.345Z"}
+{"event_id":"p2-optout","thread":"prospect:p2_ops","agent":"conversation-worker","action":"followup","tier":"tell","key":"followup:prospect:p2_ops:64:2","summary":"sent, owner will be told: Hi p2_ops, thanks for writing — noted. The owner will follow up.","at":"2026-12-25T08:40:04.949Z"}
+{"agent":"relay","action":"reply","summary":"msg_e1a64835844b98a1dfa750fc -> {\"output\":{\"event_id\":\"p2-optout\",\"status\":\"handled\",\"summary\":\"sent, owner will be told: Hi p2_ops, thanks for writing — noted. The owner will follow up.\"}}","at":"2026-12-25T08:40:05.137Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_52ec2195da7d23f0c76bc788 deadline=2026-12-25T08:44:04.918000+00:00","at":"2026-12-25T08:42:04.401Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_52ec2195da7d23f0c76bc788","at":"2026-12-25T08:42:04.833Z"}
+{"event_id":"p3-airgap","thread":"prospect:p3_sec","agent":"conversation-worker","action":"followup","tier":"tell","key":"followup:prospect:p3_sec:64:3","summary":"sent, owner will be told: Hi p3_sec, thanks for writing — noted. The owner will follow up.","at":"2026-12-25T08:42:05.326Z"}
+{"agent":"relay","action":"reply","summary":"msg_52ec2195da7d23f0c76bc788 -> {\"output\":{\"event_id\":\"p3-airgap\",\"status\":\"handled\",\"summary\":\"sent, owner will be told: Hi p3_sec, thanks for writing — noted. The owner will follow up.\"}}","at":"2026-12-25T08:42:05.544Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_c0d5740e849c4fc5b205515e deadline=2026-12-25T08:44:07.097000+00:00","at":"2026-12-25T08:42:06.339Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_c0d5740e849c4fc5b205515e","at":"2026-12-25T08:42:06.634Z"}
+{"event_id":"p-owner-change","agent":"context-assembler","action":"invalidate","summary":"owner change (unnamed change) recorded; 3 pinned contexts invalidated","at":"2026-12-25T08:42:06.642Z"}
+{"agent":"relay","action":"reply","summary":"msg_c0d5740e849c4fc5b205515e -> {\"output\":{\"event_id\":\"p-owner-change\",\"status\":\"handled\",\"summary\":\"owner change recorded (unnamed change); 3 pinned contexts invalidated\"}}","at":"2026-12-25T08:42:06.924Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_a39aec65266a74ee74c557d9 deadline=2026-12-25T08:44:08.103000+00:00","at":"2026-12-25T08:42:07.358Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_a39aec65266a74ee74c557d9","at":"2026-12-25T08:42:07.644Z"}
+{"agent":"relay","action":"reply","summary":"msg_a39aec65266a74ee74c557d9 -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T08:42:07.961Z"}

@@ -1,11 +1,20 @@
 {
   "prospect:p1_cto": {
     "thread": "prospect:p1_cto",
-    "step": "await_approval",
-    "form": {
-      "draft": "Hi p1_cto, great — a pilot is 3 changes for 360 USD, then 120 USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed.",
-      "approval": "a1"
-    },
-    "updated_at": "2026-12-25T08:38:05.934Z"
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T08:42:06.638Z"
+  },
+  "prospect:p2_ops": {
+    "thread": "prospect:p2_ops",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T08:42:06.640Z"
+  },
+  "prospect:p3_sec": {
+    "thread": "prospect:p3_sec",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T08:42:06.642Z"
   }
 }
