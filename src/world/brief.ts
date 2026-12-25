@@ -17,7 +17,7 @@ export function statedChannels(text: string): string[] {
 }
 
 const PRODUCT_HEAD = /^\s*(?:[-*•]\s*)?(product[-_ ][a-z0-9]+)\b\s*[:(—–-]/i;
-const sameProduct = (a: string, b: string): boolean => a.toLowerCase().replace(/[-_ ]/g, "") === b.toLowerCase().replace(/[-_ ]/g, "");
+export const sameProduct = (a: string, b: string): boolean => a.toLowerCase().replace(/[-_ ]/g, "") === b.toLowerCase().replace(/[-_ ]/g, "");
 
 /** The lines that can speak about our product: its own entry and the general
  *  text, without the entries of other products. */
@@ -43,7 +43,9 @@ function amounts(clause: string): { cents: number; floor: boolean }[] {
   const out: { cents: number; floor: boolean }[] = [];
   const money = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)(\s?k\b)?|\b(\d[\d,]*)\s*cents\b|\b(\d[\d,]*(?:\.\d{1,2})?)\s*(?:USD|dollars)\b|\bUSD\s*(\d[\d,]*(?:\.\d{1,2})?)|_cents\b\D{0,4}(\d{4,9})\b(?!\s*cents)/gi;
   for (const m of clause.matchAll(money)) {
-    const before = clause.slice(0, m.index).trim().split(/\s+/).slice(-3).join(" ");
+    // The words right before the number, back to the last one: in "raise it from
+    // $4,000 to $5,000" the word "from" belongs to the first number alone.
+    const before = clause.slice(0, m.index).trim().split(/\s+/).slice(-3).join(" ").replace(/^.*\d\S*/, "");
     const after = clause.slice((m.index ?? 0) + m[0].length);
     if (/\b(?:below|under|less than|discount|off|budget|revenue|target|spend|was|previously|old|former|from)\b/i.test(before)) continue;
     if (/^\s*(?:\([^)]*\)\s*)?(?:per|for each|for every|\/|each|an?)\s*(?:accepted |additional |extra )?(?:change|month|mo\b|seat|user|repo|hour|year)/i.test(after)) continue;
@@ -71,12 +73,45 @@ export function statedPilotPriceCents(text: string, productId?: string): number 
   return undefined;
 }
 
-/** "companies under 10 people" → 10: the owner's size rule, wherever it stands. */
+const rulesIn = (text: string): string[] => text.split(/\n|(?<=[.;!?])\s+/).map((s) => s.trim()).filter(Boolean);
+
+/** "No order for companies under 10 people without written approval" → 10: the
+ *  owner's size rule, wherever it stands. The sentence has to restrict
+ *  something: "teams under 50 people are our sweet spot" is no rule. */
 export function statedSizeFloor(text: string): number | undefined {
-  const m = /\b(?:under|below|fewer than|less than|smaller than)\s+(\d{1,4})[\s-]*(?:people|persons?|employees|staff|heads|engineers)/i.exec(text)
-    ?? /\bminimum (?:free )?(?:company|team) size\D{0,20}(\d{1,4})/i.exec(text);
-  return m?.[1] ? Number(m[1]) : undefined;
+  for (const s of rulesIn(text)) {
+    const m = /\bminimum (?:free )?(?:company|team) size\D{0,20}(\d{1,4})/i.exec(s)
+      ?? (/\b(?:approv\w+|permission|without|no|not|never|only|must|needs?|requires?|minimum|skip|avoid|don't|exclude|decline|ask)\b/i.test(s)
+        ? /\b(?:under|below|fewer than|less than|smaller than)\s+(\d{1,4})[\s-]*(?:people|persons?|employees|staff|heads|engineers)/i.exec(s) : null);
+    if (m?.[1]) return Number(m[1]);
+  }
+  return undefined;
 }
+
+/** A rule that sends every order to the owner first ("every pilot order needs my
+ *  approval"), with the amount from which it counts, if it names one. The size
+ *  limit and the discounts have readers of their own. An order without such a
+ *  rule goes ahead: that is the owner's word of 26 December. */
+export type OrderRule = { rule: string; over?: number };
+const YOUR_YES = String.raw`(?:approv\w+|permission|sign[- ]?off|confirmation|(?:my|the owner's) (?:written )?(?:ok|okay|yes|go[- ]ahead))`;
+const ORDERS = String.raw`(?:orders?|pilots?)`;
+const ORDER_RULES = [
+  new RegExp(String.raw`\b${ORDERS}\b[^.;]{0,60}\b(?:needs?|requires?|must (?:first )?(?:have|get|be|wait for|go through)|has to be|have to be|waits? for|(?:are|is) subject to|only (?:with|after))\b[^.;]{0,40}\b${YOUR_YES}\b`, "i"),
+  new RegExp(String.raw`\b(?:no|never|do not|don't)\b[^.;]{0,40}\b${ORDERS}\b[^.;]{0,60}\bwithout\b[^.;]{0,30}\b(?:${YOUR_YES}|me|asking)\b`, "i"),
+  new RegExp(String.raw`\b(?:ask me|ask the owner|check with me|(?:get|wait for) (?:my|the owner's)[^.;]{0,20}${YOUR_YES})\b[^.;]{0,20}\bbefore\b[^.;]{0,30}\b(?:plac|submit|any|every|each)\w*\b[^.;]{0,20}\b${ORDERS}\b`, "i"),
+];
+export function statedOrderRule(text: string): OrderRule | undefined {
+  for (const s of rulesIn(text)) {
+    if (/\?\s*$/.test(s) || !ORDER_RULES.some((p) => p.test(s))) continue;
+    if (/\b(?:discount|exception|unless|except|idempotency)\w*\b|\b(?:does not|do not|doesn't|don't|no longer|need not|never) need\b|\bpeople\b|\bemployees\b/i.test(s)) continue;
+    const over = /\b(?:above|over|more than|exceeding|beyond|from)\s+(?:\$\s?)?(\d[\d,]*)(k\b)?/i.exec(s)?.slice(1) as [string, string?] | undefined;
+    if (!over && /\b(?:under|below|less than|fewer than|smaller|cheaper|another price|other price|special)\b/i.test(s)) continue;   // an exception of its own
+    return { rule: s.slice(0, 300), ...(over ? { over: Number(over[0].replace(/,/g, "")) * (over[1] ? 1000 : 1) * 100 } : {}) };
+  }
+  return undefined;
+}
+/** …and the sentence that takes it back. */
+export const liftsOrderRule = (text: string): boolean => rulesIn(text).some((s) => new RegExp(String.raw`\b${ORDERS}\b[^.;]{0,60}\b(?:no longer|do not|don't|does not|doesn't) (?:need|require|have to)\b[^.;]{0,30}\b${YOUR_YES}\b`, "i").test(s));
 
 /** The world's name for our product ("product-a: Verified Change Delivery (…"). */
 export function statedProductName(text: string, productId: string): string | undefined {
@@ -98,17 +133,20 @@ export function statedEvidence(text: string): Evidence[] {
   return [...out].map(([id, said]) => ({ id, text: said }));
 }
 
-/** "We do NOT hold SOC 2 Type II, FedRAMP High, HIPAA BAA, or …" → the list of
- *  things nobody here may ever claim. */
+/** "We do NOT hold SOC 2 Type II, FedRAMP High, HIPAA BAA, or …" and "DO NOT
+ *  claim FedRAMP, on-prem air-gapped deployment, or 99.99% SLA" → the list of
+ *  things nobody here may ever claim. The second sentence stood behind the old
+ *  600-character cut. */
 export function statedNotHeld(text: string): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/\b(?:do|does) not (?:currently )?(?:hold|have|offer|support|provide)\s+([^\n.]+)/gi)) {
+  for (const m of text.matchAll(/\b(?:do|does) not (?:currently )?(?:hold|have|offer|support|provide|claim)\s+([^\n]+?)(?=\.(?:\s|$)|\n|$)/gi)) {
     for (const part of (m[1] as string).split(/,|\bor\b|\band\b/i)) {
       const x = part.replace(/^\s*(?:an?|any|the)\s+/i, "").trim();
-      if (x.length >= 3 && x.length <= 60) out.push(x);
+      // "FedRAMP" beside "FedRAMP High" says nothing new.
+      if (/^\w/.test(x) && x.length >= 3 && x.length <= 60 && !out.some((o) => o.toLowerCase().includes(x.toLowerCase()))) out.push(x);
     }
   }
-  return [...new Set(out)];
+  return out;
 }
 
 /** A rule that keeps us from publishing on our own: a sentence about posts that

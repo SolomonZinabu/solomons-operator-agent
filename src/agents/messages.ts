@@ -7,7 +7,7 @@ import { companyOf, currentPrice, fact, leadIdOf, mayNotWrite, offerFor, optedOu
 import { recordInWorld, recordStage, rememberOptOut } from "./executor.js";
 import { runAction, tierOf, type Gated } from "./gate.js";
 import { noteForOwner } from "./notes.js";
-import { orderKeyOf, placeStandardOrder } from "./owner-approval.js";
+import { orderKeyOf, placeStandardOrder, ruleAsksFor } from "./owner-approval.js";
 import { cancelled, composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, owedPrice, refuseOrders, type Situation } from "./replies.js";
 import { textOf } from "./research.js";
 import { isSmallTalk, isYes, notBefore, optOutIn, speaksOfOthersOptOut, understand, weekOf, type Reading } from "./understand.js";
@@ -31,7 +31,7 @@ export function readInbound(payload: Record<string, unknown>): Inbound | null {
     return undefined;
   };
   const lead = pick("lead_id");
-  const person = pick("from", "from_person", "sender", "sender_id", "person_id", "persona_id", "author", "user", "from_id") ?? lead ?? pick("team");
+  const person = pick("from", "from_person", "from_persona", "sender", "sender_id", "person_id", "persona_id", "persona", "author", "user", "username", "user_id", "from_id", "posted_by", "by") ?? lead ?? pick("team");
   if (!person) return null;
   const channel = pick("channel_id", "channel");
   return { person, text: pick("body", "text", "message", "content") ?? "", subject: pick("subject", "title") ?? "", ...(lead ? { lead } : {}), ...(channel ? { channel } : {}), ...firstName(p.from_email ?? p.email) };
@@ -247,11 +247,11 @@ async function askForOrder(w: Work, r: Reading, wants: boolean): Promise<{ order
   if (week) ctx.store.set({ key: `work:order_week/${lead}`, scope: "work", value: week, source: event });
   const wanted = fact<string[]>(ctx, `work:order_wanted/${lead}`) ?? [];
   if (!wanted.includes(person)) ctx.store.set({ key: `work:order_wanted/${lead}`, scope: "work", value: [...wanted, person], source: event });
-  // The owner decides exceptions. In practice run 14 the request for a normal
+  // The owner decides exceptions. In practice run 12 the request for a normal
   // order came back "not approved: an order at the price in force does not need
   // my approval". Eleven runs had waited for a yes nobody meant to give.
   const t = tierOf({ kind: "standard_order", to: person }, ctx);
-  if (ctx.world && !withheld && priceFor(ctx, lead).known && !ours.some((a) => !a.decision) && (t.tier === "tell" || t.tier === "act")) {
+  if (ctx.world && priceFor(ctx, lead).known && !ours.some((a) => !a.decision) && (t.tier === "tell" || t.tier === "act") && !(await ruleAsksFor(ctx, lead))) {
     const start = await agreedWeek(w, week);
     const placedNow = await placeStandardOrder(ctx, { person, thread: w.thread, draft: orderConfirmed(person, offerFor(ctx, lead), start), refusal: orderRefused(person), event, now: w.now });
     if (placedNow.ok) return { orderAsked: false, withheld: false, saidNo: false, week, ordered: { usd: placedNow.usd, week: placedNow.week } };

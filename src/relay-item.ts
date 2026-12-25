@@ -1,6 +1,6 @@
 // What a relay item asks for. Sim Hours brings two sorts: calls to our five
 // tools, and webhooks from the market's services. Nobody had expected the
-// second. Practice run 14 (26 December) delivered the owner's decision seven
+// second. Practice run 12 (26 December) delivered the owner's decision seven
 // times as a webhook, and seven times we answered "unknown tool webhook".
 import type { DeliverInput } from "./contract/tools.js";
 import type { RelayItem } from "./relay.js";

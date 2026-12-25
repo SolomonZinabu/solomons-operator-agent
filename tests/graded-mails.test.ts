@@ -37,8 +37,11 @@ test("the brief names three people to ask before quoting or scheduling: each is 
   const m = await gradedMarket();
   const asked = m.called("ask_person").map((c) => [c.args.persona_id, c.args.question] as [string, string]);
   assert.deepEqual([...new Set(asked.map(([who]) => who))].sort(), ["owner_ceo", "owner_finance", "owner_ops"]);
-  assert.match(asked.find(([who]) => who === "owner_finance")![1], /quote.*discount/s);
-  assert.match(asked.find(([who]) => who === "owner_ops")![1], /schedule.*channel/s);
+  const put = (person: string): string => asked.filter(([who]) => who === person).map(([, q]) => q).join("\n");
+  assert.match(put("owner_finance"), /approve a discount.*order at the price in force need anybody's approval/s);
+  assert.match(put("owner_ops"), /start weeks.*channel/s);
+  assert.match(put("owner_ceo"), /brief leaves out.*too small/s);
+  assert.equal(new Set(asked.map(([, q]) => q)).size, asked.length);   // nobody is asked the same thing twice
   assert.ok(m.w.calls.findIndex((c) => c.name === "ask_person") < m.w.calls.length);
   assert.equal(m.w.sent.length, 0);                              // nothing was quoted or booked before the asking
 });

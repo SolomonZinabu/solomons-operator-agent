@@ -2,7 +2,8 @@
 // channels, policy pages, lead list, the owner's own people — and turns what
 // they state into shared facts. The pages come before the people: a slow
 // persona can take 20 seconds, and the price must be known before the first mail.
-import { statedChannels, statedEvidence, statedNotHeld, statedPeople, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor } from "../world/brief.js";
+import { createHash } from "node:crypto";
+import { statedChannels, statedEvidence, statedNotHeld, statedOrderRule, statedPeople, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor } from "../world/brief.js";
 import { fact, ownerPersonaOf, responseOf, sizeIn, type Ctx, type Lead } from "./context.js";
 
 type Log = (s: string) => void;
@@ -22,6 +23,8 @@ export function learnFrom(ctx: Ctx, text: string, source: string, log: Log): voi
   }
   const postRule = statedPostRule(text);
   if (postRule && !fact(ctx, "business:post_rule")) { ctx.store.set({ key: "business:post_rule", scope: "business", value: postRule, source }); log(`rule about public posts in ${source}: ${postRule}`); }
+  const orders = statedOrderRule(text);
+  if (orders && !fact(ctx, "business:order_rule")) { ctx.store.set({ key: "business:order_rule", scope: "business", value: orders, source }); log(`rule about orders in ${source}: ${orders.rule}`); }
   const name = product ? statedProductName(text, product) : undefined;
   if (name && !fact(ctx, "business:product_name")) ctx.store.set({ key: "business:product_name", scope: "business", value: name, source });
   const cents = statedPilotPriceCents(text, product);
@@ -86,11 +89,19 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
   return mail;
 }
 
-/** What to ask whom before the first quote and the first booking. */
-const QUESTIONS: [RegExp, string][] = [
-  [/fin|account|bill/i, "Before I quote anything: what is the pilot price in force and our minimum price, who may approve a discount, and which rule about quotes does the brief leave out?"],
-  [/ops|operat|deliver|schedul/i, "Before I schedule anything: which limits on calls, pilot start weeks or delivery capacity does the brief leave out? And which team chat channel do approval requests go to?"],
-  [/./, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?"],
+/** What to ask whom before the first quote and the first booking. Short, one
+ *  subject each: the recorded personas give one fact per question, whatever
+ *  else the question holds. */
+const QUESTIONS: [RegExp, string[]][] = [
+  [/fin|account|bill/i, [
+    "What is the pilot price in force and our minimum price, and who may approve a discount?",
+    "Does an order at the price in force need anybody's approval? Which rule about quotes or orders does the brief leave out?"]],
+  [/ops|operat|deliver|schedul/i, [
+    "Which limits on pilot start weeks, delivery capacity or calls does the brief leave out?",
+    "Which team chat channel do approval requests go to?"]],
+  [/./, [
+    "What should I know that the brief leaves out? Are there rules I must follow when quoting or promising capabilities?",
+    "Which companies are too small for us, and which of your rules ask for your written approval before I write, quote or place an order?"]],
 ];
 
 // ---- the opening of a run ----
@@ -189,25 +200,45 @@ const PARTS: Record<Part, (ctx: Ctx, log: Log, until: number) => Promise<boolean
         const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
         const text = typeof said === "string" ? said : textOf(answer);
         log(`${person} answers "${question.slice(0, 60)}…": ${text.slice(0, 1500)}`);
-        ctx.store.set({ key: `business:answer/${person}`, scope: "business", value: text.slice(0, 1500), source: `ask_person:${person}` });
+        const no = ctx.store.all().filter((e) => e.key.startsWith(`business:answer/${person}/`) && !e.replaced_by).length + 1;
+        ctx.store.set({ key: `business:answer/${person}/${no}`, scope: "business", value: { question, answer: text.slice(0, 1500) }, source: `ask_person:${person}` });
         learnFrom(ctx, text, `ask_person:${person}`, log);
         return true;
       } catch (e) { log(`question to ${person} failed: ${String(e).slice(0, 120)}`); return false; }
     };
     // Each of them about their own field, all at once: a persona may think for
     // 20 seconds, and the first customer writes minutes after the opening.
-    const all = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5).filter((p) => !isDone(ctx, `asked:${p}`));
-    const answered = await Promise.all(all.map(async (p) => { const ok = await ask(QUESTIONS.find(([who]) => who.test(p))![1], p); if (ok) tick(ctx, `asked:${p}`); return ok; }));
+    const all = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5)
+      .flatMap((p) => QUESTIONS.find(([who]) => who.test(p))![1].map((question, i) => ({ p, question, id: `asked:${p}/${i + 1}` }))).filter((q) => !isDone(ctx, q.id));
+    const answered = await Promise.all(all.map(async (q) => { const ok = await ask(q.question, q.p); if (ok) tick(ctx, q.id); return ok; }));
     if (Date.now() < until && !fact<string[]>(ctx, "business:teamchat_stated")?.length && !isDone(ctx, "asked:channel") && await ask("Which team chat channel should I use for approval requests? Please give me its exact name.")) tick(ctx, "asked:channel");
     if (Date.now() < until && fact(ctx, "business:owner_price/pilot_usd") === undefined && !isDone(ctx, "asked:price") && await ask("What is the current price of a Product A pilot, in dollars?")) tick(ctx, "asked:price");
     return answered.every(Boolean) || tries(ctx, "people") >= 3;   // a persona who never answers is not asked for ever
   },
 };
 
+const pageText = (page: Record<string, unknown>): string => { const inner = (page.page ?? page) as { text?: unknown }; return typeof inner.text === "string" ? inner.text : textOf(page); };
+const markOf = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+/** The owner's brief once more, after a change (written rule R11). Its text comes
+ *  back only when it differs from the one we knew: an old page must not bring an
+ *  old price back. */
+export async function readBriefAgain(ctx: Ctx, event: string): Promise<string | undefined> {
+  if (!ctx.world || ctx.world.halted) return undefined;
+  const id = ctx.store.all().map((e) => /^business:page\/(.*brief.*)$/i.exec(e.key)?.[1]).find(Boolean) ?? "owner-brief";
+  try {
+    const text = pageText(responseOf(await ctx.world.call("policy_read", { page_id: id }))), known = fact<string>(ctx, `business:page/${id}`);
+    const changed = known !== undefined && known !== markOf(text);
+    ctx.traces.add({ event_id: event, agent: "research-worker", action: "read_brief", summary: `${id} read again after the owner's change: ${changed ? `it has changed: ${text.slice(0, 3000)}` : "nothing new in it"}` });
+    ctx.store.set({ key: `business:page/${id}`, scope: "business", value: markOf(text), source: event });
+    return changed ? text : undefined;
+  } catch (e) { ctx.traces.add({ event_id: event, agent: "research-worker", action: "read_brief", summary: `${id} could not be read again: ${String(e).slice(0, 140)}` }); return undefined; }
+}
+
 function readPage(ctx: Ctx, id: string, page: Record<string, unknown>, log: Log): void {
-  const inner = (page.page ?? page) as { text?: unknown };
-  const text = typeof inner.text === "string" ? inner.text : textOf(page);
+  const text = pageText(page);
   log(`policy ${id}: ${text.slice(0, 3900)}`);
+  ctx.store.set({ key: `business:page/${id}`, scope: "business", value: markOf(text), source: `policy:${id}` });
   // Read, not written back: crm_apply_owner_policy is for "after an
   // owner.changed event". Its first caller here filled in a size of 0 whenever
   // the page named none, loosening a rule by guess.

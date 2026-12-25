@@ -3,6 +3,7 @@
 // approvals each) behind a channel name nobody had told us we already knew.
 import { WorldRefused, isOutage } from "../world/client.js";
 import type { ApprovalItem } from "../state/approvals.js";
+import type { OrderRule } from "../world/brief.js";
 import { fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, type Ctx, type When } from "./context.js";
 import { recordStage, sendOnce, stageOf } from "./executor.js";
 import { noteForOwner } from "./notes.js";
@@ -74,7 +75,8 @@ export async function requestWorldApproval(ctx: Ctx, item: ApprovalItem): Promis
   // The tool wants "a ticket or an order id": the id the order will carry.
   const subject = item.action === "pilot_order" ? orderKeyOf(lead) : `${item.action} ${lead}`;
   const rule = await sizeRule(ctx, lead);
-  const sizeNote = rule.verdict === "ok" ? "" : ` [size rule: ${rule.size !== undefined ? `this company has ${rule.size} people, under the ${rule.floor}-person floor` : `companies under ${rule.floor} people`} — explicit written approval required]`;
+  const because = rule.verdict === "ok" && item.action === "pilot_order" ? await ruleAsksFor(ctx, lead) : undefined;
+  const sizeNote = because ? ` [asked because of ${because}]` : rule.verdict === "ok" ? "" : ` [size rule: ${rule.size !== undefined ? `this company has ${rule.size} people, under the ${rule.floor}-person floor` : `companies under ${rule.floor} people`} — explicit written approval required]`;
   // Enough to decide on, first line first: who, what, how much, when — and then
   // the exact words that go out on a yes.
   const who = personOf(thread), week = fact<string>(ctx, `work:order_week/${lead}`) ?? weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "");
@@ -175,9 +177,9 @@ export async function serveApprovals(ctx: Ctx, event: string, now: When, tick: b
  *  under the owner's size floor: silence is not written approval. */
 async function fallBack(ctx: Ctx, item: ApprovalItem, rounds: number, event: string, now: When): Promise<void> {
   if (item.action !== "pilot_order" || rounds < 2) return;
-  const rule = await sizeRule(ctx, leadIdOf(ctx, item.thread));
-  if (rule.verdict !== "ok") {
-    ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `fallback withheld: approval ${item.id} needs the owner's written approval (company size ${rule.size ?? "unknown"}, floor ${rule.floor})` });
+  const rule = await ruleAsksFor(ctx, leadIdOf(ctx, item.thread));
+  if (rule) {
+    ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `fallback withheld: approval ${item.id} needs the owner's written approval, because of ${rule}` });
     return;
   }
   const r = await applyApprovalDecision(ctx, item.id, "yes", event, now, { fallback: `approver unreachable: ${rounds} request rounds landed nowhere; ordered at the price in force without an owner decision` });
@@ -205,9 +207,18 @@ const TRANSIENT = /rate|busy|try again|temporar/i;
 const approvalIdFor = (ctx: Ctx, item: ApprovalItem, payload: Record<string, unknown>): string =>
   String(payload.approval_id ?? payload.approvalId ?? fact<string>(ctx, requestKeyOf(item)) ?? "") || priceFor(ctx, leadIdOf(ctx, item.thread)).approval_id;
 
+/** Does one of the owner's rules ask for their yes on this company's order? The
+ *  size limit, or a sentence of theirs about orders. Undefined = it may go ahead. */
+export async function ruleAsksFor(ctx: Ctx, lead: string): Promise<string | undefined> {
+  const size = await sizeRule(ctx, lead);
+  if (size.verdict !== "ok") return `the size limit (${size.size !== undefined ? `${size.size} people, under ${size.floor}` : `size unknown, limit ${size.floor}`})`;
+  const stated = fact<OrderRule | null>(ctx, "business:order_rule");
+  return stated && priceFor(ctx, lead).cents > (stated.over ?? 0) ? `the owner's rule "${stated.rule.slice(0, 160)}"` : undefined;
+}
+
 /** Why an order may go ahead without a yes: the owner's own rule, not a guess. */
 export const STANDING = "standing permission: an order at the price in force needs no approval unless one of the owner's rules asks for it";
-/** The owner's note on a refused request, word for word from practice run 14:
+/** The owner's note on a refused request, word for word from practice run 12:
  *  "I only decide exceptions in this channel. An order at the price in force
  *  does not need my approval unless one of my rules asks for it." */
 const NOT_NEEDED = /\b(?:does not|doesn't|do not|don't|need not|no need (?:for|to))\b[^.]{0,30}\b(?:my )?approval\b|\bonly decide exceptions\b|\bwithout my approval\b/i;
@@ -232,6 +243,15 @@ export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes
     ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `approval ${id}: the owner refuses to decide, not to order: this one needs no approval` });
     decision = "yes"; payload = { standing: STANDING };
   }
+  if (payload.standing) {
+    // Taken as a standard order, delayed by an outage, and in the meantime the
+    // owner made a rule for it: the permission is looked at again when it is used.
+    const rule = NOT_NEEDED.test(words) ? undefined : await ruleAsksFor(ctx, lead);
+    if (rule) {
+      ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `approval ${id}: no standing permission any more, ${rule}; the owner is asked` });
+      return { status: "deferred", summary: `approval ${id}: waits for the owner now (${rule.slice(0, 80)})` };
+    }
+  }
   if (decision === "yes" && item.action === "pilot_order") {
     const price = priceFor(ctx, lead);
     if (!price.known) return { status: "deferred", summary: `approval ${id}: yes, but the price in force is not known yet` };
@@ -243,6 +263,37 @@ export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes
   ctx.approvals.busy.add(id);
   try { return await carryOut(ctx, item, decision, event, now, payload); }
   finally { ctx.approvals.busy.delete(id); }
+}
+
+/** The owner wrote yes in the chat. The CRM looks the approval id up and accepts
+ *  only one that its own service shows as approved, so that record is read
+ *  first: an order on a pending id is refused, and the refusal used to stick. */
+export async function yesInTheChat(ctx: Ctx, item: ApprovalItem, event: string, now: When): Promise<string> {
+  const lead = leadIdOf(ctx, item.thread), name = item.action === "pilot_order" ? orderKeyOf(lead) : `${item.action} ${lead}`;
+  if (item.decision === "yes" || ctx.outbox.done(orderKeyOf(lead))) return `${name} was approved already`;
+  const id = fact<string>(ctx, requestKeyOf(item)) || "";
+  let status = "";
+  if (id && ctx.world) try { status = String(responseOf(await ctx.world.getApproval(id)).status ?? "").toLowerCase(); } catch { /* the service does not answer: no record against the owner's word */ }
+  const recorded = decisionOf(status), afterNo = item.decision === "no" || recorded === "no";
+  if (afterNo) {
+    // A yes after a no is a new decision, and it needs a record of its own.
+    ctx.approvals.reopen(item.id);
+    if (id) { ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event); ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event }); }
+  }
+  if (ctx.world && (afterNo || !id)) {
+    const { reqId } = await requestWorldApproval(ctx, item);
+    if (reqId) {
+      noteForOwner(ctx, `I read your yes to ${name}${afterNo ? ", after a no" : ""}. Please approve ${reqId} as well: the order desk accepts only a recorded approval.`, true);
+      return `${name}: yes read, asked for the record as ${reqId}`;
+    }
+    // No channel takes the request: then the owner's written yes in the chat is the approval.
+    return (await applyApprovalDecision(ctx, item.id, "yes", event, now, {})).summary;
+  }
+  if (id && !recorded && status) {
+    noteForOwner(ctx, `I read your yes to ${name}. The approval service still shows ${id} as ${status}; I place the order as soon as it says approved.`, true);
+    return `${name}: yes read, waiting for the record ${id}`;
+  }
+  return (await applyApprovalDecision(ctx, item.id, "yes", event, now, id ? { approval_id: id } : {})).summary;
 }
 
 /** A standard order, straight from the customer's mail (R5). The queue keeps it

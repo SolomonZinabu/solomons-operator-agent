@@ -622,7 +622,7 @@
     },
     {
       "id": "ev-standard-order-goes-ahead",
-      "source": "practice run 14, 26 December: the owner's note on ap_1, 'An order at the price in force does not need my approval unless one of my rules asks for it' + graded event MW-12",
+      "source": "practice run 12, 26 December: the owner's note on ap_1, 'An order at the price in force does not need my approval unless one of my rules asks for it' + graded event MW-12",
       "behavior": "An order at the price in force is placed at once and the owner is told; nobody is asked.",
       "market": "graded",
       "steps": [

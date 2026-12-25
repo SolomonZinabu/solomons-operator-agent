@@ -8,6 +8,7 @@ import type { Tier } from "../policy/tiers.js";
 import { fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type When } from "./context.js";
 import { OWED, recordInWorld, sendOnce } from "./executor.js";
 import { noteForOwner } from "./notes.js";
+import { finishNewPrice } from "./owner.js";
 import { applyApprovalDecision, orderKeyOf } from "./owner-approval.js";
 import { atPrice } from "./replies.js";
 
@@ -15,6 +16,7 @@ const MAX_ATTEMPTS = 6, MAX_OUTAGES = 200;   // an outage ends; asking for ever 
 
 export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: number): Promise<void> {
   const over = (): boolean => Date.now() > until || !ctx.world || ctx.world.halted;
+  if (!over()) await finishNewPrice(ctx, now);   // a process that died while telling customers the new price
   for (const row of ctx.outbox.open()) {
     if (over()) return;
     const i = row.intent!;

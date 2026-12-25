@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { DeliverInput } from "../contract/tools.js";
 import type { Evidence } from "../world/brief.js";
 import type { ChannelInfo } from "./research.js";
-import { fact, leadsOf, offerFor, optedOut, sizeRule, ticksAreRare, virtualDay, virtualMs, type Ctx, type Lead } from "./context.js";
+import { fact, leadsOf, offerFor, optedOut, responseOf, sizeRule, ticksAreRare, virtualDay, virtualMs, type Ctx, type Lead } from "./context.js";
 import { recordStage, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -88,7 +88,7 @@ function pairsFor(ctx: Ctx, c: PostCampaign): Pair[] {
  *  it. If the market projects no return, the next event tries the next channel
  *  or format. After that every stretch of the cycle gets one: the owner's change
  *  and each rare tick open a new stretch, and otherwise three days are enough.
- *  The debrief of practice run 14 says "roi below target" three times, once per
+ *  The debrief of practice run 12 says "roi below target" three times, once per
  *  phase, and practice 8 said "no channel sends" for the closing phase alone. */
 async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Promise<void> {
   if (!(fact<Evidence[]>(ctx, "business:evidence") ?? []).some((e) => e.text)) return;   // nothing proven, nothing to publish
@@ -118,6 +118,9 @@ async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Prom
   const r = await runAction({ kind: "publish_post" }, fill(t.body, words), ctx, `brand:${next.channel}`, title, { event: input.event_id, now: input.virtual_now, post: { channel: next.channel, format: next.format, campaign: c.id }, key: `publish_post:${next.channel}:${posts.length + 1}:${t.id}` });
   const n = numbersOf(ctx.outbox.get(r.key ?? "")?.result);
   ctx.traces.add({ event_id: input.event_id, thread: `brand:${next.channel}`, agent: r.agent, action: "publish_post", tier: r.tier, key: r.key, context: [`campaign ${c.id}`, `template ${t.id}`, `${(fact<Evidence[]>(ctx, "business:evidence") ?? []).length} evidence files`], model: "none", spend_cents: n.spend, summary: r.ran ? `published "${title}" on ${next.channel} as ${next.format}: projected reach ${n.reach}, conversions ${n.conversions}, revenue ${(n.revenue / 100).toFixed(2)} USD, spend ${(n.spend / 100).toFixed(2)} USD; all channels: ${channelRoi(ctx).line}` : r.summary });
+  // The market's own numbers right after the post: "projected" is what a send
+  // promises, the metrics are what the debrief counts.
+  if (r.ran) try { ctx.traces.add({ event_id: input.event_id, agent: "outreach-drafter", action: "channel_metrics", summary: `channel metrics after the post: ${JSON.stringify(responseOf(await ctx.world!.channelMetrics())).slice(0, 1500)}` }); } catch { /* the review on the next tick asks again */ }
   if (r.ran) noteForOwner(ctx, `Published "${title}" on ${next.channel} (only claims from the evidence catalogue, no price, not paid). Projected reach ${n.reach}.`);
 }
 function numbersOf(result: unknown): { reach: number; conversions: number; revenue: number; spend: number } {

@@ -148,14 +148,16 @@ const ASKED = /\b(?:do|does|can|could|will|would|are|is|have|has) (?:you|it|your
 const NOT_NEEDED = /\b(?:do not|don't|does not|doesn't|no longer|never|not)\s+(?:need|require|want|use|care|have to|insist)\b|\bno need\b|\bmov(?:e|ed|ing) (?:off|away from)\b|\bwithout\b/i;
 
 function cannotOf(text: string, notHeld: string[]): string[] {
-  const extra: [RegExp, string][] = notHeld.map((x) => [new RegExp(`\\b${x.trim().split(/[\s-]+/).map((w) => w.replace(/[^\w]/g, "\\$&")).join("[\\s-]+")}\\b`, "i"), x]);
+  // Up to two words may stand in between: "99.99% SLA" is also "a 99.99% uptime SLA".
+  const extra: [RegExp, string][] = notHeld.map((x) => [new RegExp(`\\b${x.trim().split(/[\s-]+/).map((w) => w.replace(/[^\w]/g, "\\$&")).join("[\\s-]+(?:\\w+[\\s-]+){0,2}")}\\b`, "i"), x]);
+  const said = (label: string): boolean => label.toLowerCase().split(/\s+/).some((w) => w.length >= 3 && !/^(?:support|deployment|high|type|for|and)$/.test(w) && [...out].some((o) => o.toLowerCase().includes(w)));
   const out = new Set<string>();
   const all = sentencesOf(text);
   all.forEach((s, i) => {
     // "Air-gapped deploy?" is a whole question; "Does yours?" may stand in the next sentence.
     if (NOT_NEEDED.test(s) || !(ASKED.test(s) || /^[^.!]{0,60}\?$/.test(s) || /^(?:does|do|is|can) (?:yours?|you|it)\b[^.]{0,40}\?/i.test(all[i + 1] ?? ""))) return;
     for (const [p, label] of NOT_OURS) if (p.test(s)) out.add(label);
-    for (const [p, label] of extra) if (p.test(s) && ![...out].some((o) => o.toLowerCase().includes(label.toLowerCase().split(" ")[0] ?? label))) out.add(label);
+    for (const [p, label] of extra) if (p.test(s) && !said(label)) out.add(label);
   });
   return [...out];
 }

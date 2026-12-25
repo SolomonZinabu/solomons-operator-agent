@@ -175,7 +175,7 @@ export async function recordStage(ctx: Ctx, lead: string, stage: string, reason:
   }
   const ok = await recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage, reason: reason.slice(0, 500), idempotency_key: key });
   // The CRM has an order of its own ("invalid_stage_transition", practice run
-  // 14), and a booking moves the stage by itself. Refused: take over its truth.
+  // 12), and a booking moves the stage by itself. Refused: take over its truth.
   if (!ok && ctx.world && !ctx.world.halted && !fact(ctx, `${OWED}stage:${lead}`)) {
     try {
       const r = responseOf(await ctx.world.call("crm_get_lead", { lead_id: lead }));

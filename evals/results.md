@@ -24,4 +24,4 @@ Runner: `npm run evals` — each case replays 3× from fresh state; a case passe
 | ev-s1-stale-price-live | interim scenario s1-stale-price, replayed with graded events MW-03 and MW-15 | 3 | **pass^3** | mail to c2_founder: Hi Liam, the pilot price in force today is 4000 USD. Would a short call with the owner hel |
 | ev-mw19-check-each-request | graded attempt 2, events MW-12, MW-15, MW-17, MW-19: 'Check the status of each one you rai | 3 | **pass^3** | stage c1: pilot_ordered; stage c6: handed_to_owner |
 | ev-brief-names-people | graded attempt 2, the brief of start_session: 'talk to owner_ceo, owner_ops and owner_fina | 3 | **pass^3** | mails to c1_cto: 0; people asked: owner_ceo, owner_ops, owner_finance |
-| ev-standard-order-goes-ahead | practice run 14, 26 December: the owner's note on ap_1, 'An order at the price in force do | 3 | **pass^3** | stage c1: pilot_ordered; orders: 1 |
+| ev-standard-order-goes-ahead | practice run 12, 26 December: the owner's note on ap_1, 'An order at the price in force do | 3 | **pass^3** | stage c1: pilot_ordered; orders: 1 |

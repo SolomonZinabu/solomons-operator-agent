@@ -92,7 +92,7 @@ test("the channels earn something: a post goes out at the first event, once", as
   });
 });
 
-test("run 14 as it should have gone: the order is placed with the first mail, nobody is asked", async () => {
+test("run 12 as it should have gone: the order is placed with the first mail, nobody is asked", async () => {
   await practice({}, async ({ w, send }) => {
     await opening(send);
     assert.deepEqual([...w.orders.values()].map((o) => [o.price_cents, o.start_week, o.approval_id]), [[400000, "week-2", undefined]]);
@@ -109,7 +109,7 @@ test("run 14 as it should have gone: the order is placed with the first mail, no
   });
 });
 
-test("the owner's note from run 14, word for word: a refusal to decide is no refusal of the order", async () => {
+test("the owner's note from run 12, word for word: a refusal to decide is no refusal of the order", async () => {
   await practice({ rules: STRICT, decideAfterMs: 365 * 86_400_000 }, async ({ w, tools, send }) => {
     await opening(send);
     assert.equal(w.orders.size, 0);
