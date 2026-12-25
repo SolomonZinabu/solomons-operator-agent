@@ -66,3 +66,16 @@
 {"agent":"relay","action":"stop","summary":"item call stop msg_VANz8Mn31HsvIEdotIZ4PoNF deadline=2026-12-25T08:34:44.267000+00:00","at":"2026-12-25T08:34:28.503Z"}
 {"agent":"relay","action":"stop","summary":"inbox call stop msg_VANz8Mn31HsvIEdotIZ4PoNF","at":"2026-12-25T08:34:28.723Z"}
 {"agent":"relay","action":"reply","summary":"msg_VANz8Mn31HsvIEdotIZ4PoNF -> {\"output\":{\"stopped\":true,\"open_actions\":0}}","at":"2026-12-25T08:34:28.982Z"}
+{"agent":"relay","action":"start_session","summary":"item call start_session msg_1cbc826314e1d63122f784ee deadline=2026-12-25T08:37:03.661000+00:00","at":"2026-12-25T08:36:02.947Z"}
+{"agent":"relay","action":"start_session","summary":"inbox call start_session msg_1cbc826314e1d63122f784ee","at":"2026-12-25T08:36:03.154Z"}
+{"agent":"relay","action":"reply","summary":"msg_1cbc826314e1d63122f784ee -> {\"output\":{\"accepted\":true,\"message\":\"run 01a2ac57-c3c0-72c4-8bd9-5d38b88fb3b3 opened; goal recorded; world attached\"}}","at":"2026-12-25T08:36:03.760Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_30ef635b913e930eeaa7a06c deadline=2026-12-25T08:38:04.660000+00:00","at":"2026-12-25T08:36:03.898Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_30ef635b913e930eeaa7a06c","at":"2026-12-25T08:36:04.115Z"}
+{"agent":"relay","action":"reply","summary":"msg_30ef635b913e930eeaa7a06c -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"ignored\",\"summary\":\"no sender\"}}","at":"2026-12-25T08:36:04.352Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T08:37:39.271Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T08:37:50.956Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T08:38:02.658Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_1b3e0eaf7ee6291c8923922f deadline=2026-12-25T08:40:04.909000+00:00","at":"2026-12-25T08:38:05.726Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_1b3e0eaf7ee6291c8923922f","at":"2026-12-25T08:38:05.919Z"}
+{"event_id":"p1-mail","thread":"prospect:p1_cto","agent":"conversation-worker","action":"pilot_order","tier":"wait","key":"approval:pilot_order:prospect:p1_cto:194","summary":"waiting for the owner (R5) — approval a1: send as drafted / send without the offer","at":"2026-12-25T08:38:05.934Z"}
+{"agent":"relay","action":"reply","summary":"msg_1b3e0eaf7ee6291c8923922f -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R5) — approval a1: send as drafted / send without the offer\"}}","at":"2026-12-25T08:38:06.124Z"}

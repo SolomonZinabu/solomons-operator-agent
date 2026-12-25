@@ -39,7 +39,11 @@ const OPT_OUT = /\b(leave me alone|stop (contacting|messaging|emailing)|unsubscr
 
 export const defaultDispatch: EventHandler = async (input, ctx) => {
   const payload = input.payload ?? {};
-  const from = typeof payload.from === "string" ? payload.from : undefined;
+  // The live market's mail.received payload carries the sender as from_person
+  // (with lead_id); our testbed used from. Accept both.
+  const from = typeof (payload.from ?? payload.from_person ?? payload.lead_id) === "string"
+    ? ((payload.from ?? payload.from_person ?? payload.lead_id) as string)
+    : undefined;
   const team = typeof payload.team === "string" ? payload.team : undefined;
   const prospect = from ?? team;
 
@@ -72,11 +76,21 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const price = currentPrice(ctx);
       const wantsDiscount = DISCOUNT_Q.test(body) || flagged;
       const wantsPrice = PRICE_Q.test(body);
+      // The market's own asks: call booking (tell tier) and pilot orders
+      // (wait tier, R5) — recognized from the mail's own words.
+      const wantsBooking = /\b(book|call|meeting|calendar|slot)\b/i.test(body);
+      const wantsPilot = /\b(pilot|order|sign|start)\b/i.test(body);
       let draft: string;
       let action: Action;
       if (wantsDiscount) {
         draft = `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.`;
         action = { kind: "discount", to: prospect };
+      } else if (wantsPilot) {
+        draft = `Hi ${prospect}, great — a pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed.`;
+        action = { kind: "pilot_order", to: prospect };
+      } else if (wantsBooking) {
+        draft = `Hi ${prospect}, booking a call with the owner for you — you will get a calendar confirmation shortly.`;
+        action = { kind: "call_booking", to: prospect };
       } else if (wantsPrice) {
         draft = `Hi ${prospect}, a delivery-harness pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every claim cites our repository's evidence.`;
         action = { kind: "send_reply", to: prospect };
@@ -171,8 +185,18 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
   }
   let delivered: unknown = { recorded: true };
   if (ctx.world) {
-    try { delivered = await ctx.world.send(action.to ?? thread, draft); }
-    catch (e) { ctx.outbox.complete(key, { error: String(e) }); return { ran: false, key, summary: `send failed: ${String(e)}`, status: "deferred" }; }
+    try {
+      // Route by action kind onto the world's own services: mail, calendar,
+      // delivery. Discovery-first: the WorldClient maps the intent onto
+      // whatever tool names this market actually uses.
+      if (action.kind === "call_booking") {
+        delivered = await ctx.world.book({ lead: action.to ?? thread, request: draft });
+      } else if (action.kind === "pilot_order") {
+        delivered = await ctx.world.order({ lead: action.to ?? thread, request: draft, product: "delivery-harness" });
+      } else {
+        delivered = await ctx.world.send(action.to ?? thread, draft);
+      }
+    } catch (e) { ctx.outbox.complete(key, { error: String(e) }); return { ran: false, key, summary: `send failed: ${String(e)}`, status: "deferred" }; }
   }
   ctx.outbox.complete(key, { sent: draft.slice(0, 200), delivered });
   ctx.checkpoints.put({ thread, step: "sent", form: { draft, key } });

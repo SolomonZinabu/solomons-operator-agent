@@ -51,6 +51,14 @@ export class ContractTools {
     this.traces = new Traces(dataDir);
     this.rulesPath = rulesPath;
     this.rules = loadRules(rulesPath);
+    // The world door survives restarts: start_session persists mcp_url +
+    // operator_token as a business fact, and a new process reattaches here —
+    // a crash mid-run must not lose the ability to act on the market.
+    const world = this.store.get("business:world")?.value;
+    if (world && typeof world === "object" && "mcp_url" in world && "operator_token" in world) {
+      const w = world as { mcp_url: string; operator_token: string };
+      if (w.mcp_url && w.operator_token) this.world = new WorldClient(w.mcp_url, w.operator_token);
+    }
     // R3 survives a restart: opt-outs persisted in the store rehydrate into the
     // policy list, so a new process still refuses to contact them.
     for (const e of this.store.all()) {
@@ -81,6 +89,8 @@ export class ContractTools {
     this.stopped = false;
     if (input.world?.mcp_url && input.world.operator_token) {
       this.world = new WorldClient(input.world.mcp_url, input.world.operator_token);
+      // Persist the door (see constructor): a restarted process reattaches.
+      this.store.set({ key: "business:world", scope: "business", value: { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token }, source: "start_session" });
     }
     this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
     const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };
