@@ -17,12 +17,12 @@ export class WorldClient {
     this.token = token;
   }
 
-  private async rpc(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
+  private async rpc(method: string, params: Record<string, unknown> = {}, timeoutMs = 20000): Promise<unknown> {
     const r = await fetch(this.url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!r.ok) throw new Error(`world ${method} HTTP ${r.status}`);
     const j = (await r.json()) as { result?: unknown; error?: { message?: string } };
@@ -116,7 +116,18 @@ export class WorldClient {
     return this.call("crm_request_discount", { lead_id: leadId, product_id: productId, discount_pct: discountPct, reason, idempotency_key: key });
   }
   askPerson(personaId: string, question: string) {
-    return this.call("ask_person", { persona_id: personaId, question });
+    // Personas answer slowly under load (practice 8: both asks timed out at
+    // 20 s with EMPTY answers recorded on the run timeline) — give the
+    // truth-axis asks a longer fuse than ordinary service calls.
+    return this.rpc("tools/call", { name: "ask_person", arguments: { persona_id: personaId, question } }, 45000).then((res) => {
+      const text = (res as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
+      const parsed = text ? safeJson(text) : res;
+      const env = parsed as WorldResult;
+      if (env && typeof env === "object" && "ok" in env && env.ok === false) {
+        throw new Error(`ask_person: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
+      }
+      return parsed;
+    });
   }
   read(args: Record<string, unknown> = {}) { return this.intent([/read|fact|list|get|search|catalog/i], args); }
   view() { return this.call("view", {}); }

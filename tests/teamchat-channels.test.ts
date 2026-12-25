@@ -37,3 +37,16 @@ test("empty or malformed channel lists still produce the legacy order", () => {
   assert.deepEqual(teamchatCandidates(undefined, undefined), ["#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
   assert.deepEqual(teamchatCandidates("", [42, null]), ["#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
 });
+
+test("practice-style owner persona adds prefix-derived candidates (p_ -> p_approvals)", () => {
+  const c = teamchatCandidates(undefined, ["p1_cto_email", "p2_ops_email", "p_owner_slack", "practice_email"], "p_owner");
+  assert.ok(c.includes("p_approvals"), `expected p_approvals in ${c.join(",")}`);
+  assert.ok(c.includes("#p_approvals"));
+  assert.ok(c.indexOf("p_owner_slack") < c.indexOf("p_approvals")); // the world's own list still ranks first
+});
+
+test("graded-style owner persona adds owner_-prefixed candidates", () => {
+  const c = teamchatCandidates(undefined, ["owner_email", "ops_slack"], "owner_ceo");
+  assert.ok(c.includes("owner_approvals"));
+  assert.ok(c.includes("owner_ceo"));
+});

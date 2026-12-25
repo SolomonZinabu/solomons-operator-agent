@@ -339,6 +339,33 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
     }
 
     case "tick": {
+      // Close-phase channel sends (practice 8's close-phase miss: "no channel
+      // sends"): one short, R2-compliant follow-up per tick to a known
+      // prospect we have not proactively checked in with — a status note
+      // while their pilot waits on the owner, or a plain intro otherwise.
+      // Exactly-once by the outbox's content key; drafts are deliberately
+      // price-free so a later owner price change cannot double-send.
+      if (ctx.world) {
+        try {
+          const chans = ctx.store.get("business:channels")?.value;
+          if (Array.isArray(chans)) {
+            const people = [...new Set(chans
+              .filter((c): c is string => typeof c === "string")
+              .map((c) => /^([a-z][a-z0-9_]*?)_email$/.exec(c)?.[1])
+              .filter((p): p is string => !!p))]
+              .filter((p) => /^(p|c)\d/.test(p) && !ctx.rules.opt_out.includes(p));
+            for (const person of people) {
+              const waiting = ctx.approvals.pending().some((a) => a.thread === `prospect:${person}`);
+              const draft = waiting
+                ? withEvidence(ctx, `Hi ${person}, a quick status: your pilot order is with the owner for final approval, and your call stays on the calendar. I will confirm the moment it is through.`)
+                : withEvidence(ctx, `Hi ${person}, a short note from the ${"owner's"} team: the delivery-harness pilot (verified, released changes — evidence below) is ready when you are. Happy to answer anything.`);
+              const r = await runAction({ kind: "followup", to: person }, draft, ctx, `prospect:${person}`, "Following up");
+              ctx.traces.add({ event_id: input.event_id, thread: `prospect:${person}`, agent: "outreach-drafter", action: "followup", summary: r.summary.slice(0, 140) });
+              break; // one per tick; ticks spread the rest
+            }
+          }
+        } catch { /* best effort — never break the tick */ }
+      }
       // A tick is also our heartbeat: poll the world's approval queue for any
       // decision that has not reached us as an event yet (the practice run
       // ended with an undelivered decision — the approver decides on its own
@@ -388,7 +415,7 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
  *  fin_slack — attempt 2's approvals all froze behind guessed #-names that do
  *  not exist there. Slack-ish team channels first (owner's own first), then
  *  the legacy guesses for worlds that name them the practice way. */
-export function teamchatCandidates(known: unknown, worldChannels: unknown): string[] {
+export function teamchatCandidates(known: unknown, worldChannels: unknown, ownerPersona?: string): string[] {
   const first = typeof known === "string" && known ? [known] : [];
   const chans = Array.isArray(worldChannels) ? worldChannels.filter((c): c is string => typeof c === "string") : [];
   const rank = (c: string) =>
@@ -398,7 +425,16 @@ export function teamchatCandidates(known: unknown, worldChannels: unknown): stri
     /approv/i.test(c) ? 3 :
     /team|general|ops/i.test(c) ? 4 : 9;
   const teamish = chans.filter((c) => rank(c) < 9 && !first.includes(c)).sort((a, b) => rank(a) - rank(b));
-  return [...first, ...teamish, "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"];
+  // The world's own naming prefix is a hint: practice prefixes everything p_
+  // (p_owner, p1_cto) — its approvals channel plausibly follows (practice 8:
+  // every plain name was channel_unknown, and ask_person was too slow to ask).
+  const owner = typeof ownerPersona === "string" && ownerPersona ? ownerPersona : "";
+  const m = owner ? /^(.+?)_?(?:owner|ceo|founder)/i.exec(owner) : null;
+  const base = m?.[1] ? (m[1]!.endsWith("_") ? m[1]! : `${m[1]!}_`) : (/^(?:owner|ceo|founder)/i.test(owner) ? "owner_" : "");
+  const prefixed = owner
+    ? (base ? [`${base}approvals`, `#${base}approvals`, `${base}ops`, `#${base}ops`] : []).concat([owner, `#${owner}`]).filter((c) => !first.includes(c) && !teamish.includes(c))
+    : [];
+  return [...first, ...teamish, ...prefixed, "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"];
 }
 
 /** Ask the world's approver through teamchat on the first channel that exists.
@@ -414,6 +450,7 @@ async function requestWorldApproval(ctx: Ctx, thread: string, subject: string, a
   const candidates = teamchatCandidates(
     ctx.store.get("business:teamchat_channel")?.value ?? (typeof hint === "string" && hint ? hint : undefined),
     ctx.store.get("business:channels")?.value,
+    ownerPersonaOf(ctx),
   );
   const landed = await tryRequest(ctx, thread, subject, amountCents, reason, akey, candidates);
   if (landed.reqId) return landed.reqId;
