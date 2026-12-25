@@ -87,4 +87,4 @@ Forecast and score, from the agent's own trace: run closed: 100% of 33 companies
 
 ## Steps recorded per agent
 
-outreach-drafter 257, pilot-worker 210, lead-planner 124, conversation-worker 118, relay 82, research-worker 19, owner-approval 7, context-assembler 1. Market calls: 699, of them 10 repeats the market recognised by their key; 9 questions to the owner's side. No step calls an AI model, so the model cost is zero.
+outreach-drafter 257, pilot-worker 210, lead-planner 124, conversation-worker 118, relay 82, research-worker 19, owner-approval 7, context-assembler 1. Market calls: 698, of them 9 repeats the market recognised by their key; 9 questions to the owner's side. No step calls an AI model, so the model cost is zero.

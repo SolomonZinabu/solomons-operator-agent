@@ -149,9 +149,10 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
       ...call, ...asking, ...(discount ? { discount } : {}),
       ...(order && (r.pilot || r.discount) ? { placed: { usd: order.price_cents / 100, week: order.start_week } } : {}),
     }));
-    const priced = r.price || r.interest || asking.orderAsked || !!discount;   // an order needs no quote beside it
-    if (ctx.world && priced && r.cannot.length === 0) {
-      if (known.known) await quote(w, known);
+    const priced = r.price || r.interest || asking.orderAsked || !!discount;
+    if (ctx.world && priced && r.cannot.length === 0 && !asking.ordered && !asking.orderTrouble) {
+      // Once there is an order, a new quote would be a step back in the CRM.
+      if (known.known) await quote(w, known, !ctx.outbox.done(orderKeyOf(lead)));
       else ctx.store.set({ key: `work:owes_price/${person}`, scope: "work", value: { lead }, source: event });   // we promised it in writing
     }
   } else if (w.quiet && !asking.orderAsked) noteForOwner(ctx, `${person} (${lead}) wrote: ${quoteOf(text)}. Your size rule needs your written approval before I answer.`, true);
@@ -253,6 +254,9 @@ async function askForOrder(w: Work, r: Reading, wants: boolean): Promise<{ order
   const t = tierOf({ kind: "standard_order", to: person }, ctx);
   if (ctx.world && priceFor(ctx, lead).known && !ours.some((a) => !a.decision) && (t.tier === "tell" || t.tier === "act") && !(await ruleAsksFor(ctx, lead))) {
     const start = await agreedWeek(w, week);
+    // First the quote, then the order: the CRM took a quote after a booking
+    // (practice run 12), and the order's price is on record before the order.
+    await quote(w, priceFor(ctx, lead));
     const placedNow = await placeStandardOrder(ctx, { person, thread: w.thread, draft: orderConfirmed(person, offerFor(ctx, lead), start), refusal: orderRefused(person), event, now: w.now });
     if (placedNow.ok) return { orderAsked: false, withheld: false, saidNo: false, week, ordered: { usd: placedNow.usd, week: placedNow.week } };
     return { orderAsked: false, withheld: false, saidNo: false, week, orderTrouble: placedNow.refused ? "refused" : "delayed" };
@@ -300,10 +304,10 @@ async function agreedWeek(w: Work, week: string | undefined): Promise<string | u
   return start;
 }
 
-async function quote({ ctx, person, lead, event }: Pick<Work, "ctx" | "person" | "lead" | "event">, p: { cents: number; discount_pct: number; approval_id: string }): Promise<void> {
+async function quote({ ctx, person, lead, event }: Pick<Work, "ctx" | "person" | "lead" | "event">, p: { cents: number; discount_pct: number; approval_id: string }, inCrm = true): Promise<void> {
   // Per person: two colleagues who asked the price must both hear a new one.
   ctx.store.set({ key: `work:quoted/${person}`, scope: "work", value: { person, lead, cents: p.cents }, source: event });
-  await recordInWorld(ctx, `quote:${lead}`, "crm_create_quote", { lead_id: lead, product_id: productOf(ctx), price_cents: p.cents, discount_pct: p.discount_pct, approval_id: p.approval_id, idempotency_key: `quote:${lead}:${p.cents}` });
+  if (inCrm) await recordInWorld(ctx, `quote:${lead}`, "crm_create_quote", { lead_id: lead, product_id: productOf(ctx), price_cents: p.cents, discount_pct: p.discount_pct, approval_id: p.approval_id, idempotency_key: `quote:${lead}:${p.cents}` });
 }
 
 /** "I will send you the price in writing": now that it is known, do. */

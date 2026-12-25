@@ -97,6 +97,8 @@ test("run 12 as it should have gone: the order is placed with the first mail, no
     await opening(send);
     assert.deepEqual([...w.orders.values()].map((o) => [o.price_cents, o.start_week, o.approval_id]), [[400000, "week-2", undefined]]);
     assert.equal(w.approvals.size, 0);
+    const steps = w.calls.filter((c) => !c.replayed && /^(?:calendar_book_call|crm_create_quote|crm_submit_delivery_order)$/.test(c.name)).map((c) => c.name);
+    assert.deepEqual(steps, ["calendar_book_call", "crm_create_quote", "crm_submit_delivery_order"]);   // the price is on record before the order
     const mails = w.sent.filter((s) => s.to === "p1_cto").map((s) => s.body);
     assert.equal(mails.length, 1);                 // one answer: the order and the call, both true
     assert.match(mails[0]!, /confirmed and placed at 4000 USD, to start in week-2\..*Your call with the owner is booked: day 1 at 10:00/);
