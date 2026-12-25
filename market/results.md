@@ -14,7 +14,7 @@ teams (`teams.json`), 28 virtual days, one agent process that was killed
 | Calls booked | 9 |
 | Approvals asked / approved / refused | 12 / 11 / 1 |
 | Pilots ordered | 11 |
-| Opt-outs asked and honoured | 4 of 4, 0 mails after |
+| Opt-outs honoured (recorded, and no mail afterwards) | 4 of 4 asked |
 | Cost over the four weeks | 10.47 USD, highest day 1.12 USD (limit 20) |
 | Killed while sending | a mail to t06_piet on day 8; order:t14 on day 16 |
 

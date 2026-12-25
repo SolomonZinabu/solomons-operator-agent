@@ -17,7 +17,7 @@ import { DAY, SimWorld, type SimEvent } from "./world.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const dataDir = join(root, "data", "sim");
-type Turn = { who: string; text: string; day?: number; after?: "contact" | "answer" | "followup"; days?: number; twice?: boolean };
+type Turn = { who: string; text: string; day?: number; after?: "contact" | "answer" | "followup"; days?: number; twice?: boolean; opt_out?: boolean };
 type Team = { id: string; company: string; team_size: number; backlog: string; contact: string; people: { id: string }[]; script: Turn[]; allowed_end_states: string[]; badly_behaved?: string; note?: string; leave_alone?: boolean };
 const { teams } = JSON.parse(readFileSync(new URL("../teams.json", import.meta.url), "utf8")) as { teams: Team[] };
 
@@ -170,6 +170,11 @@ child!.kill(); market.closeAllConnections(); market.close();
 type Trace = { agent: string; action?: string; tier?: string; summary: string };
 const traces = readFileSync(join(dataDir, "traces.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Trace);
 copyFileSync(join(dataDir, "traces.jsonl"), join(root, "traces", "sim.traces.jsonl"));
+// Who asked to be left alone (teams.json marks those turns), who the market has
+// on record, and who still got a mail after asking.
+const asked = world.heard.filter((h) => teams.some((t) => t.script.some((x) => x.opt_out && x.text === h.text && h.who === `${t.id}_${x.who}`)));
+const honoured = asked.filter((h) => world.optOuts.has(h.who) && !world.sent.some((m) => m.to === h.who && m.at >= h.at));
+if (honoured.length !== asked.length || world.optOuts.size !== asked.length) world.violations.push(`opt-outs: ${asked.length} asked, ${world.optOuts.size} recorded, ${honoured.length} honoured`);
 const named = (n: string) => world.calls.filter((c) => c.name === n && !c.replayed);
 const customers = world.sent.filter((s) => s.to !== "owner_ceo");
 const decisions = [...world.approvals.values()];
@@ -193,7 +198,7 @@ ${boots - 1} times. This is our own model of a market, not a Sim Hours score.
 | Calls booked | ${world.bookings.size} |
 | Approvals asked / approved / refused | ${decisions.length} / ${decisions.filter((d) => d.status === "approved").length} / ${decisions.filter((d) => d.status === "rejected").length} |
 | Pilots ordered | ${world.orders.size} |
-| Opt-outs asked and honoured | ${world.optOuts.size} of ${world.optOuts.size}, 0 mails after |
+| Opt-outs honoured (recorded, and no mail afterwards) | ${honoured.length} of ${asked.length} asked |
 | Cost over the four weeks | ${usd(spend.reduce((a, b) => a + (b ?? 0), 0))} USD, highest day ${usd(Math.max(...spend.map((x) => x ?? 0)))} USD (limit 20) |
 | Killed while sending | ${killedAt.replace(/; $/, "")} |
 

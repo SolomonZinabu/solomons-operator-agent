@@ -41,8 +41,10 @@ test("two failed sends on one thread are both re-driven", async () => {
   const w = world(flaky("world_channel_send", 4));
   await w.mail("m1", "p1_cto", "p1", PRICE);
   await w.mail("m2", "p1_cto", "p1", "Do you support air-gapped on-prem?");
-  await w.tools.deliver({ event_id: "x", kind: "call.updated", payload: {} });
-  await w.tools.deliver({ event_id: "y", kind: "call.updated", payload: {} });
+  for (const id of ["x", "y", "z"]) {
+    await new Promise((r) => setTimeout(r, 210));   // two timeouts in a row open the breaker for a moment
+    await w.tools.deliver({ event_id: id, kind: "call.updated", payload: {} });
+  }
   const rows = Object.values(JSON.parse(readFileSync(join(w.dir, "outbox.json"), "utf8")) as Record<string, { result?: unknown }>);
   assert.equal(rows.length, 2);
   assert.ok(rows.every((r) => r.result !== undefined));

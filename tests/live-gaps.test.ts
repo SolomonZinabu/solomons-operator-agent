@@ -216,3 +216,15 @@ test("the market's clock: text, milliseconds or seconds; a number that is no dat
   assert.equal(slotText("tuesday-am"), "slot tuesday-am");
   assert.deepEqual(["Could we have a call next week?", "Tomorrow works.", "in two weeks", "this week, please"].map((x) => notBefore(x, 9)), [14, 10, 23, undefined]);
 });
+
+test("a market that does not answer at all costs an event two waits, not one per call", async () => {
+  let asked = 0, down = true;
+  const w = world(async (name) => { if (down && name !== "ask_person") { asked++; await new Promise((r) => setTimeout(r, 20)); throw new Error("The operation was aborted due to timeout"); } return lands(name); });
+  await w.mail("m1", "p1_cto", "p1", "Ready to book a call and order Product A pilot for week-2.");
+  assert.equal(asked, 2);
+  down = false;
+  await new Promise((r) => setTimeout(r, 260));                  // tests/setup.mjs shortens the pause to 200 ms
+  for (const id of ["x", "y"]) await w.tools.deliver({ event_id: id, kind: "call.updated", payload: {} });
+  assert.equal(bodies(w).filter((b) => /asked the owner to approve/.test(b)).length > 0, true);
+  assert.equal(new Outbox(w.dir).open().filter((r) => r.kind === "send_reply").length, 0);
+});

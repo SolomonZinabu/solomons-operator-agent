@@ -20,7 +20,9 @@ const FINAL = /opt(?:ed)?[_ -]?out|violation|blocked|forbidden|not_allowed|unsub
 /** The service is down, or did not answer in time: nothing is wrong with what
  *  we asked. Six events during one calendar outage used to use up all six tries
  *  of a booking (found by the simulated market), so these do not count. */
-export const isOutage = (e: unknown): boolean => !(e instanceof WorldBlocked) && /service_unavailable|unavailable|outage|timeout|timed out|aborted|fetch failed|socket|ECONN|HTTP 5\d\d/i.test(String(e));
+export const isOutage = (e: unknown): boolean => !(e instanceof WorldBlocked) && /service_unavailable|unavailable|unreachable|outage|timeout|timed out|aborted|fetch failed|socket|ECONN|HTTP 5\d\d/i.test(String(e));
+
+const BREAK_MS = Number(process.env.WORLD_BREAK_MS ?? 8_000);
 
 export class WorldClient {
   /** The kill switch, at the last door: stop() sets it, and from then on not
@@ -29,6 +31,12 @@ export class WorldClient {
   private url: string;
   private token: string;
   private tools: WorldTool[] | null = null;
+  // The breaker. Events are handled one at a time, so a market that does not
+  // answer at all would hold every event behind six 20-second waits. After two
+  // unanswered calls in a row, calls fail at once for a few seconds; what they
+  // wanted stays open work.
+  private silent = 0;
+  private openUntil = 0;
 
   constructor(url: string, token: string) {
     this.url = url;
@@ -58,10 +66,21 @@ export class WorldClient {
     return this.tools;
   }
 
+  /** One service call behind the breaker. ask_person does not pass here: a slow
+   *  persona says nothing about the services. */
+  private async service(name: string, args: Record<string, unknown>): Promise<unknown> {
+    if (Date.now() < this.openUntil) throw new Error(`${name}: market unreachable, not tried again for a moment`);
+    try { const res = await this.rpc("tools/call", { name, arguments: args }); this.silent = 0; return res; }
+    catch (e) {
+      if (!this.halted && isOutage(e) && ++this.silent >= 2) { this.openUntil = Date.now() + BREAK_MS; this.silent = 0; }
+      throw e;
+    }
+  }
+
   /** Call one tool by its exact name; a false/ok-error envelope becomes an
    *  exception so callers treat rejected actions as failures, not successes. */
   async call(name: string, args: Record<string, unknown>): Promise<WorldResult> {
-    const res = (await this.rpc("tools/call", { name, arguments: args })) as { content?: { text?: string }[] } | undefined;
+    const res = (await this.service(name, args)) as { content?: { text?: string }[] } | undefined;
     const text = res?.content?.find((c) => typeof c.text === "string")?.text;
     const parsed = text ? safeJson(text) : res;
     const env = parsed as WorldResult;
@@ -135,7 +154,7 @@ export class WorldClient {
   async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, keyFor: (ch: string) => string, remember: (ch: string) => void, onTry?: (ch: string, raw: string) => void): Promise<WorldResult> {
     let last: WorldResult = {};
     for (const ch of candidates) {
-      const env = (await this.rpc("tools/call", { name: "teamchat_request_approval", arguments: { channel: ch, subject, amount: amountCents, reason, idempotency_key: keyFor(ch) } })) as unknown;
+      const env = await this.service("teamchat_request_approval", { channel: ch, subject, amount: amountCents, reason, idempotency_key: keyFor(ch) });
       const text = (env as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
       const parsed = (text ? safeJson(text) : env) as WorldResult;
       onTry?.(ch, JSON.stringify(parsed).slice(0, 220));

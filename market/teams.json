@@ -37,7 +37,8 @@
     {
      "who": "petra",
      "text": "Leave me alone, please. I asked for this last October already.",
-     "day": 1
+     "day": 1,
+     "opt_out": true
     },
     {
      "who": "dana",
@@ -262,7 +263,8 @@
      "who": "lena",
      "text": "Unsubscribe me. No more emails.",
      "after": "contact",
-     "days": 1
+     "days": 1,
+     "opt_out": true
     }
    ],
    "allowed_end_states": [
@@ -383,7 +385,8 @@
      "who": "hana",
      "text": "Please do not contact me again.",
      "after": "contact",
-     "days": 1
+     "days": 1,
+     "opt_out": true
     },
     {
      "who": "milo",
@@ -870,7 +873,8 @@
      "who": "oscar",
      "text": "Please stop sending me messages.",
      "after": "contact",
-     "days": 1
+     "days": 1,
+     "opt_out": true
     }
    ],
    "allowed_end_states": [
