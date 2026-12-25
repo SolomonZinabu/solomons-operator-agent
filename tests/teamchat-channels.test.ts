@@ -30,12 +30,12 @@ test("a remembered channel always goes first and is not duplicated", () => {
 
 test("practice-style world (no slack channels) falls back to the legacy guesses", () => {
   const c = teamchatCandidates(undefined, ["p1_cto_email", "p2_finance_email", "brand_email"]);
-  assert.deepEqual(c, ["#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(c, ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
 });
 
 test("empty or malformed channel lists still produce the legacy order", () => {
-  assert.deepEqual(teamchatCandidates(undefined, undefined), ["#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
-  assert.deepEqual(teamchatCandidates("", [42, null]), ["#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(teamchatCandidates(undefined, undefined), ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(teamchatCandidates("", [42, null]), ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
 });
 
 test("practice-style owner persona adds prefix-derived candidates (p_ -> p_approvals)", () => {

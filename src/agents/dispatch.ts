@@ -434,7 +434,11 @@ export function teamchatCandidates(known: unknown, worldChannels: unknown, owner
   const prefixed = owner
     ? (base ? [`${base}approvals`, `#${base}approvals`, `${base}ops`, `#${base}ops`] : []).concat([owner, `#${owner}`]).filter((c) => !first.includes(c) && !teamish.includes(c))
     : [];
-  return [...first, ...teamish, ...prefixed, "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"];
+  // Team-name candidates: the approvals component's own page says its channels
+  // are "channels the team reads", and the world's teams are named on its page
+  // (operations, sales-operations, customer-support) — try the team names.
+  const teamNames = ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support"];
+  return [...first, ...teamish, ...prefixed, ...teamNames, "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"];
 }
 
 /** Ask the world's approver through teamchat on the first channel that exists.
