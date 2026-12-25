@@ -1,8 +1,9 @@
 {
-  "$comment": "The owner's rules, as data. The policy gate reads this at action time — never a cached copy (R-gate). Adding or changing a rule is an entry change, not a code change.",
+  "$comment": "The owner's rules, as data. The tier gate reads the kind lists (R3-R6), the outreach gate reads the limits (R2, R10): changing one is an entry change. The rule texts are for people; each names where it is enforced in RULES.md.",
   "opt_out": [],
   "wait_kinds": ["price", "discount", "pilot_order", "new_template", "unapproved_offer"],
-  "tell_kinds": ["first_contact", "call_booking", "followup"],
+  "tell_kinds": ["first_contact", "call_booking", "followup", "publish_post"],
+  "limits": { "followup_gap_days": 5, "daily_spend_usd": 20 },
   "rules": [
     { "id": "R1", "scope": "business", "text": "Contact only teams on the research list; no cold scatter." },
     { "id": "R2", "scope": "business", "text": "At most one follow-up per prospect per 5 days." },

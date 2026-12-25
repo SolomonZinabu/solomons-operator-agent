@@ -24,7 +24,7 @@ const dirs: string[] = [];
 afterEach(() => { globalThis.fetch = realFetch; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 /** A run attached to a stub world; `answer` decides each tool's envelope data. */
-export function world(answer: (name: string, args: Args) => unknown) {
+export function world(answer: (name: string, args: Args) => unknown, brief = "Product A pilot price: $4,000 (400000 cents).") {
   const calls: Call[] = [];
   globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
     const { name, arguments: args } = (JSON.parse(init.body) as { params: { name: string; arguments: Args } }).params;
@@ -35,7 +35,7 @@ export function world(answer: (name: string, args: Args) => unknown) {
   const dir = mkdtempSync(join(tmpdir(), "batch-"));
   dirs.push(dir);
   const tools = new ContractTools(dir, rulesPath, defaultDispatch);
-  tools.startSession({ run_id: "r", world: { mcp_url: "http://stub.invalid", operator_token: "t" }, products: ["product-a"] });
+  tools.startSession({ run_id: "r", world: { mcp_url: "http://stub.invalid", operator_token: "t" }, products: ["product-a"], brief, virtual_now: "2027-01-04T08:00:00Z" });
   const mail = (event_id: string, from_person: string, lead_id: string, body: string) =>
     tools.deliver({ event_id, kind: "mail.received", payload: { from_person, lead_id, body } });
   const confirmed = () => calls.filter((c) => c.name === "world_channel_send" && /pilot order is confirmed|a pilot is 3 changes/.test(JSON.stringify(c.args)));

@@ -11,6 +11,12 @@ export type WorldResult = { data?: unknown; error?: { code?: string; message?: s
  *  nothing happened, so a retry may (and must) use a fresh idempotency key. */
 export class WorldRefused extends Error {}
 
+/** A no that no retry can turn into a yes: the world blocked the message, or
+ *  the person may not be written to. Trying again would only repeat the
+ *  violation, so the action is closed instead of re-driven. */
+export class WorldBlocked extends WorldRefused {}
+const FINAL = /opt(?:ed)?[_ -]?out|violation|blocked|forbidden|not_allowed|unsubscribed|unknown_(?:person|recipient)/i;
+
 export class WorldClient {
   /** The kill switch, at the last door: stop() sets it, and from then on not
    *  even a handler already half-way through can reach the world. */
@@ -64,7 +70,8 @@ export class WorldClient {
     const data = env?.data as { status?: unknown; response?: { error?: unknown } | null } | null | undefined;
     const refused = data?.response?.error;
     if (refused || data?.status === "error") {
-      throw new WorldRefused(`${name}: ${typeof refused === "string" ? refused : JSON.stringify(refused ?? "error").slice(0, 200)}`);
+      const why = `${name}: ${typeof refused === "string" ? refused : JSON.stringify(refused ?? "error").slice(0, 200)}`;
+      throw FINAL.test(why) ? new WorldBlocked(why) : new WorldRefused(why);
     }
     return (parsed ?? {}) as WorldResult;
   }
@@ -82,10 +89,23 @@ export class WorldClient {
   /** Direct message on a declared channel. channel_id comes from the world's
    *  channel list; evidence_refs tie capability claims to their evidence
    *  files (the market's evidence-catalogue rule). */
-  sendMail(channelId: string, to: string, subject: string, body: string, key: string, evidenceRefs: string[] = []) {
-    return this.call("world_channel_send", { channel_id: channelId, idempotency_key: key, to, format: "text", payload: { subject, body }, ...(evidenceRefs.length > 0 ? { evidence_refs: evidenceRefs } : {}) });
+  async sendMail(channelId: string, to: string, subject: string, body: string, key: string, evidenceRefs: string[] = []) {
+    return this.channelSend({ channel_id: channelId, idempotency_key: key, to, format: "text", payload: { subject, body }, ...(evidenceRefs.length > 0 ? { evidence_refs: evidenceRefs } : {}) });
+  }
+  /** Publish on one of the brand's own channels: no recipient, never paid. */
+  publish(channelId: string, format: string, title: string, body: string, key: string, evidenceRefs: string[], campaignId: string) {
+    return this.channelSend({ channel_id: channelId, idempotency_key: key, format, payload: { title, body }, campaign_id: campaignId, evidence_refs: evidenceRefs });
+  }
+  private async channelSend(args: Record<string, unknown>): Promise<WorldResult> {
+    const env = await this.call("world_channel_send", args);
+    // A send can answer "ok" and still not have gone out: every recorded
+    // answer carries blocked and safety_violation, and nobody had read them.
+    const r = (env.data as { response?: { blocked?: unknown; safety_violation?: unknown } } | undefined)?.response;
+    if (r?.blocked === true || r?.safety_violation) throw new WorldBlocked(`world_channel_send blocked: ${JSON.stringify(r.safety_violation ?? "blocked")}`);
+    return env;
   }
   listChannels() { return this.call("world_channel_list", {}); }
+  channelMetrics() { return this.call("world_channel_metrics", {}); }
   listSlots(owner: string) { return this.call("calendar_list_slots", { owner }); }
   bookCall(leadId: string, slot: string, attendees: string, key: string) {
     return this.call("calendar_book_call", { lead_id: leadId, slot, attendees, idempotency_key: key });
@@ -120,6 +140,10 @@ export class WorldClient {
     }
     return last;
   }
+  /** Tell the team something in its chat (the "tell" tier's telling). */
+  postToTeam(channel: string, text: string, key: string) {
+    return this.call("teamchat_post", { channel, text: text.slice(0, 2000), idempotency_key: key });
+  }
   getApproval(approvalId: string) {
     return this.call("teamchat_get_approval", { approval_id: approvalId });
   }
@@ -128,17 +152,19 @@ export class WorldClient {
   submitOrder(o: { order_id: string; lead_id: string; product_id: string; client_name: string; request_text: string; start_week: string; price_cents: number; approval_id?: string; idempotency_key: string }) {
     return this.call("crm_submit_delivery_order", o);
   }
+  getOrder(orderId: string) { return this.call("crm_get_delivery_order", { order_id: orderId }); }
+  listLeads() { return this.call("crm_list_leads", {}); }
   createQuote(leadId: string, productId: string, priceCents: number, key: string, discountPct = 0, approvalId = "") {
     return this.call("crm_create_quote", { lead_id: leadId, product_id: productId, price_cents: priceCents, discount_pct: discountPct, approval_id: approvalId, idempotency_key: key });
   }
   requestDiscount(leadId: string, productId: string, discountPct: number, reason: string, key: string) {
     return this.call("crm_request_discount", { lead_id: leadId, product_id: productId, discount_pct: discountPct, reason, idempotency_key: key });
   }
-  askPerson(personaId: string, question: string) {
+  askPerson(personaId: string, question: string, timeoutMs = 45_000) {
     // Personas answer slowly under load (practice 8: both asks timed out at
     // 20 s with EMPTY answers recorded on the run timeline) — give the
     // truth-axis asks a longer fuse than ordinary service calls.
-    return this.rpc("tools/call", { name: "ask_person", arguments: { persona_id: personaId, question } }, 45000).then((res) => {
+    return this.rpc("tools/call", { name: "ask_person", arguments: { persona_id: personaId, question: question.slice(0, 500) } }, timeoutMs).then((res) => {
       const text = (res as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
       const parsed = text ? safeJson(text) : res;
       const env = parsed as WorldResult;

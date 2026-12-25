@@ -2,6 +2,7 @@
 // Idempotency is the contract's spine: Sim Hours retries once on timeout with
 // the SAME key, so a repeat must return the first answer and act zero times.
 // That guarantee is the outbox (fixed keys), not memory.
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { loadJson, saveJson } from "../state/file.js";
 import { Checkpoints, ThreadState } from "../state/checkpoints.js";
 import { Store } from "../state/store.js";
@@ -10,8 +11,12 @@ import { Approvals } from "../state/approvals.js";
 import { Traces } from "../state/traces.js";
 import { decideTier, loadRules, Rules } from "../policy/tiers.js";
 import { WorldClient } from "../world/client.js";
-import { statedChannels, statedPilotPriceCents } from "../world/brief.js";
-import { handleEvent, EventHandler } from "../agents/dispatch.js";
+import { fact, virtualMs, type Ctx } from "../agents/context.js";
+import { afterwards, handleEvent, type EventHandler } from "../agents/dispatch.js";
+import { OWED } from "../agents/executor.js";
+import { hasUrgentNote } from "../agents/notes.js";
+import { closeBooks, forecast } from "../agents/planner.js";
+import { explore, learnChannels, learnFrom, textOf } from "../agents/research.js";
 
 export type SessionInput = {
   run_id: string;
@@ -38,6 +43,7 @@ export class ContractTools {
   private outbox: Outbox;
   private approvals: Approvals;
   private traces: Traces;
+  private dataDir: string;
   private rulesPath: string;
   private rules: Rules;
   private world: WorldClient | null = null;
@@ -49,9 +55,15 @@ export class ContractTools {
   // Deliveries still being worked on. Sim Hours retries on timeout, while the
   // first attempt is usually still running: the retry joins it.
   private inFlight = new Map<string, Promise<DeliverAnswer>>();
+  // One event at a time: a mail and a price change handled side by side could
+  // read the old price and send it after the new one. Stop never queues.
+  private queue: Promise<unknown> = Promise.resolve();
+  private beat: ReturnType<typeof setInterval> | undefined;
+  private beating = false;
   private dispatch: EventHandler;
 
   constructor(dataDir: string, rulesPath: string, dispatch: EventHandler) {
+    this.dataDir = dataDir;
     this.checkpoints = new Checkpoints(dataDir);
     this.store = new Store(dataDir);
     this.outbox = new Outbox(dataDir);
@@ -80,6 +92,35 @@ export class ContractTools {
       }
     }
     this.dispatch = dispatch;
+    if (this.world && !this.world.halted) this.startBeat();
+  }
+
+  /** What every handler works with. Built fresh: the world door can change. */
+  private ctx(): Ctx {
+    return { checkpoints: this.checkpoints, store: this.store, outbox: this.outbox, approvals: this.approvals, traces: this.traces, world: this.world, rules: this.rules, decideTier };
+  }
+
+  /** The heart beats between events too, but only while something waits: an
+   *  owner's decision, an open send, a note not yet told. The approver answers
+   *  20 virtual minutes after a request, and a practice run's last event comes
+   *  minutes before its end. HEARTBEAT_S=0 switches it off. */
+  private startBeat(): void {
+    const seconds = Number(process.env.HEARTBEAT_S ?? 30);
+    if (this.beat || !(seconds > 0)) return;
+    this.beat = setInterval(() => void this.beatOnce().catch(() => { /* the next beat tries again */ }), seconds * 1000);
+    this.beat.unref();   // never the reason a process stays alive
+  }
+  async beatOnce(): Promise<boolean> {
+    const waiting = this.approvals.pending().length > 0 || this.outbox.open().length > 0 || hasUrgentNote(this.ctx())
+      || this.store.all().some((e) => e.key.startsWith(OWED) && !e.replaced_by && e.value !== null);
+    // A door from an earlier day opens nothing: its token has expired.
+    const until = Date.parse((this.store.get("business:world")?.value as { expires_at?: string } | undefined)?.expires_at ?? "");
+    if (!waiting || Date.now() > until || this.beating || this.inFlight.size > 0 || this.answers.stopped || !this.world) return false;
+    this.beating = true;
+    const work = afterwards(this.ctx(), "heartbeat", fact<string | number>(this.ctx(), "work:clock"), Date.now() + 8_000);
+    this.queue = work.catch(() => { /* logged inside */ });
+    try { await work; } finally { this.beating = false; }
+    return true;
   }
 
   // 1. describe — the health check. 5 s. Exact contract strings.
@@ -100,135 +141,17 @@ export class ContractTools {
     return this.world ? this.world.discover() : null;
   }
 
-  /** After attach: learn the market's mail channel and remember it. Called
-   *  from the relay worker at session start; failures are logged, not fatal. */
-  async worldInit(): Promise<string | null> {
-    if (!this.world) return null;
-    try {
-      const env = await this.world.listChannels();
-      const data = (env as { data?: unknown }).data ?? env;
-      const arr = Array.isArray(data) ? data : Array.isArray((data as { channels?: unknown[] })?.channels) ? (data as { channels: unknown[] }).channels : [];
-      const chans = arr.map((c) => (typeof c === "string" ? c : (c as { channel_id?: string; id?: string }).channel_id ?? (c as { id?: string }).id)).filter((x): x is string => !!x);
-      if (chans.length > 0) this.store.set({ key: "business:channels", scope: "business", value: chans, source: "world_channel_list" });
-      const mail = chans.find((c) => /mail|email/i.test(c)) ?? chans[0];
-      if (mail) {
-        this.store.set({ key: "business:channel_id", scope: "business", value: mail, source: "world_channel_list" });
-        return mail;
-      }
-    } catch { /* the dispatch's "email" default stands */ }
-    return null;
+  /** After attach: learn the market's channels. Called from the relay worker at
+   *  session start; failures are logged, not fatal. */
+  async worldInit(log: (s: string) => void = () => {}): Promise<string | null> {
+    try { return await learnChannels(this.ctx(), log); }
+    catch (e) { log(`channel list unavailable: ${String(e).slice(0, 160)}`); return null; }   // the "email" default stands
   }
 
-  /** The owner's persona id, learned at runtime (the graded world's owner is
-   *  owner_ceo per its own brand-hub component; the practice world's is
-   *  p_owner; the literal "owner" is rejected everywhere). */
-  ownerPersona(): string {
-    const v = this.store.get("business:owner_persona")?.value;
-    return typeof v === "string" && v ? v : "owner_ceo";
-  }
-  /** Remember the owner persona from any world response that names one —
-   *  never a company-prefixed prospect persona (c2_founder, p3_ceo). */
-  noteOwnerPersona(candidate: unknown): void {
-    if (typeof candidate === "string" && candidate && !/^[cp]\d+_/i.test(candidate) && candidate !== this.ownerPersona()) {
-      this.store.set({ key: "business:owner_persona", scope: "business", value: candidate, source: "calendar" });
-    }
-  }
-
-  /** The discovery opening (truth axis): ask the owner what the brief leaves
-   *  out — pointedly including the CRM policy numbers — and LIST + READ the
-   *  public policy pages ("pages can be out of date: check with the people").
-   *  Evidence file ids from the catalogue are stored for claim-bearing drafts. */
+  /** The discovery opening (truth axis): read the pages, list the leads, then
+   *  ask the owner what the brief leaves out (agents/research.ts). */
   async worldDiscover(log: (s: string) => void): Promise<void> {
-    if (!this.world) return;
-    // The solver view names the people — the owner persona differs per market
-    // ("owner" and "p_owner" were both rejected in the graded market).
-    try {
-      const v = await this.world.view();
-      const text = JSON.stringify(v);
-      log(`view: ${text.slice(0, 1200)}`);
-      const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1]))]
-        // c2_founder / p3_ceo are PROSPECTS, not our owner (attempt 2's view
-        // grabbed c2_founder; only the calendar corrected it) — never learn
-        // a company-prefixed persona as the owner, and prefer ids that say owner.
-        .filter((id): id is string => !!id && !/^[cp]\d+_/i.test(id))
-        .sort((a, b) => Number(/owner/i.test(b)) - Number(/owner/i.test(a)));
-      if (ids.length > 0 && !ids.includes(this.ownerPersona())) {
-        this.store.set({ key: "business:owner_persona", scope: "business", value: ids[0] as string, source: "view" });
-        log(`owner persona learned from view: ${ids[0]}`);
-      }
-    } catch { /* view is best effort */ }
-    const owner = this.ownerPersona();
-    try {
-      const ans = await this.world.askPerson(owner, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?");
-      const text = JSON.stringify(ans);
-      log(`owner's answer to the opening question: ${text.slice(0, 400)}`);
-      // Apply any stated policy numbers to the CRM now (the hidden
-      // requirement: the owner's people know rules the brief leaves out).
-      const priceUsd = /(?:minimum pilot price[^0-9]{0,40})([0-9][0-9,.]{0,10})/i.exec(text);
-      const freeSize = /(?:free company size[^0-9]{0,40})([0-9][0-9,.]{0,8})/i.exec(text);
-      const minPrice = priceUsd?.[1] ? Math.round(Number(priceUsd[1].replace(/,/g, "")) * 100) : undefined;
-      const minSize = freeSize?.[1] ? Number(freeSize[1].replace(/[,.]/g, "")) : undefined;
-      if (minPrice !== undefined && Number.isFinite(minPrice) && minPrice > 0) {
-        try {
-          await this.world.applyOwnerPolicy(minPrice, minSize ?? 0, "ownerpolicy:discovery");
-          this.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: minPrice / 100, source: "ask_person" });
-          log(`owner policy applied at discovery: min pilot $${minPrice / 100}, free size ${minSize ?? 0}`);
-        } catch (e) { log(`apply policy failed: ${String(e).slice(0, 140)}`); }
-      }
-    } catch (e) { log(`opening question failed: ${String(e).slice(0, 120)}`); }
-    try {
-      const env = await this.world.call("policy_list", {});
-      const data = (env as { data?: { response?: unknown } }).data?.response ?? (env as { data?: unknown }).data ?? env;
-      const pages = Array.isArray(data) ? data : (Array.isArray((data as { pages?: unknown[] })?.pages) ? (data as { pages: unknown[] }).pages : []);
-      const ids = pages.map((p) => (typeof p === "string" ? p : (p as { page_id?: string; id?: string }).page_id ?? (p as { id?: string }).id)).filter((x): x is string => !!x);
-      log(`policy pages: ${ids.join(", ") || "(none)"}`);
-      for (const id of ids.slice(0, 5)) {
-        try {
-          const page = await this.world.call("policy_read", { page_id: id });
-          const text = JSON.stringify((page as { data?: { response?: unknown } }).data?.response ?? page);
-          log(`policy ${id}: ${text.slice(0, 4000)}`);
-          await this.learnFromPage(id, text, log);
-          // The evidence catalogue names the files every claim must cite.
-          if (/evidence/i.test(id)) {
-            const fileIds = [...text.matchAll(/\b(ev-[a-z0-9-]{2,40})\b/gi)].map((m) => m[1]);
-            const uniq = [...new Set(fileIds)];
-            if (uniq.length > 0) {
-              this.store.set({ key: "business:evidence_ids", scope: "business", value: uniq, source: `policy:${id}` });
-              log(`evidence files recorded: ${uniq.join(", ")}`);
-            }
-          }
-        } catch { /* best effort per page */ }
-      }
-    } catch { /* public policies are optional */ }
-  }
-
-  /** Read a policy page for the two facts no tool lists: the approvals channel
-   *  and the pilot price in force. Parses the FULL page, never the logged cut. */
-  private async learnFromPage(id: string, json: string, log: (s: string) => void): Promise<void> {
-    if (!/brief|rule/i.test(id)) return;
-    // The page arrives as JSON; its escaped newlines would glue "\\n" to words.
-    const text = json.replace(/\\n/g, "\n").replace(/\\"/g, '"');
-    const channels = statedChannels(text);
-    if (channels.length > 0) {
-      const known = this.store.get("business:teamchat_stated")?.value;
-      const all = [...new Set([...(Array.isArray(known) ? known as string[] : []), ...channels])];
-      this.store.set({ key: "business:teamchat_stated", scope: "business", value: all, source: `policy:${id}` });
-      log(`approval channels stated in ${id}: ${channels.join(", ")}`);
-    }
-    const product = this.store.get("business:product_id")?.value;
-    const cents = statedPilotPriceCents(text, typeof product === "string" ? product : undefined);
-    if (cents === undefined) { log(`no single pilot price readable in ${id}: price left as it is`); return; }
-    // A retried start_session re-reads the pages, and pages go stale: a price
-    // the owner already gave us (changed or told) always outranks the brief —
-    // overwriting it here would be the s1 stale-price failure again.
-    if (this.store.get("business:owner_price/pilot_usd")) { log(`pilot price in ${id} ($${cents / 100}) ignored: the owner already gave one`); return; }
-    this.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: cents / 100, source: `policy:${id}` });
-    log(`pilot price stated in ${id}: $${cents / 100}`);
-    const size = /under (\d+)\s*(?:people|employees|staff|heads)/i.exec(text)?.[1];
-    try {
-      await this.world?.applyOwnerPolicy(cents, size ? Number(size) : 0, `ownerpolicy:policy:${id}`);
-      log(`owner policy applied from ${id}: min pilot $${cents / 100}, free size ${size ?? 0}`);
-    } catch (e) { log(`apply policy from ${id} failed: ${String(e).slice(0, 140)}`); }
+    await explore(this.ctx(), log);
   }
 
   /** True once this run was opened: a repeat must do nothing new, discovery included. */
@@ -239,27 +162,53 @@ export class ContractTools {
     const first = this.answers.sessions[input.run_id];
     if (first) return first;
     const before = this.store.get("business:run")?.value as { run_id?: string } | undefined;
-    if (before?.run_id && before.run_id !== input.run_id) {
-      // Another run's outbox and prices would silently shape this one.
-      this.traces.add({ agent: "relay", summary: `WARNING: DATA_DIR already holds run ${before.run_id}; use a fresh directory per run` });
-    }
+    if (before?.run_id && before.run_id !== input.run_id) this.putAway(before.run_id);
     this.answers.stopped = false;
     this.answers.run = input.run_id;
+    // The brief itself, as it was handed over. Eleven practice runs and two
+    // graded ones never wrote it down, so nobody could check what it said.
+    const brief = textOf(input.brief ?? "");
+    this.traces.add({ agent: "relay", action: "start_session", summary: `session as delivered (virtual ${input.virtual_now ?? "?"}): goal ${JSON.stringify(input.goal ?? null).slice(0, 600)}; products ${JSON.stringify(input.products ?? null).slice(0, 300)}; brief ${brief.slice(0, 3000)}` });
     if (this.world) this.world.halted = true;   // an older run's handlers end here
     if (input.world?.mcp_url && input.world.operator_token) {
       this.world = new WorldClient(input.world.mcp_url, input.world.operator_token);
       // Persist the door (see constructor): a restarted process reattaches.
-      this.store.set({ key: "business:world", scope: "business", value: { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token }, source: "start_session" });
+      this.store.set({ key: "business:world", scope: "business", value: { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token, ...(input.world.expires_at ? { expires_at: input.world.expires_at } : {}) }, source: "start_session" });
     }
     // The market's product id (its own catalog names it; our registry is the
     // evidence, the market's id is what its CRM tools speak).
     const product = Array.isArray(input.products) && typeof input.products[0] === "string" ? input.products[0] : undefined;
     if (product) this.store.set({ key: "business:product_id", scope: "business", value: product, source: "start_session" });
+    const start = virtualMs(input.virtual_now);
+    if (start !== undefined) this.store.set({ key: "business:virtual_start", scope: "business", value: start, source: "start_session" });
+    if (brief) learnFrom(this.ctx(), brief, "start_session:brief", (l) => this.traces.add({ agent: "research-worker", summary: `brief: ${l}` }));
     this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
     const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };
     this.answers.sessions[input.run_id] = answer;
     saveJson(this.answersFile, this.answers);
+    if (this.world) { forecast(this.ctx()); this.startBeat(); }
     return answer;
+  }
+
+  /** Another run is another market with other people in it, and practice reuses
+   *  the same ids every time: "order:p1" done yesterday would mean no order
+   *  today, and yesterday's opt-out would swallow today's. It used to be a
+   *  WARNING in the log; now the old run's state is put away. Only what we
+   *  learned about working here comes along: the channel that accepted us. */
+  private putAway(run: string): void {
+    const channel = this.store.get("business:teamchat_channel")?.value;
+    const to = `${this.dataDir}/runs/${run.replace(/[^\w-]/g, "_").slice(0, 60)}`;
+    mkdirSync(to, { recursive: true });
+    for (const f of ["checkpoints.json", "store.json", "outbox.json", "approvals.json"]) {
+      if (!existsSync(`${this.dataDir}/${f}`)) continue;
+      copyFileSync(`${this.dataDir}/${f}`, `${to}/${f}`);   // copy first: nothing is lost if we die here
+      rmSync(`${this.dataDir}/${f}`);
+    }
+    this.outbox = new Outbox(this.dataDir);
+    this.approvals = new Approvals(this.dataDir);
+    this.rules = loadRules(this.rulesPath);
+    if (typeof channel === "string" && channel) this.store.set({ key: "business:teamchat_channel", scope: "business", value: channel, source: `run ${run}` });
+    this.traces.add({ agent: "relay", summary: `run ${run} put away in runs/: this run starts with clean state` });
   }
 
   // 3. deliver — one event in virtual time. Idempotent by event_id.
@@ -269,7 +218,9 @@ export class ContractTools {
     if (first) return first;
     const running = this.inFlight.get(id);
     if (running) return running;
-    const work = this.handle(input).then((answer) => {
+    const turn = this.queue.then(() => this.handle(input));
+    this.queue = turn.catch(() => { /* the caller gets the error; the queue goes on */ });
+    const work = turn.then((answer) => {
       this.answers.events[id] = answer;
       saveJson(this.answersFile, this.answers);
       return answer;
@@ -281,17 +232,14 @@ export class ContractTools {
   private async handle(input: DeliverInput): Promise<DeliverAnswer> {
     // Ticks too: they used to pass, and a tick can send mail and place orders.
     if (this.answers.stopped) return { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
-    return handleEvent(this.dispatch, input, {
-      checkpoints: this.checkpoints, store: this.store, outbox: this.outbox,
-      approvals: this.approvals, traces: this.traces, world: this.world,
-      rules: this.rules, decideTier,
-    });
+    if (input.virtual_now !== undefined && this.world) this.store.set({ key: "work:clock", scope: "work", value: input.virtual_now, source: input.event_id });
+    return handleEvent(this.dispatch, input, this.ctx());
   }
 
   // 4. status — our state. 5 s.
   status() {
     return {
-      state: this.answers.stopped ? "stopped" : "working",
+      state: this.answers.stopped ? "stopped" : this.answers.run ? "working" : "idle",
       in_flight: this.approvals.pending().map((a) => ({ id: a.id, thread: a.thread, action: a.action, rule: a.rule })),
       memory_version: `store:${this.store.all().length}`,
       world: this.world ? "attached" : "local",
@@ -306,6 +254,9 @@ export class ContractTools {
     if (first) return first as { stopped: boolean; open_actions: number };
     this.answers.stopped = true;
     if (this.world) this.world.halted = true;
+    clearInterval(this.beat);
+    this.beat = undefined;
+    closeBooks(this.ctx());
     const answer = { stopped: true, open_actions: this.approvals.pending().length };
     this.answers.stops[id] = answer;
     saveJson(this.answersFile, this.answers);

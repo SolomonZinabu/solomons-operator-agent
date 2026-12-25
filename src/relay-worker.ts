@@ -64,7 +64,8 @@ await runRelayLoop(
     name: "solomons-operator-agent",
     version: "1.0.0",
     log: (e) => {
-      console.log(JSON.stringify(e));
+      // The start_session item carries the run's operator token.
+      console.log(JSON.stringify(e, (k, v: unknown) => /token|secret|authorization/i.test(k) ? "[redacted]" : v));
       // stdout through npm/tsx is chunk-buffered; traces.jsonl (appendFileSync)
       // is the reliable, unbuffered record of what the relay actually did.
       if (e.kind === "relay_item" && e.item) {
@@ -98,11 +99,12 @@ await runRelayLoop(
             }
           } catch { /* discovery must never break the session answer */ }
           const discovery = (async () => {
-            const ch = await tools.worldInit();
-            if (ch) traces.add({ agent: "relay", summary: `market mail channel: ${ch}` });
             // 4000, not 600: the short cut ended the owner brief mid-sentence
             // and we took the pages for "read, no channel named" (they weren't).
-            await tools.worldDiscover((s) => traces.add({ agent: "relay", summary: `discovery: ${s.slice(0, 4000)}` }));
+            const log = (s: string): void => traces.add({ agent: "research-worker", action: "discovery", summary: `discovery: ${s.slice(0, 4000)}` });
+            const ch = await tools.worldInit(log);
+            if (ch) log(`market mail channel: ${ch}`);
+            await tools.worldDiscover(log);
           })().catch(() => { /* the "email" default stands */ });
           // start_session must be accepted within 60 s, and one slow persona
           // can take 45 of them: answer at 40 s, discovery finishes behind it.

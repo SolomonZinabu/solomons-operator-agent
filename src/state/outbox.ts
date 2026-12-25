@@ -8,7 +8,7 @@
 import { loadJson, saveJson } from "./file.js";
 
 /** Everything needed to make the same send again after a crash. */
-export type SendIntent = { thread: string; to?: string; draft: string; subject: string; tier: string; prefer: "email" | "linkedin" };
+export type SendIntent = { thread: string; to?: string; draft: string; subject: string; tier: string; event?: string; now?: string | number; post?: { channel: string; format: string; campaign: string } };
 
 export type OutboxRow = {
   key: string;             // e.g. "send:prospect:quill:followup:2026-12-25"
@@ -62,6 +62,30 @@ export class Outbox {
     return n > 0 ? `${key}:r${n}` : key;
   }
   has(key: string): boolean { return !!this.load()[key]; }
+  get(key: string): OutboxRow | undefined { return this.load()[key]; }
+  /** Did this event already send a reply (or start to)? A process that died in
+   *  the middle handles the event again, and may word the reply differently. */
+  repliedTo(event: string): boolean {
+    return Object.values(this.load()).some((r) => r.intent?.event === event && r.kind === "send_reply");
+  }
+  /** Every row of one kind, oldest first. */
+  rows(kind: string): OutboxRow[] { return Object.values(this.load()).filter((r) => r.kind === kind); }
+  /** What the market charged for our sends and what it expects them to bring,
+   *  added up from its own answers. */
+  channelNumbers(): { sends: number; spend_cents: number; revenue_cents: number; conversions: number; reach: number } {
+    const sum = { sends: 0, spend_cents: 0, revenue_cents: 0, conversions: 0, reach: 0 };
+    for (const r of Object.values(this.load())) {
+      const x = (r.result as { delivered?: { data?: { response?: Record<string, unknown> } } } | undefined)?.delivered?.data?.response;
+      if (typeof x?.spend_cents !== "number") continue;
+      const n = (k: string): number => typeof x[k] === "number" ? x[k] as number : 0;
+      sum.sends++; sum.spend_cents += n("spend_cents"); sum.revenue_cents += n("projected_revenue_cents"); sum.conversions += n("projected_conversions"); sum.reach += n("projected_reach");
+    }
+    return sum;
+  }
+  /** Has this event already written to this person? */
+  wroteTo(person: string, event: string): boolean {
+    return Object.values(this.load()).some((r) => r.intent?.to === person && r.intent.event === event && r.result !== undefined);
+  }
   done(key: string): boolean { return this.load()[key]?.result !== undefined; }
   /** Sends that never got an answer and that nobody is working on. */
   open(): OutboxRow[] {

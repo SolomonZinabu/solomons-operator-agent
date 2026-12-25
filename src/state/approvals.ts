@@ -13,9 +13,11 @@ export type ApprovalItem = {
   rule: string;            // the owner's rule that stopped it, e.g. "R4"
   on_yes: string;          // what happens if approved
   on_no: string;           // what happens instead
+  refusal?: string;        // the exact text sent on a no; the approved text is never reused for it
   created_at: string;
   decision?: "yes" | "no";
   decided_at?: string;
+  settled?: boolean;       // a "no" that rightly sent nothing is finished work too
   note?: string;           // set when the owner did NOT decide (the act-and-tell fallback)
 };
 
@@ -49,12 +51,17 @@ export class Approvals {
     }
     return item;
   }
+  settle(id: string): void {
+    const all = this.load();
+    const item = all.find((x) => x.id === id);
+    if (item) { item.settled = true; this.save(all); }
+  }
   /** Put a decided item back in the queue: its order was refused or lost, so
    *  the work is not done and the next tick must see it again. */
   reopen(id: string): void {
     const all = this.load();
     const item = all.find((x) => x.id === id);
-    if (item) { delete item.decision; delete item.decided_at; delete item.note; this.save(all); }
+    if (item) { delete item.decision; delete item.decided_at; delete item.note; delete item.settled; this.save(all); }
   }
   pending(): ApprovalItem[] { return this.load().filter((x) => !x.decision); }
   all(): ApprovalItem[] { return this.load(); }

@@ -29,6 +29,16 @@ function textContent(result: unknown): unknown {
   try { return JSON.parse(text); } catch { return text; }
 }
 
+/** The item in a poll's answer, or null. The inbox wraps the payload:
+ *  {"item": {...}}, or {"item": null} when there is nothing. */
+export function itemIn(parsed: unknown): RelayItem | null {
+  if (!parsed || typeof parsed !== "object") return null;
+  const outer = parsed as RelayItem & { item?: unknown; empty?: boolean };
+  const item = outer.item && typeof outer.item === "object" ? outer.item as RelayItem : outer;
+  if (outer.item === null || outer.empty === true) return null;
+  return item.message_id === undefined && item.kind === undefined ? null : item;
+}
+
 let currentClient: Client | null = null;
 
 async function connectRelay(d: RelayDeps): Promise<Client> {
@@ -109,7 +119,7 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
       // it, and everything sent into it is lost silently (practice 4 lost all
       // three prospect mails that way; only the watchdog noticed, minutes
       // late). Fresh sessions reliably receive pending items, so we never let
-      // one live longer than ROTATE_MS, checked AFTER each item is processed.
+      // one live longer than ROTATE_MS.
       const connectedAt = Date.now();
       const ROTATE_MS = 60_000;
       for (;;) {
@@ -118,27 +128,29 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
           (WAIT_S + 6) * 1000,
           async () => { try { await client.close(); } catch { /* already dead */ } },
         );
-        if (Date.now() - connectedAt > ROTATE_MS) {
-          d.log({ kind: "relay", msg: "session rotated after 60s (half-dead sessions lose items silently)" });
-          break;
-        }
-        const parsed = textContent(next);
-        if (typeof parsed === "string" || parsed === null || parsed === undefined) continue;
-        let item = parsed as RelayItem & { item?: unknown };
-        // The inbox wraps the payload: {"item": {...}} (or {"item": null} when empty).
-        if (item.item !== null && item.item !== undefined && typeof item.item === "object") {
-          item = item.item as RelayItem;
-        } else if (item.item === null || (item as { empty?: boolean }).empty === true) {
+        // Rotate only on an EMPTY poll. The check used to come first, so an item
+        // that arrived on the poll crossing the 60 seconds was thrown away
+        // unread and unacknowledged.
+        const item = itemIn(textContent(next));
+        if (!item) {
+          if (Date.now() - connectedAt > ROTATE_MS) {
+            d.log({ kind: "relay", msg: "session rotated after 60s (half-dead sessions lose items silently)" });
+            break;
+          }
           continue;
         }
-        if (item.message_id === undefined && item.kind === undefined) continue;
         const messageId = item.message_id;
         d.log({ kind: "relay_item", msg: "inbox item", item });
 
+        // A failed ack must not cost us the item: the relay may have taken the
+        // ack and lost only its answer, and then nobody sends the item again.
+        // Handling it twice is harmless (first answers are kept per event).
+        let ackError: unknown;
         if (messageId) {
-          await client.callTool({ name: "endpoint_inbox_ack", arguments: { message_id: messageId } });
+          try { await client.callTool({ name: "endpoint_inbox_ack", arguments: { message_id: messageId } }); }
+          catch (e) { ackError = e; }
         }
-        const itemToHandle = item as RelayItem;
+        const itemToHandle = item;
         // The handler runs detached; its reply retries against the CURRENT
         // connection so a mid-handler reconnect never drops a finished answer.
         void (async () => {
@@ -151,6 +163,7 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
           }
           await replyWithRetry(d, messageId, reply);
         })();
+        if (ackError) throw ackError;   // reconnect; the handler is already running
       }
     } catch (e) {
       // Fast reconnect: the relay closes the session after a delivered item, so

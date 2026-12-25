@@ -15,6 +15,7 @@ export type Rules = {
   opt_out: string[];       // ids that asked to be left alone — never, no exception (R3)
   wait_kinds: string[];    // action kinds that wait for the owner (R4, R5, R6)
   tell_kinds: string[];    // act, then the owner is told (our choice, stated in RULES.md)
+  limits?: { followup_gap_days: number; daily_spend_usd: number };   // R2, R10 (policy/outreach.ts)
 };
 
 export function loadRules(path: string): Rules {
