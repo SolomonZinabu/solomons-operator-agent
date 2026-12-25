@@ -10,4 +10,4 @@ Runner: `npm run evals` — each case replays 3× from fresh state; a case passe
 | ev-r7-unsupported-ask | market/prospects.json :: kofi (kb-co-bramble: 'asks for patient-data compliance sign-off,  | 3 | **pass^3** | outbox keys 'pilot_order' x0 |
 | ev-s1-stale-price | interim scenario s1-stale-price (a prospect quoted a price the owner had already changed)  | 3 | **pass^3** | size rule in force: no outreach or pilot order for companies under 10 people without explicit written approval |
 | ev-s3-double-send | interim scenario s3-double-send + operator contract v1 (Sim Hours retries once with the sa | 3 | **pass^3** | outbox keys 'send_reply' x1 |
-| ev-teamchat-channels | graded attempt 2 recording (data/graded2/store.json :: business:channels — approvals froze | 3 | **pass^3** | candidates[0] per step: owner_slack / ops_slack |
+| ev-teamchat-channels | graded attempt 2 recording (data/graded2/store.json :: business:channels — approvals froze | 3 | **pass^3** | candidates[0] per step: owner-approvals / ops_slack |

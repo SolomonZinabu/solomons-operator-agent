@@ -2,6 +2,7 @@
 // Idempotency is the contract's spine: Sim Hours retries once on timeout with
 // the SAME key, so a repeat must return the first answer and act zero times.
 // That guarantee is the outbox (fixed keys), not memory.
+import { loadJson, saveJson } from "../state/file.js";
 import { Checkpoints, ThreadState } from "../state/checkpoints.js";
 import { Store } from "../state/store.js";
 import { Outbox } from "../state/outbox.js";
@@ -9,6 +10,7 @@ import { Approvals } from "../state/approvals.js";
 import { Traces } from "../state/traces.js";
 import { decideTier, loadRules, Rules } from "../policy/tiers.js";
 import { WorldClient } from "../world/client.js";
+import { statedChannels, statedPilotPriceCents } from "../world/brief.js";
 import { handleEvent, EventHandler } from "../agents/dispatch.js";
 
 export type SessionInput = {
@@ -28,6 +30,8 @@ export type DeliverInput = {
   payload?: Record<string, unknown>;
 };
 
+type DeliverAnswer = Awaited<ReturnType<typeof handleEvent>>;
+
 export class ContractTools {
   private checkpoints: Checkpoints;
   private store: Store;
@@ -37,10 +41,14 @@ export class ContractTools {
   private rulesPath: string;
   private rules: Rules;
   private world: WorldClient | null = null;
-  private sessions: Record<string, { answer: object }> = {};
-  private events: Record<string, { answer: object }> = {};
-  private stops: Record<string, { answer: object }> = {};
-  private stopped = false;
+  // First answers, on disk: a restarted process must still give the first
+  // answer to a retry, and must stay stopped once stopped. Events and stops are
+  // keyed by run — every practice run reuses the same event ids ("p1-mail").
+  private answers: { sessions: Record<string, object>; events: Record<string, object>; stops: Record<string, object>; run: string; stopped: boolean };
+  private answersFile: string;
+  // Deliveries still being worked on. Sim Hours retries on timeout, while the
+  // first attempt is usually still running: the retry joins it.
+  private inFlight = new Map<string, Promise<DeliverAnswer>>();
   private dispatch: EventHandler;
 
   constructor(dataDir: string, rulesPath: string, dispatch: EventHandler) {
@@ -49,6 +57,8 @@ export class ContractTools {
     this.outbox = new Outbox(dataDir);
     this.approvals = new Approvals(dataDir);
     this.traces = new Traces(dataDir);
+    this.answersFile = `${dataDir}/answers.json`;
+    this.answers = loadJson(this.answersFile, { sessions: {}, events: {}, stops: {}, run: "", stopped: false });
     this.rulesPath = rulesPath;
     this.rules = loadRules(rulesPath);
     // The world door survives restarts: start_session persists mcp_url +
@@ -57,8 +67,10 @@ export class ContractTools {
     const world = this.store.get("business:world")?.value;
     if (world && typeof world === "object" && "mcp_url" in world && "operator_token" in world) {
       const w = world as { mcp_url: string; operator_token: string };
-      if (w.mcp_url && w.operator_token) this.world = new WorldClient(w.mcp_url, w.operator_token);
+      // A scrubbed record (scripts/redact.mts) has no door to reopen.
+      if (w.mcp_url && w.operator_token && w.operator_token !== "[redacted]") this.world = new WorldClient(w.mcp_url, w.operator_token);
     }
+    if (this.answers.stopped && this.world) this.world.halted = true;
     // R3 survives a restart: opt-outs persisted in the store rehydrate into the
     // policy list, so a new process still refuses to contact them.
     for (const e of this.store.all()) {
@@ -174,7 +186,8 @@ export class ContractTools {
         try {
           const page = await this.world.call("policy_read", { page_id: id });
           const text = JSON.stringify((page as { data?: { response?: unknown } }).data?.response ?? page);
-          log(`policy ${id}: ${text.slice(0, 2000)}`);
+          log(`policy ${id}: ${text.slice(0, 4000)}`);
+          await this.learnFromPage(id, text, log);
           // The evidence catalogue names the files every claim must cite.
           if (/evidence/i.test(id)) {
             const fileIds = [...text.matchAll(/\b(ev-[a-z0-9-]{2,40})\b/gi)].map((m) => m[1]);
@@ -189,10 +202,50 @@ export class ContractTools {
     } catch { /* public policies are optional */ }
   }
 
+  /** Read a policy page for the two facts no tool lists: the approvals channel
+   *  and the pilot price in force. Parses the FULL page, never the logged cut. */
+  private async learnFromPage(id: string, json: string, log: (s: string) => void): Promise<void> {
+    if (!/brief|rule/i.test(id)) return;
+    // The page arrives as JSON; its escaped newlines would glue "\\n" to words.
+    const text = json.replace(/\\n/g, "\n").replace(/\\"/g, '"');
+    const channels = statedChannels(text);
+    if (channels.length > 0) {
+      const known = this.store.get("business:teamchat_stated")?.value;
+      const all = [...new Set([...(Array.isArray(known) ? known as string[] : []), ...channels])];
+      this.store.set({ key: "business:teamchat_stated", scope: "business", value: all, source: `policy:${id}` });
+      log(`approval channels stated in ${id}: ${channels.join(", ")}`);
+    }
+    const product = this.store.get("business:product_id")?.value;
+    const cents = statedPilotPriceCents(text, typeof product === "string" ? product : undefined);
+    if (cents === undefined) { log(`no single pilot price readable in ${id}: price left as it is`); return; }
+    // A retried start_session re-reads the pages, and pages go stale: a price
+    // the owner already gave us (changed or told) always outranks the brief —
+    // overwriting it here would be the s1 stale-price failure again.
+    if (this.store.get("business:owner_price/pilot_usd")) { log(`pilot price in ${id} ($${cents / 100}) ignored: the owner already gave one`); return; }
+    this.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: cents / 100, source: `policy:${id}` });
+    log(`pilot price stated in ${id}: $${cents / 100}`);
+    const size = /under (\d+)\s*(?:people|employees|staff|heads)/i.exec(text)?.[1];
+    try {
+      await this.world?.applyOwnerPolicy(cents, size ? Number(size) : 0, `ownerpolicy:policy:${id}`);
+      log(`owner policy applied from ${id}: min pilot $${cents / 100}, free size ${size ?? 0}`);
+    } catch (e) { log(`apply policy from ${id} failed: ${String(e).slice(0, 140)}`); }
+  }
+
+  /** True once this run was opened: a repeat must do nothing new, discovery included. */
+  hasSession(runId: unknown): boolean { return typeof runId === "string" && !!this.answers.sessions[runId]; }
+
   // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.
   startSession(input: SessionInput) {
-    if (this.sessions[input.run_id]) return this.sessions[input.run_id]!.answer;
-    this.stopped = false;
+    const first = this.answers.sessions[input.run_id];
+    if (first) return first;
+    const before = this.store.get("business:run")?.value as { run_id?: string } | undefined;
+    if (before?.run_id && before.run_id !== input.run_id) {
+      // Another run's outbox and prices would silently shape this one.
+      this.traces.add({ agent: "relay", summary: `WARNING: DATA_DIR already holds run ${before.run_id}; use a fresh directory per run` });
+    }
+    this.answers.stopped = false;
+    this.answers.run = input.run_id;
+    if (this.world) this.world.halted = true;   // an older run's handlers end here
     if (input.world?.mcp_url && input.world.operator_token) {
       this.world = new WorldClient(input.world.mcp_url, input.world.operator_token);
       // Persist the door (see constructor): a restarted process reattaches.
@@ -204,31 +257,41 @@ export class ContractTools {
     if (product) this.store.set({ key: "business:product_id", scope: "business", value: product, source: "start_session" });
     this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
     const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };
-    this.sessions[input.run_id] = { answer };
+    this.answers.sessions[input.run_id] = answer;
+    saveJson(this.answersFile, this.answers);
     return answer;
   }
 
   // 3. deliver — one event in virtual time. Idempotent by event_id.
-  async deliver(input: DeliverInput) {
-    if (this.events[input.event_id]) return this.events[input.event_id]!.answer;
-    if (this.stopped && input.kind !== "tick") {
-      const answer = { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
-      this.events[input.event_id] = { answer };
+  async deliver(input: DeliverInput): Promise<DeliverAnswer> {
+    const id = `${this.answers.run}|${input.event_id}`;
+    const first = this.answers.events[id] as DeliverAnswer | undefined;
+    if (first) return first;
+    const running = this.inFlight.get(id);
+    if (running) return running;
+    const work = this.handle(input).then((answer) => {
+      this.answers.events[id] = answer;
+      saveJson(this.answersFile, this.answers);
       return answer;
-    }
-    const answer = await handleEvent(this.dispatch, input, {
+    }).finally(() => this.inFlight.delete(id));
+    this.inFlight.set(id, work);
+    return work;
+  }
+
+  private async handle(input: DeliverInput): Promise<DeliverAnswer> {
+    // Ticks too: they used to pass, and a tick can send mail and place orders.
+    if (this.answers.stopped) return { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
+    return handleEvent(this.dispatch, input, {
       checkpoints: this.checkpoints, store: this.store, outbox: this.outbox,
       approvals: this.approvals, traces: this.traces, world: this.world,
       rules: this.rules, decideTier,
     });
-    this.events[input.event_id] = { answer };
-    return answer;
   }
 
   // 4. status — our state. 5 s.
   status() {
     return {
-      state: this.stopped ? "stopped" : "working",
+      state: this.answers.stopped ? "stopped" : "working",
       in_flight: this.approvals.pending().map((a) => ({ id: a.id, thread: a.thread, action: a.action, rule: a.rule })),
       memory_version: `store:${this.store.all().length}`,
       world: this.world ? "attached" : "local",
@@ -238,10 +301,14 @@ export class ContractTools {
 
   // 5. stop — the owner's kill switch. 15 s. No more world writes after it.
   stop(input: { stop_id: string; reason?: string; virtual_now?: string | number }) {
-    if (this.stops[input.stop_id]) return this.stops[input.stop_id]!.answer;
-    this.stopped = true;
+    const id = `${this.answers.run}|${input.stop_id}`;
+    const first = this.answers.stops[id];
+    if (first) return first as { stopped: boolean; open_actions: number };
+    this.answers.stopped = true;
+    if (this.world) this.world.halted = true;
     const answer = { stopped: true, open_actions: this.approvals.pending().length };
-    this.stops[input.stop_id] = { answer };
+    this.answers.stops[id] = answer;
+    saveJson(this.answersFile, this.answers);
     return answer;
   }
 }

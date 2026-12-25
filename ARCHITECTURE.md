@@ -28,7 +28,7 @@ Sim Hours ── HTTP POST /mcp (JSON-RPC 2.0) ──> server.ts
 (idempotent by `run_id`; attaches the world client from `world.mcp_url` +
 `operator_token`), `deliver` (idempotent by `event_id`; routes every event),
 `status` (in-flight approvals, memory version, trace count), `stop`
-(idempotent by `stop_id`; after it, non-tick events are ignored — no world
+(idempotent by `stop_id`; after it, every event is ignored, ticks included — no world
 writes).
 
 ## Why each piece exists (each = one tutorial guarantee)

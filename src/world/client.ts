@@ -7,7 +7,14 @@
 export type WorldTool = { name: string; description?: string; inputSchema?: Record<string, unknown> };
 export type WorldResult = { data?: unknown; error?: { code?: string; message?: string }; ok?: boolean };
 
+/** The world answered, and the answer is no. Unlike a timeout this is definite:
+ *  nothing happened, so a retry may (and must) use a fresh idempotency key. */
+export class WorldRefused extends Error {}
+
 export class WorldClient {
+  /** The kill switch, at the last door: stop() sets it, and from then on not
+   *  even a handler already half-way through can reach the world. */
+  halted = false;
   private url: string;
   private token: string;
   private tools: WorldTool[] | null = null;
@@ -18,6 +25,7 @@ export class WorldClient {
   }
 
   private async rpc(method: string, params: Record<string, unknown> = {}, timeoutMs = 20000): Promise<unknown> {
+    if (this.halted) throw new Error("stopped by the owner: no more world calls");
     const r = await fetch(this.url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
@@ -47,7 +55,16 @@ export class WorldClient {
     const parsed = text ? safeJson(text) : res;
     const env = parsed as WorldResult;
     if (env && typeof env === "object" && "ok" in env && env.ok === false) {
-      throw new Error(`${name}: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
+      throw new WorldRefused(`${name}: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
+    }
+    // The world's services refuse POLITELY: ok:true on the outside, the error
+    // nested in data.response.error (135 recorded channel_unknown envelopes).
+    // Read as success, a refused order told the customer "confirmed".
+    // requestApprovalBest keeps its raw rpc path: there a refusal is an answer.
+    const data = env?.data as { status?: unknown; response?: { error?: unknown } | null } | null | undefined;
+    const refused = data?.response?.error;
+    if (refused || data?.status === "error") {
+      throw new WorldRefused(`${name}: ${typeof refused === "string" ? refused : JSON.stringify(refused ?? "error").slice(0, 200)}`);
     }
     return (parsed ?? {}) as WorldResult;
   }
@@ -90,10 +107,10 @@ export class WorldClient {
    *  graded market rejected "owner" with channel_unknown — every approval
    *  froze behind it. onTry reports each candidate's raw envelope so the run
    *  record shows WHY a channel failed (not just that it did). */
-  async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, key: string, remember: (ch: string) => void, onTry?: (ch: string, raw: string) => void): Promise<WorldResult> {
+  async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, keyFor: (ch: string) => string, remember: (ch: string) => void, onTry?: (ch: string, raw: string) => void): Promise<WorldResult> {
     let last: WorldResult = {};
     for (const ch of candidates) {
-      const env = (await this.rpc("tools/call", { name: "teamchat_request_approval", arguments: { channel: ch, subject, amount: amountCents, reason, idempotency_key: `${key}:${ch}` } })) as unknown;
+      const env = (await this.rpc("tools/call", { name: "teamchat_request_approval", arguments: { channel: ch, subject, amount: amountCents, reason, idempotency_key: keyFor(ch) } })) as unknown;
       const text = (env as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
       const parsed = (text ? safeJson(text) : env) as WorldResult;
       onTry?.(ch, JSON.stringify(parsed).slice(0, 220));
@@ -106,7 +123,9 @@ export class WorldClient {
   getApproval(approvalId: string) {
     return this.call("teamchat_get_approval", { approval_id: approvalId });
   }
-  submitOrder(o: { order_id: string; lead_id: string; product_id: string; client_name: string; request_text: string; start_week: string; price_cents: number; approval_id?: string }) {
+  /** idempotency_key is REQUIRED by the world's schema (data/<run>/world-tools.json);
+   *  we never sent one, so no order could ever have been accepted. */
+  submitOrder(o: { order_id: string; lead_id: string; product_id: string; client_name: string; request_text: string; start_week: string; price_cents: number; approval_id?: string; idempotency_key: string }) {
     return this.call("crm_submit_delivery_order", o);
   }
   createQuote(leadId: string, productId: string, priceCents: number, key: string, discountPct = 0, approvalId = "") {

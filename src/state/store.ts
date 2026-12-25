@@ -2,7 +2,8 @@
 // The test: "would another conversation need this fact? If yes, it belongs here."
 // Three scopes (the Week 3 brief): prospect, work, business.
 // Every entry records its source, its time, and whether a later entry replaced it.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { loadJson, saveJson } from "./file.js";
 
 export type Scope = "prospect" | "work" | "business";
 export type Entry = {
@@ -22,10 +23,10 @@ export class Store {
     this.file = `${dir}/store.json`;
   }
   private load(): Entry[] {
-    return existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : [];
+    return loadJson(this.file, []);
   }
   private save(all: Entry[]): void {
-    writeFileSync(this.file, JSON.stringify(all, null, 2));
+    saveJson(this.file, all);
   }
   /** Write a fact; an older fact for the same key is marked replaced, never deleted. */
   set(e: Omit<Entry, "id" | "at">): Entry {

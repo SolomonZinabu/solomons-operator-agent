@@ -2,7 +2,7 @@
 // One thread = one job, keyed by a stable thread id (prospect:<id>, pilot:<id>).
 // Written BEFORE the next step starts (sync durability — the tutorial's slide 9),
 // so a crash resumes from the last saved form, never from zero.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { loadJson, saveJson } from "./file.js";
 
 export type ThreadState = {
   thread: string;
@@ -14,10 +14,10 @@ export class Checkpoints {
   private file: string;
   constructor(dir: string) { this.file = `${dir}/checkpoints.json`; }
   private load(): Record<string, ThreadState> {
-    return existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : {};
+    return loadJson(this.file, {});
   }
   private save(all: Record<string, ThreadState>): void {
-    writeFileSync(this.file, JSON.stringify(all, null, 2));
+    saveJson(this.file, all);
   }
   /** Save now, before the next step runs (durability="sync"). */
   put(state: ThreadState): void {

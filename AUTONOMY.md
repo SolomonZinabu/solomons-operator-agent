@@ -21,6 +21,14 @@ sends the approved draft once (fixed key `approval-run:<id>`); no sends the
 stripped plain reply (fixed key `approval-no:<id>`) — exactly what the item
 promised, so a "no" never means silence to a waiting customer.
 
+**The one exception, stated plainly.** If the world answers `channel_unknown`
+for every channel name we know, in two rounds, the approver cannot be reached
+at all. Then — and only for a pilot order, at the price in force — the agent
+orders and tells: the trace says `ACT-AND-TELL fallback` and the queue item
+carries a note that the owner did not decide. It never applies to a discount,
+to a company under the owner's size floor (or of unknown size), to someone who
+opted out, or when the request merely timed out.
+
 ## It refuses outright (never tier)
 
 - Contacting anyone who opted out (R3). No approval can unlock it, it never
@@ -45,5 +53,6 @@ promised, so a "no" never means silence to a waiting customer.
 ## The kill switch
 
 `stop` (idempotent by `stop_id`) is the owner's way to halt the agent: after
-it, every non-tick event is ignored and status reports the in-flight approvals
+it, every event is ignored (ticks included), a handler already running is cut off
+from the world, a restart stays stopped, and status reports the in-flight approvals
 that were open at stop time.

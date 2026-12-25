@@ -30,13 +30,18 @@ change never reached them.
 the store's newest entry (`tests/market.test.ts` test 6). Invalidation is a
 code path, not a hope.
 
-## 3. Send failure holds the key (known limitation, disclosed)
+## 3. Failed and interrupted sends (was a disclosed limitation, now fixed)
 
-If a world send throws, `executeSend` completes the outbox row with the error
-and returns deferred — the key is held, so a retry of the *same* event does
-not resend. Correct for "don't double-send", too conservative for "retry with
-backoff": a genuinely failed send needs a new event or owner action. Open by
-design until the live run shows how the platform signals send failures.
+**Before.** A failed send was dropped once its event had been answered, and a
+crash between claiming a key and getting the answer lost the send for good. A
+first heartbeat re-drive never fired: it wrote `work:send_failed:` and looked
+for `work:send_failed/`.
+
+**Fix.** The outbox row itself is the open work: it keeps the full intent until
+a result is saved, and the heartbeat finishes it after any later event. After a
+timeout it uses the SAME key (the first attempt may have landed); after a
+refusal a NEW key (the world replays a key's first answer). Six attempts, then
+it stops (`tests/failure-paths.test.ts`).
 
 ## 4. Regex-based intent (known limitation, disclosed)
 
@@ -47,14 +52,11 @@ the discount wait. In the live market we accept this: a wrong-tier action on
 the *wait* side is a missed approval, never a wrong send; the never- and
 money-gates are not regex-dependent (opt-out list, registry prices).
 
-## 5. In-memory idempotency maps (disclosed)
+## 5. In-memory idempotency maps (was disclosed, now fixed)
 
-`run_id` / `event_id` / `stop_id` answer maps live in the process. A process
-restart mid-run would re-handle an already-answered event — the *action*
-level is still protected (outbox keys), so the worst case is a duplicate
-deferred/handled answer, never a duplicate send. The live run runs under a
-crash supervisor; full event-map persistence is a post-run fix if the platform
-restarts us.
+First answers live in `data/<run>/answers.json`, keyed by run, so a restarted
+process still gives the first answer. A retry that arrives while the first
+delivery is still being handled joins it instead of running it twice.
 
 ## 6. The server's registry path (caught by the smoke test, before any live run)
 
@@ -102,3 +104,24 @@ Contract check: **passes, all rules, 25 Dec 11:34:30 EAT**.
 same key are not redundancy — they are a split brain. Diagnose from the
 record (traces showed items answered but replies missing), never from the
 symptom alone.
+
+## 8. Polite refusals and an order nobody could accept
+
+**Symptom.** Two graded runs with every approval frozen, and no pilot order.
+
+**Causes, found by reading the recordings against the schemas.**
+- The world refuses with `ok: true` and the error nested in `data.response`;
+  we read that as success.
+- `crm_submit_delivery_order` requires `idempotency_key`; we never sent it.
+- The real `approval.decided` carries `approval_id` and `"approved"`; we wanted
+  `id` and `"yes"`.
+- Graded event MW-15 names `#owner-approvals`; we never tried it. Our logs cut
+  the policy pages at 600 characters, so we believed we had read them.
+
+**Fix.** All four, in `tests/verified-batch.test.ts`. Not yet proven live.
+
+## 9. The kill switch let ticks through
+
+`stop` ignored every event except ticks, and a tick can send mail and place
+orders. Now nothing passes, and the world client itself refuses every call, so
+a handler caught half-way is stopped too.

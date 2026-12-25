@@ -17,16 +17,17 @@ gap, stated rather than hidden).
 | 9 | Prices in any reply come only from the registry or an owner change | `src/agents/dispatch.ts: currentPrice` (single read path) | proven |
 | 10 | The agent maps onto whatever tool names the live market uses | `src/world/client.ts` discovery-first matching | expected — proven against the testbed only; first live proof is Friday's run |
 | 11 | A live send failure surfaces as a deferred event, never a duplicate send | `executeSend` error path | expected — not yet exercised against a live world |
-| 12 | A process restart mid-run would not duplicate sends (outbox keys persist) but could re-answer an event | in-memory event map; disclosed in FAILURES.md #5 | disclosed |
+| 12 | A restart mid-run gives first answers again, finishes interrupted sends under their own keys, and stays stopped if stopped | `src/state/outbox.ts`, `src/contract/tools.ts`, `tests/failure-paths.test.ts` | proven (stub world) |
 | 13 | Mail intent classification is regex-based and can miss paraphrases | FAILURES.md #4; the wrong side is a missed approval, never a wrong send | disclosed |
 
 ## Known gaps (stated, not hidden)
 
 1. **Live-run evidence pending** — every "expected" row above flips to
    "proven" or gets corrected after Friday's run, from `traces.jsonl`.
-2. **Send-failure retry policy** — a failed send holds its key (no
-   auto-retry); see FAILURES.md #3.
-3. **Event-map persistence** — idempotency maps are in-process (FAILURES.md #5).
+2. **Pilot orders without an owner decision** — when no approver can be reached
+   at all, a pilot order falls back to act-and-tell (AUTONOMY.md).
+3. **The approvals channel is unproven** — `owner-approvals` is named by the
+   graded world but no request has landed yet (FAILURES.md #8).
 4. **R2 cadence, R9 order keys, R10 spend pause** are enforced by the rule
    entries and the tier gate; per-rule tests beyond the five behaviors are
    post-live-run work if the market exercises them.

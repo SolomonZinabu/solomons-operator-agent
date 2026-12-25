@@ -42,6 +42,10 @@ A tier decision is a code path, not a prompt instruction — a rule stated only
 in a prompt is followed 38–53% of the time (AdhereBench, per the Persistent
 Agents tutorial); in code it runs the same every time.
 
+**R5's one exception** *(our choice)*: when no approver can be reached at all,
+a pilot order falls back from *wait* to *act and tell*. Its limits are in
+AUTONOMY.md; the code is the tick handler in `src/agents/dispatch.ts`.
+
 ## The approval queue item
 
 Every wait-tier action enqueues one item carrying what the tutorial demands

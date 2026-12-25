@@ -4,7 +4,7 @@
     "scope": "business",
     "value": {
       "mcp_url": "https://simhours.10academy.org/api/mcp",
-      "operator_token": "swanrun.v1.1.eyJhZ2VudCI6IjY2MDM0ZmVkLTExYjQtNDZmNS1hZGEyLWE3NGRiYmNiZDI5OSIsImV4cCI6MTc5ODIwNTAwNywianRpIjoiZDhiYWZiOWZmNTMyNDU1MiIsInAiOiJvcGVyYXRvciIsInJ1biI6IjAxYTJhY2YxLTBiNjAtNzJlZC04ODhlLTdjZTIwYTRiOGFkOCJ9.4T5wrwO5OkmJYA-xI9w6EqhC0x6D0H3OjNmH7hGeAgA"
+      "operator_token": "[redacted]"
     },
     "source": "start_session",
     "id": "e1",

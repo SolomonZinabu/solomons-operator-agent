@@ -1,31 +1,41 @@
 // Outbox: the fixed-key send-once ledger (the tutorial's slide 12).
 // A checkpoint only guarantees at-least-once; the FIXED KEY makes a repeat harmless.
 // Every irreversible action (email, order, booking) records its key here BEFORE
-// acting, and the same key can never act twice.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+// acting, and a key that has a result can never act again.
+// A key WITHOUT a result is open work: its attempt failed, or its process died
+// between the claim and the answer. Open work may be claimed again — under the
+// same key, so the world recognises an attempt that did land.
+import { loadJson, saveJson } from "./file.js";
+
+/** Everything needed to make the same send again after a crash. */
+export type SendIntent = { thread: string; to?: string; draft: string; subject: string; tier: string; prefer: "email" | "linkedin" };
 
 export type OutboxRow = {
   key: string;             // e.g. "send:prospect:quill:followup:2026-12-25"
   kind: string;            // "send" | "order" | "booking"
   created_at: string;
-  result?: unknown;        // what happened when it ran
+  result?: unknown;        // what happened when it ran; absent = still open
+  intent?: SendIntent;     // what the heartbeat needs to finish an open send
+  attempts?: number;
+  refusals?: number;       // definite noes: the world caches each one under its key
 };
 
 export class Outbox {
   private file: string;
+  private inFlight = new Set<string>();   // claimed by THIS process, answer pending
   constructor(dir: string) { this.file = `${dir}/outbox.json`; }
-  private load(): Record<string, OutboxRow> {
-    return existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : {};
-  }
-  private save(all: Record<string, OutboxRow>): void {
-    writeFileSync(this.file, JSON.stringify(all, null, 2));
-  }
-  /** True if this key is new (record it, then act). False if seen (do nothing). */
-  claim(key: string, kind: string): boolean {
+  private load(): Record<string, OutboxRow> { return loadJson(this.file, {}); }
+  private save(all: Record<string, OutboxRow>): void { saveJson(this.file, all); }
+
+  /** True if this key may act now: it is new, or it is open work nobody holds.
+   *  An approval's key only marks "already asked", so it never reopens. */
+  claim(key: string, kind: string, intent?: SendIntent): boolean {
     const all = this.load();
-    if (all[key]) return false;
-    all[key] = { key, kind, created_at: new Date().toISOString() };
+    const row = all[key];
+    if (row && (row.result !== undefined || row.kind === "approval" || this.inFlight.has(key))) return false;
+    all[key] = { ...(row ?? { key, kind, created_at: new Date().toISOString() }), attempts: (row?.attempts ?? 0) + 1, ...(intent ? { intent } : {}) };
     this.save(all);
+    this.inFlight.add(key);
     return true;
   }
   /** Record what the action did, after it ran. */
@@ -33,14 +43,28 @@ export class Outbox {
     const all = this.load();
     const row = all[key];
     if (row) { row.result = result; this.save(all); }
+    this.inFlight.delete(key);
   }
-  /** Give a key back after a FAILED action, so a later event can retry it.
-   *  Safe: the world is repeat-safe by the same key — a retry either runs or
-   *  replays the first result. The practice-3 lesson: a key held by a failed
-   *  booking blocked every retry ("already sent") forever. */
-  release(key: string): void {
+  /** Give a key back after a FAILED action, so it can be retried (practice 3:
+   *  a key held by a failed booking blocked every retry forever). The row
+   *  stays, open, so the heartbeat can find the work. */
+  release(key: string, refused = false): void {
     const all = this.load();
-    if (all[key]) { delete all[key]; this.save(all); }
+    const row = all[key];
+    if (row && refused) { row.refusals = (row.refusals ?? 0) + 1; this.save(all); }
+    this.inFlight.delete(key);
+  }
+  /** The idempotency key to show the world. After a timeout it must be the SAME
+   *  key (the first attempt may have landed); after a refusal a NEW one (the
+   *  world replays a key's first answer, so the old key can only say no). */
+  worldKey(key: string): string {
+    const n = this.load()[key]?.refusals ?? 0;
+    return n > 0 ? `${key}:r${n}` : key;
   }
   has(key: string): boolean { return !!this.load()[key]; }
+  done(key: string): boolean { return this.load()[key]?.result !== undefined; }
+  /** Sends that never got an answer and that nobody is working on. */
+  open(): OutboxRow[] {
+    return Object.values(this.load()).filter((r) => r.intent && r.result === undefined && !this.inFlight.has(r.key));
+  }
 }

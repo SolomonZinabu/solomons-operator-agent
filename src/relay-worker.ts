@@ -85,7 +85,9 @@ await runRelayLoop(
       try {
         if (name === "describe" || item.kind === "health") return { output: tools.describe() };
         if (name === "start_session") {
+          const repeat = tools.hasSession(args.run_id);
           const out = tools.startSession(args as never);
+          if (repeat) return { output: out };   // a retry gets the first answer, zero new actions
           // Discovery at attach: the world's real tools and the market's mail
           // channel, recorded the moment we get a door.
           try {
@@ -95,11 +97,16 @@ await runRelayLoop(
               try { writeFileSync(join(dataDir, "world-tools.json"), JSON.stringify(wt, null, 2)); } catch { /* best effort */ }
             }
           } catch { /* discovery must never break the session answer */ }
-          try {
+          const discovery = (async () => {
             const ch = await tools.worldInit();
             if (ch) traces.add({ agent: "relay", summary: `market mail channel: ${ch}` });
-            await tools.worldDiscover((s) => traces.add({ agent: "relay", summary: `discovery: ${s.slice(0, 600)}` }));
-          } catch { /* the "email" default stands */ }
+            // 4000, not 600: the short cut ended the owner brief mid-sentence
+            // and we took the pages for "read, no channel named" (they weren't).
+            await tools.worldDiscover((s) => traces.add({ agent: "relay", summary: `discovery: ${s.slice(0, 4000)}` }));
+          })().catch(() => { /* the "email" default stands */ });
+          // start_session must be accepted within 60 s, and one slow persona
+          // can take 45 of them: answer at 40 s, discovery finishes behind it.
+          await Promise.race([discovery, new Promise((r) => setTimeout(r, 40_000))]);
           return { output: out };
         }
         if (name === "deliver") return { output: await tools.deliver(args as never) };

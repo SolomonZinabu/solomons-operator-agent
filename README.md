@@ -22,7 +22,7 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # tsc --noEmit, strict
-npm test              # 24/24: contract idempotency, policy tiers, state guarantees, testbed market
+npm test              # 54/54: contract idempotency, policy tiers, state guarantees, testbed market, failure injection
 npm run evals         # 7/7 pass^3: sourced eval cases, k=3 fresh-state replays
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
@@ -43,7 +43,7 @@ the first answer and acts zero times.
 | `src/state/` | checkpoints (run state), store (memory), outbox (exactly-once), approvals (owner queue), traces (audit) |
 | `src/world/client.ts` | World client: discovery-first tool matching against the live market |
 | `src/registries/` | Rules, products, agents — **entries, not code** |
-| `tests/` | 24 tests incl. the testbed market (5 badly-behaved prospects) |
+| `tests/` | 54 tests incl. the testbed market (5 badly-behaved prospects) and failure injection (timeouts, crashes, overlapping retries, stop mid-handler) |
 | `evals/` | Sourced eval cases (`cases.json`, every case names its origin) + `run.mts` pass^k runner + `results.md` |
 | `market/` | The simulated market: `prospects.json` (3 companies, 8 people, transcribed from the interim world) + `owner-script.md` |
 | `traces/`, `memory/` | Generated exports of every run's traces and store (`npm run export` — never hand-copied) |

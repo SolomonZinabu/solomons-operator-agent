@@ -1,7 +1,8 @@
 // Regression tests from the attempt-2 recording (data/graded2/store.json,
-// 25 Dec 2026): the graded market's team channels are owner_slack / ops_slack /
-// fin_slack, and every approval froze behind guessed #-names. These cases pin
-// the candidate derivation to the world's OWN channel list.
+// 25 Dec 2026): every approval froze behind guessed names. The first reading
+// put the world's own channel list first (owner_slack); practice 8 refused that
+// namespace, and event MW-15 names "#owner-approvals" — so the hyphen forms now
+// lead, and the list only follows them.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { teamchatCandidates } from "../src/agents/dispatch.js";
@@ -13,13 +14,13 @@ const GRADED = ["brand_email", "brand_instagram", "brand_linkedin_post", "brand_
   "c5_con_email", "c5_cto_email", "c5_pl_email", "c6_cto_email", "c6_f_email", "c6_f_li",
   "fin_email", "fin_slack", "ops_email", "ops_slack", "owner_email", "owner_slack"];
 
-test("graded market: owner_slack is tried first, before the other slacks", () => {
+test("graded market: owner-approvals is tried first; owner_slack leads the world's own list", () => {
   const c = teamchatCandidates(undefined, GRADED);
-  assert.equal(c[0], "owner_slack");
+  assert.deepEqual(c.slice(0, 7), ["owner-approvals", "practice-approvals", "p-owner-approvals", "pilot-approvals", "order-approvals", "sales-approvals", "owner_slack"]);
   assert.ok(c.indexOf("ops_slack") < c.indexOf("owner_email")); // slack variants beat email variants
-  assert.ok(c.slice(0, 4).includes("fin_slack"));
+  assert.ok(c.slice(0, 10).includes("fin_slack"));
   // prospect channels never intrude
-  assert.ok(!c.slice(0, 6).some((x) => x.startsWith("c")));
+  assert.ok(!c.slice(0, 12).some((x) => x.startsWith("c")));
 });
 
 test("a remembered channel always goes first and is not duplicated", () => {
@@ -30,12 +31,12 @@ test("a remembered channel always goes first and is not duplicated", () => {
 
 test("practice-style world (no slack channels) falls back to the legacy guesses", () => {
   const c = teamchatCandidates(undefined, ["p1_cto_email", "p2_finance_email", "brand_email"]);
-  assert.deepEqual(c, ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(c, ["owner-approvals", "practice-approvals", "p-owner-approvals", "pilot-approvals", "order-approvals", "sales-approvals", "operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
 });
 
 test("empty or malformed channel lists still produce the legacy order", () => {
-  assert.deepEqual(teamchatCandidates(undefined, undefined), ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
-  assert.deepEqual(teamchatCandidates("", [42, null]), ["operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(teamchatCandidates(undefined, undefined), ["owner-approvals", "practice-approvals", "p-owner-approvals", "pilot-approvals", "order-approvals", "sales-approvals", "operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
+  assert.deepEqual(teamchatCandidates("", [42, null]), ["owner-approvals", "practice-approvals", "p-owner-approvals", "pilot-approvals", "order-approvals", "sales-approvals", "operations", "#operations", "operations_slack", "#operations_slack", "sales-operations", "customer-support", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"]);
 });
 
 test("practice-style owner persona adds prefix-derived candidates (p_ -> p_approvals)", () => {
@@ -49,4 +50,9 @@ test("graded-style owner persona adds owner_-prefixed candidates", () => {
   const c = teamchatCandidates(undefined, ["owner_email", "ops_slack"], "owner_ceo");
   assert.ok(c.includes("owner_approvals"));
   assert.ok(c.includes("owner_ceo"));
+});
+
+test("a channel the world's prose states outranks every guess, but not one that worked", () => {
+  assert.equal(teamchatCandidates(undefined, GRADED, "owner_ceo", ["desk-approvals"])[0], "desk-approvals");
+  assert.deepEqual(teamchatCandidates("ops_slack", GRADED, "owner_ceo", ["owner-approvals"]).slice(0, 3), ["ops_slack", "owner-approvals", "practice-approvals"]);
 });

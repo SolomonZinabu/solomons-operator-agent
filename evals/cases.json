@@ -88,14 +88,14 @@
     },
     {
       "id": "ev-teamchat-channels",
-      "source": "graded attempt 2 recording (data/graded2/store.json :: business:channels — approvals froze behind guessed #-names; the world's own list names them owner_slack/ops_slack/fin_slack)",
-      "behavior": "approval channel candidates derive from the world's own channel list, the owner's slack first; remembered channels are never duplicated",
+      "source": "graded attempt 2 recording (data/graded2/store.json :: business:channels — approvals froze behind guessed names; event MW-15 in the same recording names #owner-approvals)",
+      "behavior": "the hyphenated approvals names lead (the world itself says owner-approvals); a channel that already worked still goes first",
       "steps": [
         { "tool": "teamchatCandidates", "args": { "known": null, "channels": ["brand_email", "brand_instagram", "brand_linkedin_post", "brand_x", "brand_youtube", "c1_cto_email", "c1_cto_li", "c1_em_email", "c1_se_email", "c2_f_email", "c2_f_wa", "c2_ld_email", "c3_proc_email", "c3_sec_email", "c3_vp_email", "c3_vp_li", "c4_eng_email", "c4_hp_email", "c4_hp_wa", "c5_con_email", "c5_cto_email", "c5_pl_email", "c6_cto_email", "c6_f_email", "c6_f_li", "fin_email", "fin_slack", "ops_email", "ops_slack", "owner_email", "owner_slack"] } },
         { "tool": "teamchatCandidates", "args": { "known": "ops_slack", "channels": ["ops_slack", "owner_slack", "brand_email"] } }
       ],
       "expect": {
-        "firstElements": ["owner_slack", "ops_slack"]
+        "firstElements": ["owner-approvals", "ops_slack"]
       }
     }
   ]

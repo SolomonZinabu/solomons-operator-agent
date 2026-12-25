@@ -2,7 +2,7 @@
 // Every item says enough to decide — because "Approve? with no detail teaches
 // the owner to click yes without reading."
 // Waiting is only saved state: the job pauses, the answer resumes it.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { loadJson, saveJson } from "./file.js";
 
 export type ApprovalItem = {
   id: string;              // also the fixed key of the paused action
@@ -16,16 +16,20 @@ export type ApprovalItem = {
   created_at: string;
   decision?: "yes" | "no";
   decided_at?: string;
+  note?: string;           // set when the owner did NOT decide (the act-and-tell fallback)
 };
 
 export class Approvals {
   private file: string;
+  /** Decisions being carried out right now by this process: the heartbeat's
+   *  crash recovery must not mistake them for interrupted ones. */
+  readonly busy = new Set<string>();
   constructor(dir: string) { this.file = `${dir}/approvals.json`; }
   private load(): ApprovalItem[] {
-    return existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8")) : [];
+    return loadJson(this.file, []);
   }
   private save(all: ApprovalItem[]): void {
-    writeFileSync(this.file, JSON.stringify(all, null, 2));
+    saveJson(this.file, all);
   }
   enqueue(item: Omit<ApprovalItem, "id" | "created_at">): ApprovalItem {
     const all = this.load();
@@ -34,16 +38,25 @@ export class Approvals {
     this.save(all);
     return full;
   }
-  decide(id: string, decision: "yes" | "no"): ApprovalItem | undefined {
+  decide(id: string, decision: "yes" | "no", note?: string): ApprovalItem | undefined {
     const all = this.load();
     const item = all.find((x) => x.id === id);
     if (item && !item.decision) {
       item.decision = decision;
       item.decided_at = new Date().toISOString();
+      if (note) item.note = note;
       this.save(all);
     }
     return item;
   }
+  /** Put a decided item back in the queue: its order was refused or lost, so
+   *  the work is not done and the next tick must see it again. */
+  reopen(id: string): void {
+    const all = this.load();
+    const item = all.find((x) => x.id === id);
+    if (item) { delete item.decision; delete item.decided_at; delete item.note; this.save(all); }
+  }
   pending(): ApprovalItem[] { return this.load().filter((x) => !x.decision); }
+  all(): ApprovalItem[] { return this.load(); }
   get(id: string): ApprovalItem | undefined { return this.load().find((x) => x.id === id); }
 }
