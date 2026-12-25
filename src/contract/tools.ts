@@ -209,8 +209,9 @@ export class ContractTools {
     if (product) this.store.set({ key: "business:product_id", scope: "business", value: product, source: "start_session" });
     const start = virtualMs(input.virtual_now);
     if (start !== undefined) this.store.set({ key: "business:virtual_start", scope: "business", value: start, source: "start_session" });
-    // The graded brief names three people to ask "before quoting or scheduling";
-    // we had asked one, and in both runs it was a customer.
+    // The graded brief names three people to ask "before quoting or scheduling".
+    // In both graded runs we asked none of them: "p_owner" and "owner" do not
+    // exist there, and the one we did find in the view was a customer.
     const people = statedPeople(brief);
     if (people.length > 0) {
       this.store.set({ key: "business:people_to_ask", scope: "business", value: people, source: "start_session:brief" });

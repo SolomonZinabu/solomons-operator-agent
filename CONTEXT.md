@@ -7,10 +7,10 @@ moment they are needed, and each fact has one place it is read from.
 
 | Role | Enters | From | Size | May write | Kept out |
 |---|---|---|---|---|---|
-| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages; one question to each person the brief names, two more if the price or the channel is still unknown | shared facts: price, size rule, approval channel, evidence, names | customers' mails |
+| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages; four short questions to each person the brief names, each about one subject; two more if the price or the channel is still unknown; the brief once more after every change | shared facts: price, size rule, rule about orders, approval channel, evidence, names | customers' mails |
 | outreach-drafter | one campaign entry, the evidence catalogue, one research card, who is waiting or quiet | `campaigns.json`, `store` | one template, one card | posts, first contact, follow-ups | every price; the text of customers' mails |
 | conversation-worker | one message, the price in force, the evidence catalogue, this company's call and order | the event, `store` | the message plus about ten facts | replies, bookings, facts about this person | other companies' facts; any number that is not in force |
-| pilot-worker | the approved item, the price in force, the start week the customer named | `approvals`, `store` | one item | orders, order status | the rest of the customer's mail |
+| pilot-worker | one order, the price in force, the start week the customer named, what the operations lead says about that week | `approvals`, `store` | one item | orders, order status | the rest of the customer's mail |
 | lead-planner | the goal, every company's stage, waiting notes | `store`, the CRM list | one line per company, 15 notes, 1,900 characters per message | reports, hand-offs | what customers wrote, except the quote in a hand-off |
 
 The conversation-worker does see the price, and must: customers ask for it.
@@ -25,21 +25,26 @@ answered from a fixed text with no facts in it at all.
 |---|---|---|
 | Pilot price | `business:owner_price/pilot_usd` | `currentPrice`, `priceFor` |
 | Size rule | `business:min_company_size` | `sizeRule` |
+| Rule about orders | `business:order_rule` | `ruleAsksFor` |
 | Approval channel | `business:teamchat_stated`, `business:teamchat_channel` | `teamchatCandidates` |
 | Evidence, and what we do not hold | `business:evidence`, `business:not_held` | `offerFor` |
 | A company's call, order, stage | `work:call/…`, `work:order/…`, `work:stage/…` | `stageOf`, the handlers |
 
 A page never overwrites the owner's own word: pages go stale, the owner's last
-message does not. Two different prices in one text count as no price.
+message does not. After a change the brief is read again, and only a page whose
+text is different may bring a new fact. Two different prices in one text count as
+no price, and a price the owner names for one company is not everybody's price.
 
 ## When a fact changes
 
 The interim scenario s1 was a price that changed while conversations still held
-the old one. Here `owner.changed`, or the owner's words in the chat, does five
-things in one step: record the fact, clear every checkpoint, update the CRM's
-policy, tell everybody who was quoted the old price, and ask again for approvals
-that were asked at the old price. Texts waiting to be sent get the new number at
-the moment they leave (`atPrice`).
+the old one. Here `owner.changed`, or the owner's words in the chat, does six
+things: record the fact, clear every checkpoint, update the CRM's policy, look up
+again whether a written discount still holds, tell everybody who was quoted the
+old price, and ask again for approvals that were asked at the old price. Texts
+waiting to be sent get the new number at the moment they leave (`atPrice`). If the
+process dies in between, the rest is done after the restart
+(`tests/owner-words.test.ts`).
 
 ## Memory
 

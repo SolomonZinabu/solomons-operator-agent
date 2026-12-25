@@ -64,11 +64,15 @@ it stops (`tests/failure-paths.test.ts`). An outage does not count as an attempt
 
 `understand.ts` uses patterns: cheap, repeatable, testable, and blind to a
 phrase nobody thought of. The first version looked for single words and misread
-five graded mails (#10). The second looks for what is asked and is tested on
-every recorded mail. It will still miss a paraphrase. What a miss costs is
-limited on purpose: a mail it cannot place is passed to the owner with the
-customer's words, and neither prices, nor approvals, nor opt-outs that are
-already on file depend on the reading.
+five graded mails (#10). The second looked for phrases, and "we do not want to
+order anything" still became an order. The third judges sentence by sentence:
+whose wish is it, is it denied, what is it about. Of 130 sentences it was never
+tuned for it reads 116 rightly (RESULTS.md, section 3).
+
+What a miss costs is limited on purpose. A mail in which it recognises nothing
+gets no answer: the owner sees the customer's words and decides. That is why none
+of 60 people who asked for silence in unusual words was written to. Prices,
+approvals and opt-outs that are already on file never depend on the reading.
 
 ## 5. In-memory idempotency maps (was disclosed, now fixed)
 
@@ -176,13 +180,15 @@ so nobody saw it. A refusal now has its own text (`ev-owner-says-no`).
 
 ## 12. Channels that never earned anything (cause not proven)
 
-Four practice debriefs said "roi below target". We took that for the missing
+Five practice debriefs said "roi below target". We took that for the missing
 order. Our own outbox says otherwise: in every recorded run each send answered
 `projected_revenue_cents: 0` and `spend_cents: 7`. A direct mail reaches one
 person. The brand's LinkedIn channel was in the channel list from the start and
 was never used.
 
-**Fix.** Evidence-only posts on the brand's own channel (`campaigns.json`).
+**Fix.** Evidence-only posts on the brand's own channel (`campaigns.json`). The
+debrief of practice run 12 lists the miss three times, once for each phase
+(outreach, owner's change, close), so every phase gets a post.
 **Open.** That this is what the debrief measures is our reading. The next
 practice run will show it.
 
@@ -209,3 +215,36 @@ practice run will show it.
   opt-outs.
 - "The owner will be told" was written to a log and told to nobody.
 - Forgetting marked a person's data as forgotten and kept every word.
+- A process that died while it told customers the new price forgot the rest of
+  them: the repeated event found the price already changed and did nothing.
+- In the chat, "has c1 been approved yet?" approved c1, and "teams under 50 people
+  are our sweet spot" became a size limit.
+- An order on a yes from the chat used an approval id the CRM still showed as
+  pending. The CRM refused it, and the refusal stuck.
+
+## 15. The approval nobody wanted
+
+**Symptom.** In every practice run the customer who was ready to order never got
+an order. We looked for the right approval channel for eleven runs.
+
+**What the first real answer said.** Practice run 12 accepted our request, and the
+owner's side refused it: "Not approved. I only decide exceptions in this channel.
+An order at the price in force does not need my approval unless one of my rules
+asks for it." We never heard it. The decision came as a **webhook**, a second sort
+of item that no document of ours mentioned, and our worker answered it eight times
+with "unknown tool webhook".
+
+**Fix.** Webhooks are read (`relay-item.ts`). R5 says what the owner says: a normal
+order goes ahead, an exception waits. The owner's note on a refusal is read too,
+because "not needed" and "not allowed" are different answers.
+
+**Two lessons.** A rule we had written ourselves blocked us, and we kept repairing
+everything around it. And log what you cannot handle, word for word: the note was
+in the worker's console output, not in our own record.
+
+## 16. The CRM has an order of its own
+
+In the same run the CRM refused `proposal_sent` with `invalid_stage_transition`:
+the booking had already moved the company to `call_booked`. A later stage is never
+moved back now, and when the CRM refuses a stage we read the one it has and take it
+over (`recordStage`).

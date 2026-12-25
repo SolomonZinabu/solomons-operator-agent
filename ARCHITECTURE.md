@@ -4,9 +4,10 @@ One process, five roles, one door in and one door out.
 
 ```
 Sim Hours ── relay (relay-worker.ts) or signed HTTP (server.ts)
-                      │
+                      │             calls to our tools, and webhooks from the
+                      │             market's services (relay-item.ts)
              contract/tools.ts      five tools; first answers kept on disk;
-                      │             one event at a time; the heartbeat between events
+                      │             one event at a time
              agents/dispatch.ts     the front door: one handler per event kind,
                       │             then: finish open work, pick up decisions,
                       │             run campaigns, tell the owner
@@ -47,7 +48,9 @@ from facts, so the same mail gets the same answer every time, at no cost.
 ## One event, step by step
 
 1. `deliver` looks the event id up in `answers`. A repeat gets the first answer
-   and nothing happens. A retry that overlaps the first try joins it.
+   and nothing happens. A retry that overlaps the first try joins it. A webhook
+   (the owner's decision comes as one) is turned into an event first; its id stays
+   the same over all retries, so it is acted on once.
 2. The raw payload goes into the trace, before anybody interprets it.
 3. The handler reads the message (`understand.ts`), does what was asked, and
    only then words the reply. "Booked" is written after the booking.
@@ -58,7 +61,11 @@ from facts, so the same mail gets the same answer every time, at no cost.
 ## Surviving crashes, outages and repeats
 
 - A key is claimed **before** the action and closed after its answer. A key
-  without an answer is open work, and the heartbeat finishes it.
+  without an answer is open work, and the heartbeat finishes it: after every
+  event, and with `HEARTBEAT_S=30` also between events. That timer is off, because
+  we do not know whether the platform accepts calls between its events.
+- A new price has to reach every customer who heard the old one. That list is open
+  work too: a process that dies after the third mail sends the others later.
 - After a timeout we repeat under the **same** key, because the first try may
   have landed. After a refusal we use a **new** key, because the market replays
   a key's first answer.
@@ -83,6 +90,7 @@ from facts, so the same mail gets the same answer every time, at no cost.
 | Choice | Instead of | Why |
 |---|---|---|
 | Patterns for reading mail | an AI model | Repeatable and testable on every recorded mail. The cost: it can miss a paraphrase (FAILURES.md #4). |
-| Ask, then wait on disk | holding a job open for the owner | The approver takes 20 virtual minutes. A crash in between loses nothing. |
-| Order without a decision only when no channel exists, twice | freezing | Two graded runs froze five orders each. Limits in AUTONOMY.md. |
+| A normal order goes ahead, an exception waits | asking for every order | The owner said so when we asked. For eleven practice runs we had waited for a yes nobody meant to give (FAILURES.md #15). |
+| Ask, then wait on disk | holding a job open for the owner | The approver takes minutes in practice, 20 in our simulation. A crash in between loses nothing. |
+| A yes in the chat waits for the approval record | ordering at once | The CRM checks the approval id. An order on a pending one is refused. |
 | A market price is unknown until the market states it | falling back to our test price | 360 USD in a 4,000 USD market would be a false price in writing. |

@@ -1,7 +1,7 @@
-// Sentences written by somebody who had never seen the reader: three times 130,
-// asked for on 26 December with nothing but the eight groups below. They answer
-// the question tests/sentences.ts cannot: how well does it read what nobody
-// thought of?
+// Sentences by a writer who had never seen the reader: an AI model, asked on 26
+// December for three times 130 replies in the eight groups below, without access
+// to our code. They answer the question tests/sentences.ts cannot: how well does
+// it read what nobody here thought of? They are no real customers' mails.
 //
 // UNSEEN is the third set. The reader was never changed because of it, so its
 // result is the honest one. The first two sets showed us mistakes that we then

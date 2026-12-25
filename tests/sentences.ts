@@ -1,5 +1,5 @@
 // What people might write, and how it must be read. Collected on 26 December by
-// a second reviewer and by us, and used to tune the reader: passing them shows
+// an AI reviewer and by us, and used to tune the reader: passing them shows
 // that nothing got worse, not how well it reads what nobody thought of. That is
 // what tests/fresh-sentences.ts is for.
 

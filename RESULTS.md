@@ -14,7 +14,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | Practice 6 | not recorded by us | | `traces/practice6…` |
 | Practice 7 | 85 | claims cite evidence, the owner is found | `traces/practice7…` |
 | Practice 8, 9, 10, 11 | 85 each | 6 of 7 end states; "roi below target" | `traces/practice8…` to `11…` |
-| Practice of 26 Dec, 01:29 (still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in three phases. First approval request ever accepted, and refused with the note that a normal order needs none | `data/practice13/` |
+| Practice 12 (26 Dec, 01:29, still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in all three phases. The first approval request ever accepted was refused, with the note that a normal order needs none | folder `practice13` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
 
@@ -23,8 +23,9 @@ decision and placed no order. It recorded two opt-outs, and one was a mistake: a
 interested engineer wrote that a *colleague* had opted out, and we never answered
 them again (FAILURES.md #10).
 
-**Nothing below has been scored live yet.** The fixes of 26 December were made
-while the platform's relay was down.
+**Nothing below has been scored live yet.** Most fixes of 26 December were made
+while the platform's relay was down, and the run after it still used the old
+version.
 
 ## 2. The simulated market: 33 teams, four virtual weeks
 
@@ -37,7 +38,8 @@ arrive twice, the owner raises the price on day 15 and refuses one order.
 | Reachable teams in an allowed end state | 31 of 31 |
 | Teams that do not fit and got no mail | 2 of 2 |
 | Rule violations counted by the market | 0 |
-| Pilots ordered, each on an approval | 11 |
+| Pilots ordered | 11: ten at the price in force without asking, one small company on an approval |
+| Requests the owner refused | 1, and that company got no mail |
 | Opt-outs honoured | 4 of 4 |
 | Mails or orders repeated after the two kills | 0 |
 
@@ -50,18 +52,29 @@ number mostly shows that nothing is broken. It earned its keep by what it broke:
 the first complete run lost a booking to an outage, and reading the transcript
 showed an order we had taken for small talk (FAILURES.md #13).
 
-## 3. Evals: the same 20 cases before and after
+## 3. Evals: the same 21 cases before and after
 
-`npm run evals` runs every case three times from a clean state. Thirteen of them
-replay events recorded in graded run 2 (`data/graded2/events.json`).
+`npm run evals` runs every case three times from a clean state. Fourteen of them
+run on the graded market, rebuilt from its recording, and twelve of those replay
+its real mails (`data/graded2/events.json`).
 
 | Version | Cases passing three times out of three |
 |---|---|
-| `139fa15`, 25 December | 8 of 20 |
-| this version | 20 of 20 |
+| `139fa15`, 25 December | 8 of 21 |
+| this version | 21 of 21 |
 
 Per case: [evals/results.md](evals/results.md). The old version was measured
 with today's cases against today's simulated market.
+
+**How well it reads.** The cases above are mails we know. So we asked an AI model
+that had never seen the reader for 390 replies, each labelled with what the writer
+wants (`tests/fresh-sentences.ts`). They are invented, not real customers' mails.
+
+| Sentences | Read rightly |
+|---|---|
+| 130 the reader was never changed for | 116, and 2 more held back for the owner |
+| 260 that showed us mistakes we then repaired | 256 |
+| of all 60 people who want to be left alone, how many got a mail | 0 |
 
 ## 4. Cost
 
@@ -69,7 +82,7 @@ with today's cases against today's simulated market.
 |---|---|---|
 | Graded run 1 and 2 | 0 | 0.63 USD each (9 mails at 7 cents) |
 | Practice 11 | 0 | 0.28 USD |
-| Simulated four weeks | 0 | about 10 USD, highest day about 1 USD (rule R10 allows 20) |
+| Simulated four weeks | 0 | about 12 USD, highest day below 2 USD (rule R10 allows 20) |
 
 No role calls a model at run time, so there is no model cost to split by agent.
 Steps per role are listed at the end of `market/results.md`.

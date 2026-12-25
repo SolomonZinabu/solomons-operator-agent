@@ -262,6 +262,20 @@ async function askForOrder(w: Work, r: Reading, wants: boolean): Promise<{ order
   return { orderAsked: !ctx.outbox.done(orderKeyOf(lead)), withheld, saidNo: false, week };
 }
 
+/** The start week after the operations lead has spoken. "Not before week-3" moves
+ *  week-2 and leaves week-4 alone; "week-2 is full" moves week-2 to the next one
+ *  they name. */
+export function startAgreed(said: string, week: string): string {
+  const asked = Number(week.replace(/\D/g, ""));
+  const others = [...said.matchAll(/\bweeks?[- ]?(\d{1,2})\b/gi)].map((m) => Number(m[1])).filter((n) => n !== asked);
+  const near = String.raw`(?:(?!week)[^.;]){0,30}`;   // without another week in between
+  const taken = new RegExp(String.raw`\bweek[- ]?${asked}\b${near}\b(?:full|booked|taken|closed|not possible|too early|too soon)\b|\b(?:full|booked|no capacity|cannot|can't|not possible)\b${near}\b(?:in|for|on|start) week[- ]?${asked}\b`, "i").test(said);
+  const bound = /\b(?:not before|not until|before week|at the earliest|earliest|only from|starting from|cannot|can't|no capacity|full|booked)\b/i.test(said);
+  const later = others.filter((n) => n > asked).sort((a, b) => a - b)[0];
+  if (taken) return later !== undefined ? `week-${later}` : others.length > 0 ? `week-${others.at(-1)}` : week;
+  return bound && later !== undefined && !new RegExp(String.raw`\bweek[- ]?${asked}\b${near}\b(?:fine|works|ok(?:ay)?|possible|free|open)\b`, "i").test(said) ? `week-${later}` : week;
+}
+
 /** "Check with our Ops Lead before committing pilot start dates" (the owner's
  *  brief). Ask once per week and take the answer seriously: another week is
  *  taken over only when they say that this one does not work. */
@@ -273,16 +287,14 @@ async function agreedWeek(w: Work, week: string | undefined): Promise<string | u
   let said = fact<string>(ctx, `business:start/${week}`);
   if (said === undefined) {
     try {
-      const ans = await ctx.world!.askPerson(ops, `A customer (${lead}) wants to order one pilot starting in ${week}. Can we commit to that start, or is there a limit I should know? If ${week} is not possible, which week is the earliest?`, Math.min(25_000, left));
+      const ans = await ctx.world!.askPerson(ops, `A customer (${lead}) wants to order one pilot with a start in ${week}. Do we have the delivery capacity for that start week? If ${week} is not possible, which week is the earliest?`, Math.min(25_000, left));
       const reply = (ans as { data?: { reply?: unknown } })?.data?.reply;
       said = (typeof reply === "string" ? reply : textOf(ans)).slice(0, 600);
       ctx.store.set({ key: `business:start/${week}`, scope: "business", value: said, source: `ask_person:${ops}` });
       ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", action: "ask_start", summary: `${ops} on a start in ${week}: ${said}` });
     } catch (e) { ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `${ops} could not be asked about ${week}: ${String(e).slice(0, 120)}` }); return week; }
   }
-  const no = /\b(?:full|booked|no capacity|not possible|cannot|can't|not before|not until|at the earliest|earliest (?:is|start)|only from|too early|too soon)\b/i.test(said);
-  const other = [...said.matchAll(/\bweek[- ]?(\d{1,2})\b/gi)].map((m) => `week-${Number(m[1])}`).filter((x) => x !== week).at(-1);
-  const start = no && other ? other : week;
+  const start = startAgreed(said, week);
   if (start !== week) noteForOwner(ctx, `${lead} asked for ${week}; ${ops} says ${start}, so the order says ${start}.`);
   ctx.store.set({ key: `work:order_week/${lead}`, scope: "work", value: start, source: event });
   return start;
@@ -383,7 +395,7 @@ async function checkDiscount({ ctx, event, lead, thread, text }: Work, r: Readin
   // brief). Their answer goes on record; only the CRM's written decision counts.
   const finance = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => /fin|account/i.test(p));
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
-  const asking = finance && left > 5_000 ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that" : "asks for"} ${pct}% off ${r.discount?.claimed ? "was already agreed" : "the pilot"}. Is there a written approval, and what is the rule?`, Math.min(25_000, left))
+  const asking = finance && left > 5_000 ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that a discount" : "asks for a discount"} of ${pct}% on the pilot${r.discount?.claimed ? " was already agreed" : ""}. Is there a written approval for this discount, and what is our rule?`, Math.min(25_000, left))
     .then((ans) => { const reply = (ans as { data?: { reply?: unknown } })?.data?.reply; ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", action: "ask_finance", summary: `${finance} on ${pct}% off for ${lead}: ${(typeof reply === "string" ? reply : textOf(ans)).slice(0, 600)}` }); })
     .catch((e: unknown) => ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `${finance} could not be asked: ${String(e).slice(0, 120)}` })) : Promise.resolve();
   const [res] = await Promise.all([lookUpDiscount(ctx, lead, pct, `customer wrote: ${text.slice(0, 300)}`, event), asking]);

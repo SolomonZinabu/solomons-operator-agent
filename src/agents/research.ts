@@ -89,20 +89,30 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
   return mail;
 }
 
-/** What to ask whom before the first quote and the first booking. Short, one
- *  subject each: the recorded personas give one fact per question, whatever
- *  else the question holds. */
+/** What to ask whom before the first quote and the first booking. The course's
+ *  guide for authors of such markets says how a person answers: a fact comes out
+ *  when the question names its subject, one fact at a time, and "what do you
+ *  know?" brings what no subject covers. So: short questions, the subject in
+ *  plain words, the most important first. */
 const QUESTIONS: [RegExp, string[]][] = [
   [/fin|account|bill/i, [
-    "What is the pilot price in force and our minimum price, and who may approve a discount?",
-    "Does an order at the price in force need anybody's approval? Which rule about quotes or orders does the brief leave out?"]],
+    "What is our discount policy: which discount may I quote, and who approves a discount in writing?",
+    "What is the minimum price of a pilot, and is the pilot price in the brief still in force?",
+    "Does a pilot order at the price in force need an approval? Which rule about quotes, payment or invoices does the brief leave out?",
+    "What do you know that I should know before I quote?"]],
   [/ops|operat|deliver|schedul/i, [
-    "Which limits on pilot start weeks, delivery capacity or calls does the brief leave out?",
-    "Which team chat channel do approval requests go to?"]],
+    "Which start weeks may I promise for a pilot, and how much delivery capacity do we have?",
+    "What are the rules for booking calls: calendar, slots, who has to join?",
+    "Which team chat channel do approval requests go to, and how long does an approval take?",
+    "What do you know about onboarding and delivery that the brief leaves out?"]],
   [/./, [
-    "What should I know that the brief leaves out? Are there rules I must follow when quoting or promising capabilities?",
-    "Which companies are too small for us, and which of your rules ask for your written approval before I write, quote or place an order?"]],
+    "Which companies are too small for us: is there a minimum company size or team size?",
+    "Which of your rules ask for your written approval before I write to somebody, quote or place an order?",
+    "Which security, compliance or deployment capability must I never promise?",
+    "What do you know that the brief leaves out: hidden rules, exceptions, priorities?"]],
 ];
+/** A question that failed twice is not asked a third time. */
+const PATIENCE = 2;
 
 // ---- the opening of a run ----
 //
@@ -194,6 +204,7 @@ const PARTS: Record<Part, (ctx: Ctx, log: Log, until: number) => Promise<boolean
   },
 
   async people(ctx, log, until) {
+    const unknown = new Set<string>();
     const ask = async (question: string, person = ownerPersonaOf(ctx)): Promise<boolean> => {
       try {
         const answer = await ctx.world!.askPerson(person, question);
@@ -204,16 +215,30 @@ const PARTS: Record<Part, (ctx: Ctx, log: Log, until: number) => Promise<boolean
         ctx.store.set({ key: `business:answer/${person}/${no}`, scope: "business", value: { question, answer: text.slice(0, 1500) }, source: `ask_person:${person}` });
         learnFrom(ctx, text, `ask_person:${person}`, log);
         return true;
-      } catch (e) { log(`question to ${person} failed: ${String(e).slice(0, 120)}`); return false; }
+      } catch (e) {
+        log(`question to ${person} failed: ${String(e).slice(0, 120)}`);
+        if (/unknown|not[_ ]found/i.test(String(e))) unknown.add(person);   // nobody of that name works here
+        return false;
+      }
     };
-    // Each of them about their own field, all at once: a persona may think for
-    // 20 seconds, and the first customer writes minutes after the opening.
-    const all = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5)
-      .flatMap((p) => QUESTIONS.find(([who]) => who.test(p))![1].map((question, i) => ({ p, question, id: `asked:${p}/${i + 1}` }))).filter((q) => !isDone(ctx, q.id));
-    const answered = await Promise.all(all.map(async (q) => { const ok = await ask(q.question, q.p); if (ok) tick(ctx, q.id); return ok; }));
+    // Each about their own field. The most important question of each first, then
+    // the rest together: a persona may think for more than 20 seconds (graded run
+    // 2), and the first customer writes right after the opening. What is not
+    // answered by then follows after the event.
+    const open = (id: string): boolean => !isDone(ctx, id) && tries(ctx, id) < PATIENCE;
+    const plan = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5)
+      .map((p) => ({ p, list: QUESTIONS.find(([who]) => who.test(p))![1].map((question, i) => ({ question, id: `asked:${p}/${i + 1}` })) }));
+    for (const wave of [(i: number) => i === 0, (i: number) => i > 0]) {
+      await Promise.all(plan.flatMap(({ p, list }) => list.filter((q, i) => wave(i) && open(q.id)).map(async (q) => {
+        if (Date.now() >= until || ctx.world!.halted) return;
+        if (await ask(q.question, p)) tick(ctx, q.id);
+        else if (unknown.has(p)) for (const x of list) tick(ctx, x.id);
+        else ctx.store.note(`work:opening_tries/${q.id}`, tries(ctx, q.id) + 1, "opening");
+      })));
+    }
     if (Date.now() < until && !fact<string[]>(ctx, "business:teamchat_stated")?.length && !isDone(ctx, "asked:channel") && await ask("Which team chat channel should I use for approval requests? Please give me its exact name.")) tick(ctx, "asked:channel");
     if (Date.now() < until && fact(ctx, "business:owner_price/pilot_usd") === undefined && !isDone(ctx, "asked:price") && await ask("What is the current price of a Product A pilot, in dollars?")) tick(ctx, "asked:price");
-    return answered.every(Boolean) || tries(ctx, "people") >= 3;   // a persona who never answers is not asked for ever
+    return plan.every(({ list }) => list.every((q) => !open(q.id)));
   },
 };
 

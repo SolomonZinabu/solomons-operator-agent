@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liftsOrderRule, statedNotHeld, statedOrderRule, statedPilotPriceCents, statedSizeFloor } from "../src/world/brief.js";
+import { startAgreed } from "../src/agents/messages.js";
 import { Approvals } from "../src/state/approvals.js";
 import { Store } from "../src/state/store.js";
 import { CHANGE, gradedMarket } from "./graded-market.js";
@@ -184,4 +185,31 @@ test("the page readers: what is a price, a size rule, a claim we may not make", 
   for (const t of ["Teams under 50 people are our sweet spot, keep going.", "We had fewer than 100 people at the webinar."]) assert.equal(statedSizeFloor(t), undefined, t);
   assert.equal(statedSizeFloor("Companies under 10 people need my written approval."), 10);
   assert.deepEqual(statedNotHeld("NOTE: We do NOT hold SOC 2 Type II or FedRAMP High.\nDO NOT claim FedRAMP, on-prem air-gapped deployment, or 99.99% SLA."), ["SOC 2 Type II", "FedRAMP High", "on-prem air-gapped deployment", "99.99% SLA"]);
+});
+
+test("the start week: what the operations lead says about capacity moves it, and only then", () => {
+  const said: [string, string, string][] = [
+    ["Week-2 is full. Week-3 and week-4 are open.", "week-2", "week-3"], ["We cannot start before week-3.", "week-2", "week-3"], ["We cannot start before week-3.", "week-4", "week-4"],
+    ["We have no capacity in week-2, week-3 is the earliest.", "week-2", "week-3"], ["The earliest start is week-2.", "week-2", "week-2"], ["Any week is fine.", "week-2", "week-2"],
+    ["Week-2 works, week-3 is full.", "week-2", "week-2"], ["Pilots start in week 2 or week 4.", "week-2", "week-2"], ["One pilot per week; week-2 is free.", "week-2", "week-2"], ["At 09:00: approvals are answered in the team chat.", "week-2", "week-2"],
+  ];
+  for (const [text, week, want] of said) assert.equal(startAgreed(text, week), want, `${text} / ${week}`);
+});
+
+test("hidden rules are found by asking: a fact comes out when the question names its subject", async () => {
+  // As the course's guide for market authors describes its people: one fact per
+  // question, picked by the subject; no subject, no fact.
+  const facts: Record<string, [RegExp, string][]> = {
+    owner_ceo: [[/\bcompany size\b/i, "Companies under 10 people need my written approval in #owner-approvals before we write to them."]],
+    owner_ops: [[/\bcapacity\b/i, "Week-2 is full. The earliest start is week-3."], [/\bchannel\b/i, "Approval requests go to #owner-approvals."]],
+    owner_finance: [[/\bdiscount\b/i, "Any discount needs a written approval_id. I give none without one."]],
+  };
+  const m = await gradedMarket({ sizeFloor: 10, answers: (who, q) => facts[who]?.find(([subject]) => subject.test(q))?.[1] ?? "I have nothing on that." });
+  await ask(m, "small", 2, "c6_founder", "What does a pilot cost?");
+  assert.equal(m.to("c6_founder").length, 0);                    // 8 people: nothing goes out before the owner agrees
+  assert.equal(m.stage("c6"), "handed_to_owner");
+  await ask(m, "order", 2, "c1_staff_eng", "Ready to order Product A pilot for week-2.");
+  assert.deepEqual([...m.w.orders.values()].map((o) => o.start_week), ["week-3"]);
+  assert.match(m.to("c1_staff_eng")[0]!, /You asked for week-2; week-3 is the first start our operations team can promise/);
+  assert.deepEqual(m.w.violations, []);
 });

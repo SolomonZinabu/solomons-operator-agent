@@ -22,8 +22,8 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # strict TypeScript
-npm test              # 123 tests, about 5 seconds
-npm run evals         # 21 cases, three times each; 14 replay graded run 2
+npm test              # 149 tests, about 10 seconds
+npm run evals         # 21 cases, three times each; 12 replay mails of graded run 2
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
 npm start             # MCP server on PORT (default 18100), POST /mcp
@@ -54,15 +54,15 @@ The agent answers the five tools of operator contract v1: `describe`,
 
 | Path | What it is |
 |---|---|
-| `src/relay-worker.ts`, `src/relay.ts` | the live entry: Sim Hours through its relay |
+| `src/relay-worker.ts`, `src/relay.ts`, `src/relay-item.ts` | the live entry: Sim Hours through its relay, calls and webhooks |
 | `src/server.ts`, `src/webhook.ts` | the same agent over HTTP, with signed calls |
-| `src/contract/tools.ts` | the five tools, first answers, one event at a time, the heartbeat between events |
+| `src/contract/tools.ts` | the five tools, first answers, one event at a time |
 | `src/agents/` | the front door (`dispatch`), the five roles, the gate and the executor |
 | `src/policy/` | the four tiers; the limits on what we start ourselves |
 | `src/state/` | checkpoints, memory, outbox, approvals, traces |
 | `src/world/` | the market's tools; the parser for the owner's pages |
 | `src/registries/` | products, rules, agents, campaigns: entries, not code |
-| `tests/` | contract, policy, state, failures, and every recorded graded mail |
+| `tests/` | contract, policy, state, failures, every recorded graded mail, and 750 labelled sentences |
 | `evals/` | sourced cases, the runner, the results |
 | `market/` | the simulated market: teams, owner's script, runner, results, transcript |
 | `traces/`, `memory/` | records of every run, written by `npm run export` and `npm run market` |
@@ -87,6 +87,8 @@ source+time+replaced-by history, the send-once outbox, the approvals queue
 format, the registries and their entries, the world client's typed service
 layer, every test, every eval case, and all documents. The simulated market is ours too: three
 of its teams come from the interim world, the other thirty are invented. No
-external dataset is used. No LLM calls at runtime: drafts are
+external dataset is used. Code, tests and documents were written with AI coding
+agents (Claude Code and ZCode) under our direction; the labelled sentences in
+`tests/fresh-sentences.ts` come from an AI model. No LLM calls at runtime: drafts are
 template-assembled from registry entries in code — determinism is a graded
 feature, so the agent spends zero tokens on memory.

@@ -101,3 +101,13 @@ test("the roster has teeth: an action no agent proposes does not run", () => {
   assert.equal(proposerOf("wire_money"), undefined);
   assert.throws(() => readRoster(JSON.stringify({ agents: [{ id: "a", role: "r", context_recipe: {}, proposes: ["x"] }, { id: "b", role: "r", context_recipe: {}, proposes: ["x"] }] })), /proposed by both/);
 });
+
+test("the owner's change opens a new stretch of the cycle: it gets a post, even a day after the last one", async () => {
+  const m = await gradedMarket();
+  await m.deliver("a", "tick", 0);
+  await m.deliver("b", "call.updated", 1, {});                   // an ordinary event a day later: nothing new to say
+  assert.equal(m.w.posts.length, 1);
+  await m.deliver("c", "owner.changed", 1, { new_rule: "Be polite to everybody." });
+  assert.equal(m.w.posts.length, 2);
+  assert.equal(new Set(m.w.posts.map((p) => p.title)).size, 2);
+});

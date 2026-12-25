@@ -26,10 +26,10 @@ Forecast and score, from the agent's own trace: run closed: 100% of 33 companies
 
 | Week | Teams with an allowed end state | Facts in memory (current) | Snapshot |
 |---|---|---|---|
-| 1 | 21 of 31 | 271 | `memory/sim-week-1.json` |
-| 2 | 25 of 31 | 315 | `memory/sim-week-2.json` |
-| 3 | 28 of 31 | 340 | `memory/sim-week-3.json` |
-| 4 | 31 of 31 | 352 | `memory/sim-week-4.json` |
+| 1 | 21 of 31 | 275 | `memory/sim-week-1.json` |
+| 2 | 25 of 31 | 319 | `memory/sim-week-2.json` |
+| 3 | 28 of 31 | 344 | `memory/sim-week-3.json` |
+| 4 | 31 of 31 | 356 | `memory/sim-week-4.json` |
 
 ## Every team
 
@@ -87,4 +87,4 @@ Forecast and score, from the agent's own trace: run closed: 100% of 33 companies
 
 ## Steps recorded per agent
 
-outreach-drafter 257, pilot-worker 210, lead-planner 124, conversation-worker 118, relay 82, research-worker 17, owner-approval 7, context-assembler 1. Market calls: 697, of them 10 repeats the market recognised by their key; 7 questions to the owner's side. No step calls an AI model, so the model cost is zero.
+outreach-drafter 257, pilot-worker 210, lead-planner 124, conversation-worker 118, relay 82, research-worker 19, owner-approval 7, context-assembler 1. Market calls: 699, of them 10 repeats the market recognised by their key; 9 questions to the owner's side. No step calls an AI model, so the model cost is zero.

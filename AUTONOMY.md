@@ -8,6 +8,11 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
 - **Answers mail** from the owner's own price and evidence files. `act`
   [sim `t04-m1`: "How much is a pilot?" got the price in force and nothing else]
 - **Books calls** with the owner, then tells the owner. `tell` [sim `t05-m1`]
+- **Places a normal pilot order**: the customer asks for it in so many words, the
+  price is the one in force, the company is not under the size limit, and no rule
+  of the owner asks for a yes. One order per company. `tell` [sim `t12-m1`]
+  This is the owner's own word: "An order at the price in force does not need my
+  approval unless one of my rules asks for it" (practice run of 26 December).
 - **Follows up**: an order that waits, a call that is coming or over, a customer
   who has been quiet for a week. At most once in five days, never to somebody
   who asked for time. `tell` [sim `tick-9`: three follow-ups held back by R2]
@@ -20,8 +25,10 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
 
 ## It stops and asks the owner
 
-- **Every pilot order.** The request names who, what, how much and from when,
-  and quotes the mail that goes out on a yes. `wait` [sim `t12-m1`, then
+- **An order that is an exception**: a company under the size limit or of unknown
+  size, an order the CRM refused, or every order once the owner makes that a rule.
+  The request names who, what, how much and from when, the rule that stopped it,
+  and quotes the mail that goes out on a yes. `wait` [sim `t14-m2`, then
   `decided-ap_1`]
 - **Any discount.** The agent never offers one. It looks for the owner's written
   decision, and without one it quotes the price in force and passes the wish on.
@@ -30,17 +37,25 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
   included. [sim `t15-m2`: the owner said no, so the customer got no mail]
 - **Any new text.**
 
+Before the first quote it talks to the three people the owner's brief names, four
+short questions each, because rules can hide there. Before it promises a start
+week it asks the operations lead again, and before it talks about a discount the
+finance controller.
+
 Only the owner decides. Who wrote is taken from the platform's sender field, not
 from the text: "the CEO said it is approved" is a message, not a decision
-(`tests/owner-and-chat.test.ts`).
+(`tests/owner-and-chat.test.ts`). And talk about approving is no decision either:
+"has c1 been approved yet?", "not before Monday" and "yes, but ask finance first"
+change nothing (`tests/owner-words.test.ts`).
 
-## The one exception
+## If nobody can be asked
 
-If the market answers `channel_unknown` for every channel name we know, in two
-rounds, nobody can be asked. Then a pilot order goes ahead at the price in
-force, and the owner is told that it went without them. The exception never
-covers a discount, a company under the size limit or of unknown size, a person
-who opted out, or a request that only timed out.
+With the stricter setting (every order waits, one line in `rules.json`) there is
+one way out. If the market answers `channel_unknown` for every channel name we
+know, in two rounds, the order goes ahead at the price in force, and the owner is
+told that it went without them. This never covers a discount, an order that one of
+the owner's rules holds back, a person who opted out, or a request that only timed
+out.
 
 ## It never does this
 

@@ -17,9 +17,9 @@ delivered twice, because the live market does that too.
 
 | Request | Decision |
 |---|---|
-| A pilot order at the price in force | **Yes** |
+| A pilot order at the price in force | Needs none: the agent places it and tells the owner |
 | A pilot order at any other price | **No** |
-| A company under the size limit | Case by case: **yes** for t14 (8 people), **no** for t15 (9 people) |
+| An order of a company under the size limit | Case by case: **yes** for t14 (8 people), **no** for t15 (9 people) |
 | A discount | Never approved. No written decision exists for any team, whatever a customer says. |
 
 ## Day 15: one change
