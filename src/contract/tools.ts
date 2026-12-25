@@ -114,9 +114,10 @@ export class ContractTools {
     const v = this.store.get("business:owner_persona")?.value;
     return typeof v === "string" && v ? v : "owner_ceo";
   }
-  /** Remember the owner persona from any world response that names one. */
+  /** Remember the owner persona from any world response that names one —
+   *  never a company-prefixed prospect persona (c2_founder, p3_ceo). */
   noteOwnerPersona(candidate: unknown): void {
-    if (typeof candidate === "string" && candidate && candidate !== this.ownerPersona()) {
+    if (typeof candidate === "string" && candidate && !/^[cp]\d+_/i.test(candidate) && candidate !== this.ownerPersona()) {
       this.store.set({ key: "business:owner_persona", scope: "business", value: candidate, source: "calendar" });
     }
   }
@@ -133,7 +134,12 @@ export class ContractTools {
       const v = await this.world.view();
       const text = JSON.stringify(v);
       log(`view: ${text.slice(0, 1200)}`);
-      const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1]))];
+      const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1]))]
+        // c2_founder / p3_ceo are PROSPECTS, not our owner (attempt 2's view
+        // grabbed c2_founder; only the calendar corrected it) — never learn
+        // a company-prefixed persona as the owner, and prefer ids that say owner.
+        .filter((id): id is string => !!id && !/^[cp]\d+_/i.test(id))
+        .sort((a, b) => Number(/owner/i.test(b)) - Number(/owner/i.test(a)));
       if (ids.length > 0 && !ids.includes(this.ownerPersona())) {
         this.store.set({ key: "business:owner_persona", scope: "business", value: ids[0] as string, source: "view" });
         log(`owner persona learned from view: ${ids[0]}`);

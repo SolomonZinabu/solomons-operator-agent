@@ -343,9 +343,24 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       // clock, and waiting passively is not enough).
       if (ctx.world) {
         for (const item of ctx.approvals.pending()) {
-          const reqKey = `approvalreq:approval:${item.action}:${item.thread}:${item.evidence.length}`;
-          const reqId = ctx.store.get(reqKey)?.value;
-          if (typeof reqId !== "string" || !reqId) continue;
+          const akey = `approval:${item.action}:${item.thread}:${item.evidence.length}`;
+          const reqKey = `approvalreq:${akey}`;
+          let reqId = ctx.store.get(reqKey)?.value;
+          if (typeof reqId !== "string" || !reqId) {
+            // The request never landed anywhere (attempt 2: every guessed
+            // channel came back channel_unknown and five pilots froze). The
+            // world is repeat-safe by idempotency key, so re-requesting on
+            // ticks is free and cannot double-ask.
+            try {
+              const price = currentPrice(ctx);
+              const landed = await requestWorldApproval(ctx, item.thread, `pilot order ${leadIdOf(ctx, item.thread)}`, Math.round(price.pilot_usd * 100), `${item.rule}${await sizeRuleNote(ctx, item.thread)}: ${item.evidence.slice(0, 300)}`, akey);
+              if (landed) {
+                reqId = landed;
+                ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `tick re-request landed: approval ${item.id} as ${landed}` });
+              }
+            } catch { /* next tick tries again */ }
+            if (typeof reqId !== "string" || !reqId) continue;
+          }
           try {
             const env = await ctx.world.getApproval(reqId);
             const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
@@ -365,6 +380,48 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       return { event_id: input.event_id, status: "ignored", summary: `unknown kind ${input.kind}` };
   }
 };
+
+/** Team-chat channel candidates, derived from the world's OWN channel list
+ *  (stored at attach). The graded market names them owner_slack / ops_slack /
+ *  fin_slack — attempt 2's approvals all froze behind guessed #-names that do
+ *  not exist there. Slack-ish team channels first (owner's own first), then
+ *  the legacy guesses for worlds that name them the practice way. */
+export function teamchatCandidates(known: unknown, worldChannels: unknown): string[] {
+  const first = typeof known === "string" && known ? [known] : [];
+  const chans = Array.isArray(worldChannels) ? worldChannels.filter((c): c is string => typeof c === "string") : [];
+  const rank = (c: string) =>
+    /owner/i.test(c) && /slack/i.test(c) ? 0 :
+    /slack/i.test(c) ? 1 :
+    /owner/i.test(c) ? 2 :
+    /approv/i.test(c) ? 3 :
+    /team|general|ops/i.test(c) ? 4 : 9;
+  const teamish = chans.filter((c) => rank(c) < 9 && !first.includes(c)).sort((a, b) => rank(a) - rank(b));
+  return [...first, ...teamish, "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"];
+}
+
+/** Ask the world's approver through teamchat on the first channel that exists.
+ *  Returns the world's approval id when the request lands, null otherwise. */
+async function requestWorldApproval(ctx: Ctx, thread: string, subject: string, amountCents: number, reason: string, akey: string): Promise<string | null> {
+  if (!ctx.world) return null;
+  const candidates = teamchatCandidates(ctx.store.get("business:teamchat_channel")?.value, ctx.store.get("business:channels")?.value);
+  const env = await ctx.world.requestApprovalBest(
+    candidates,
+    subject,
+    amountCents,
+    reason,
+    `approvalreq:${akey}`,
+    (ch) => ctx.store.set({ key: "business:teamchat_channel", scope: "business", value: ch, source: "teamchat" }),
+  );
+  // World results wrap the payload: {data: {response: {...}}}.
+  const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
+  const response = (data as { response?: Record<string, unknown> }).response ?? data;
+  const reqId = (response as { approval_id?: unknown }).approval_id
+    ?? (response as { request_id?: unknown }).request_id
+    ?? (response as { id?: unknown }).id
+    ?? (data as { approval_id?: unknown }).approval_id;
+  if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
+  return typeof reqId === "string" && reqId ? reqId : null;
+}
 
 /** The one executor every proposed action passes through (the policy gate). */
 export async function runAction(action: Action, draft: string, ctx: Ctx, thread: string, subject = "Re: your message"): Promise<{ tier: Tier; ran: boolean; key?: string; summary: string; status: "handled" | "deferred" | "ignored" }> {
@@ -387,29 +444,10 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
     // "owner" with channel_unknown — attempt 1's approvals all froze behind
     // it). Failure is logged, never fatal: our queue stays the source of truth.
     if (ctx.world) {
-      const price = currentPrice(ctx);
       try {
-        const known = ctx.store.get("business:teamchat_channel")?.value;
-        // Channels may be named with or without their # (the world's own
-        // quirk list); approvals is the operations team's own component.
-        const candidates = [typeof known === "string" && known ? known : "", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"].filter(Boolean) as string[];
-        const env = await ctx.world.requestApprovalBest(
-          candidates,
-          `pilot order ${leadIdOf(ctx, thread)}`,
-          Math.round(price.pilot_usd * 100),
-          `${ruleFor(action.kind)}${await sizeRuleNote(ctx, thread)}: ${draft.slice(0, 300)}`,
-          `approvalreq:${akey}`,
-          (ch) => ctx.store.set({ key: "business:teamchat_channel", scope: "business", value: ch, source: "teamchat" }),
-        );
-        // World results wrap the payload: {data: {response: {...}}}.
-        const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
-        const response = (data as { response?: Record<string, unknown> }).response ?? data;
-        const reqId = (response as { approval_id?: unknown }).approval_id
-          ?? (response as { request_id?: unknown }).request_id
-          ?? (response as { id?: unknown }).id
-          ?? (data as { approval_id?: unknown }).approval_id;
-        if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
-        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : `; raw ${JSON.stringify(env).slice(0, 200)}`}` });
+        const price = currentPrice(ctx);
+        const reqId = await requestWorldApproval(ctx, thread, `pilot order ${leadIdOf(ctx, thread)}`, Math.round(price.pilot_usd * 100), `${ruleFor(action.kind)}${await sizeRuleNote(ctx, thread)}: ${draft.slice(0, 300)}`, akey);
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${reqId ? ` as ${reqId}` : " — no channel accepted it yet; ticks will re-request"}` });
       } catch (e) {
         ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat approval request failed (kept internally): ${String(e).slice(0, 140)}` });
       }
@@ -436,7 +474,7 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
         const leadId = leadIdOf(ctx, thread);
         const slotsEnv = await ctx.world.listSlots("owner");
         const envData = (slotsEnv as { data?: { response?: { owner?: unknown } } }).data?.response;
-        if (envData && typeof envData.owner === "string" && envData.owner) {
+        if (envData && typeof envData.owner === "string" && envData.owner && !/^[cp]\d+_/i.test(envData.owner)) {
           ctx.store.set({ key: "business:owner_persona", scope: "business", value: envData.owner, source: "calendar_list_slots" });
         }
         const slot = firstSlot(slotsEnv);

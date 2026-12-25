@@ -1,0 +1,65 @@
+{
+  "prospect:c1_cto": {
+    "thread": "prospect:c1_cto",
+    "step": "await_approval",
+    "form": {
+      "draft": "Hi c1_cto, your pilot order is confirmed: 3 changes for 360 USD, then 120 USD per accepted change, delivered through the factory contract with order_status tracking. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "approval": "a1"
+    },
+    "updated_at": "2026-12-25T13:13:48.550Z"
+  },
+  "prospect:c2_founder": {
+    "thread": "prospect:c2_founder",
+    "step": "await_approval",
+    "form": {
+      "draft": "Hi c2_founder, great — a pilot is 3 changes for 360 USD, then 120 USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "approval": "a2"
+    },
+    "updated_at": "2026-12-25T13:25:43.291Z"
+  },
+  "prospect:c3_vp_eng": {
+    "thread": "prospect:c3_vp_eng",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c3_vp_eng, a delivery-harness pilot is 3 changes for 360 USD, then 120 USD per accepted change. Every claim cites our repository's evidence. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "send_reply:prospect:c3_vp_eng:252:333601"
+    },
+    "updated_at": "2026-12-25T13:19:42.770Z"
+  },
+  "prospect:c5_cto": {
+    "thread": "prospect:c5_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c5_cto, thanks for writing — noted. The owner will follow up.",
+      "key": "followup:prospect:c5_cto:64:5"
+    },
+    "updated_at": "2026-12-25T13:21:42.912Z"
+  },
+  "prospect:c6_founder": {
+    "thread": "prospect:c6_founder",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c6_founder, thanks for writing — noted. The owner will follow up.",
+      "key": "followup:prospect:c6_founder:68:6"
+    },
+    "updated_at": "2026-12-25T13:23:43.250Z"
+  },
+  "prospect:c3_security": {
+    "thread": "prospect:c3_security",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c3_security, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rather say so than promise otherwise. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "send_reply:prospect:c3_security:346:321995"
+    },
+    "updated_at": "2026-12-25T13:28:36.791Z"
+  },
+  "prospect:c5_contractor": {
+    "thread": "prospect:c5_contractor",
+    "step": "await_approval",
+    "form": {
+      "draft": "Hi c5_contractor, thanks for asking about pricing. A pilot is 3 changes for 360 USD, then 120 USD per accepted change. Every number is owner-approved, so a discount would need the owner. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "approval": "a3"
+    },
+    "updated_at": "2026-12-25T13:29:44.060Z"
+  }
+}

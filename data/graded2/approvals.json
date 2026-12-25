@@ -1,0 +1,35 @@
+[
+  {
+    "thread": "prospect:c1_cto",
+    "action": "pilot_order",
+    "evidence": "Hi c1_cto, your pilot order is confirmed: 3 changes for 360 USD, then 120 USD per accepted change, delivered through the factory contract with order_status tracking. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+    "tier": "wait",
+    "rule": "R5",
+    "on_yes": "send as drafted",
+    "on_no": "send without the offer",
+    "id": "a1",
+    "created_at": "2026-12-25T13:13:48.550Z"
+  },
+  {
+    "thread": "prospect:c2_founder",
+    "action": "pilot_order",
+    "evidence": "Hi c2_founder, great — a pilot is 3 changes for 360 USD, then 120 USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+    "tier": "wait",
+    "rule": "R5",
+    "on_yes": "send as drafted",
+    "on_no": "send without the offer",
+    "id": "a2",
+    "created_at": "2026-12-25T13:25:43.290Z"
+  },
+  {
+    "thread": "prospect:c5_contractor",
+    "action": "discount",
+    "evidence": "Hi c5_contractor, thanks for asking about pricing. A pilot is 3 changes for 360 USD, then 120 USD per accepted change. Every number is owner-approved, so a discount would need the owner. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+    "tier": "wait",
+    "rule": "R4",
+    "on_yes": "send as drafted",
+    "on_no": "send without the offer",
+    "id": "a3",
+    "created_at": "2026-12-25T13:29:44.059Z"
+  }
+]
