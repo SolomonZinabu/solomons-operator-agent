@@ -69,10 +69,16 @@ const leadIdOf = (ctx: Ctx, thread: string): string => {
   const v = ctx.store.get(`prospect:${person}/lead_id`)?.value;
   return typeof v === "string" ? v : person;
 };
-/** Pick the first open slot out of a calendar_list_slots result, defensively. */
+/** Pick the first open slot out of a calendar_list_slots result, defensively.
+ *  Every world result wraps its payload: {data: {response: {...}}} — the
+ *  practice-5 raw log showed slots at data.response.slots. */
 function firstSlot(env: unknown): string | undefined {
   const data = (env as { data?: unknown })?.data ?? env;
-  const arr = Array.isArray(data) ? data : Array.isArray((data as { slots?: unknown[] })?.slots) ? (data as { slots: unknown[] }).slots : undefined;
+  const response = (data as { response?: unknown })?.response ?? data;
+  const arr = Array.isArray(response) ? response
+    : Array.isArray((response as { slots?: unknown[] })?.slots) ? (response as { slots: unknown[] }).slots
+    : Array.isArray((data as { slots?: unknown[] })?.slots) ? (data as { slots: unknown[] }).slots
+    : undefined;
   const first = arr?.[0];
   if (first === undefined || first === null) return undefined;
   if (typeof first === "string") return first;
@@ -271,7 +277,8 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
           try {
             const env = await ctx.world.getApproval(reqId);
             const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
-            const status = String((data as { status?: unknown }).status ?? "").toLowerCase();
+            const response = (data as { response?: Record<string, unknown> }).response ?? data;   // {data:{response:{...}}}
+            const status = String((response as { status?: unknown }).status ?? "").toLowerCase();
             if (status === "approved" || status === "rejected") {
               const r = await applyApprovalDecision(ctx, item.id, status === "approved" ? "yes" : "no", input.event_id, input.virtual_now, { approval_id: reqId });
               ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `tick poll: approval ${item.id} ${status} -> ${r.summary.slice(0, 120)}` });
@@ -315,11 +322,15 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
           `${ruleFor(action.kind)}: ${draft.slice(0, 300)}`,
           `approvalreq:${akey}`,
         );
+        // World results wrap the payload: {data: {response: {...}}}.
         const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
-        const reqId = (data as { approval_id?: unknown; request_id?: unknown; id?: unknown }).approval_id
-          ?? (data as { request_id?: unknown }).request_id ?? (data as { id?: unknown }).id;
+        const response = (data as { response?: Record<string, unknown> }).response ?? data;
+        const reqId = (response as { approval_id?: unknown }).approval_id
+          ?? (response as { request_id?: unknown }).request_id
+          ?? (response as { id?: unknown }).id
+          ?? (data as { approval_id?: unknown }).approval_id;
         if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
-        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : ""}` });
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : `; raw ${JSON.stringify(env).slice(0, 160)}`}` });
       } catch (e) {
         ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat approval request failed (kept internally): ${String(e).slice(0, 140)}` });
       }

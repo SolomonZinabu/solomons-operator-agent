@@ -1,0 +1,39 @@
+{
+  "send_reply:prospect:p1_cto:219:133601": {
+    "key": "send_reply:prospect:p1_cto:219:133601",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T10:45:16.230Z",
+    "result": {
+      "sent": "Hi p1_cto, great — booking a call with the owner for you, and starting the pilot process now. A pilot is 3 changes for 360 USD, then 120 USD per accepted change; the owner confirms every pilot order b",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p1_cto_email-0001",
+            "evidence_refs": [],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:pilot_order:prospect:p1_cto:165": {
+    "key": "approval:pilot_order:prospect:p1_cto:165",
+    "kind": "approval",
+    "created_at": "2026-12-25T10:45:16.743Z"
+  }
+}
