@@ -1,0 +1,5 @@
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:06:26.882Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:06:37.683Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T13:06:48.596Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:07:00.001Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:08:12.803Z"}

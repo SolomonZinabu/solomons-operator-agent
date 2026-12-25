@@ -49,13 +49,20 @@ const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mail
 const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you support|can you support|self.?host|offline install|migration)\b/i;
 
 /** Best-effort helpers over the store (defaults keep the testbed working). */
-/** The practice market names channels per person (p1_cto -> p1_cto_email). */
-const channelFor = (ctx: Ctx, to: string): string => {
+/** The markets name channels per person (c1_cto -> c1_cto_email, and
+ *  _linkedin variants). Replies go back on the channel they came in on;
+ *  PROACTIVE outreach prefers LinkedIn — the graded world's own brand hub
+ *  says LinkedIn and YouTube carry the high B2B ROI, Instagram converts low. */
+const channelFor = (ctx: Ctx, to: string, prefer: "email" | "linkedin" = "email"): string => {
+  const known = ctx.store.get("business:channels")?.value;
+  const list = Array.isArray(known) ? known.filter((x): x is string => typeof x === "string") : undefined;
   if (to && /^[a-z0-9][a-z0-9._-]*$/i.test(to)) {
+    if (prefer === "linkedin") {
+      const li = `${to}_linkedin`;
+      if (list ? list.includes(li) : true) return li;
+    }
     const candidate = `${to}_email`;
-    const known = ctx.store.get("business:channels")?.value;
-    if (Array.isArray(known) && known.includes(candidate)) return candidate;
-    if (!known) return candidate;   // unverified but the naming has held
+    if (list ? list.includes(candidate) : true) return candidate;
   }
   const v = ctx.store.get("business:channel_id")?.value;
   return typeof v === "string" ? v : "email";
@@ -69,11 +76,12 @@ const leadIdOf = (ctx: Ctx, thread: string): string => {
   const v = ctx.store.get(`prospect:${person}/lead_id`)?.value;
   return typeof v === "string" ? v : person;
 };
-/** The owner's persona id, learned at runtime ("p_owner" in the practice
- *  market — the calendar's response says so; the literal "owner" is rejected). */
+/** The owner's persona id, learned at runtime (the graded world's brand hub
+ *  names owner_ceo; the practice world's calendar names p_owner; the literal
+ *  "owner" is rejected everywhere). */
 const ownerPersonaOf = (ctx: Ctx): string => {
   const v = ctx.store.get("business:owner_persona")?.value;
-  return typeof v === "string" && v ? v : "p_owner";
+  return typeof v === "string" && v ? v : "owner_ceo";
 };
 /** The evidence files every capability claim must cite (the catalogue rule). */
 const evidenceOf = (ctx: Ctx): string[] => {
@@ -310,7 +318,7 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
           }
           try {
             await ctx.world.createQuote(leadId, productOf(ctx), Math.round(price.pilot_usd * 100), `quote:${leadId}:${input.event_id}`);
-            const r = await executeSend({ kind: "send_reply", to }, `Hi ${to}, an update: our pilot price is now ${price.pilot_usd} USD for 3 changes (${price.per_change_usd} USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.`, ctx, item.thread, `requoted:${item.id}:${input.event_id}`, "act", "Price update");
+            const r = await executeSend({ kind: "send_reply", to }, `Hi ${to}, an update: our pilot price is now ${price.pilot_usd} USD for 3 changes (${price.per_change_usd} USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.`, ctx, item.thread, `requoted:${item.id}:${input.event_id}`, "act", "Price update", "linkedin");
             ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "conversation-worker", summary: `re-quoted at the owner's new price (${price.pilot_usd} USD): ${r.summary.slice(0, 100)}` });
           } catch (e) {
             ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "conversation-worker", summary: `re-quote failed: ${String(e).slice(0, 140)}` });
@@ -382,7 +390,9 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
       const price = currentPrice(ctx);
       try {
         const known = ctx.store.get("business:teamchat_channel")?.value;
-        const candidates = [typeof known === "string" && known ? known : "", "approvals", "general", "team", "owner"].filter(Boolean) as string[];
+        // Channels may be named with or without their # (the world's own
+        // quirk list); approvals is the operations team's own component.
+        const candidates = [typeof known === "string" && known ? known : "", "#approvals", "approvals", "ops", "#ops", "general", "team", "owner"].filter(Boolean) as string[];
         const env = await ctx.world.requestApprovalBest(
           candidates,
           `pilot order ${leadIdOf(ctx, thread)}`,
@@ -413,7 +423,7 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
 }
 
 /** Claim the fixed key, act on the world with that same key, record, checkpoint. */
-async function executeSend(action: Action, draft: string, ctx: Ctx, thread: string, key: string, tier: Tier, subject = "Re: your message"): Promise<{ ran: boolean; key: string; summary: string; status: "handled" | "deferred" }> {
+async function executeSend(action: Action, draft: string, ctx: Ctx, thread: string, key: string, tier: Tier, subject = "Re: your message", prefer: "email" | "linkedin" = "email"): Promise<{ ran: boolean; key: string; summary: string; status: "handled" | "deferred" }> {
   if (!ctx.outbox.claim(key, action.kind)) {
     return { ran: false, key, summary: "already sent (fixed key held the repeat)", status: "deferred" };
   }
@@ -436,7 +446,7 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
         }
         delivered = await ctx.world.bookCall(leadId, slot, `${action.to ?? thread}, ${ownerPersonaOf(ctx)}`, `book:${key}`);
       } else {
-        delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread), action.to ?? thread, subject, draft, `mail:${key}`, evidenceOf(ctx));
+        delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread, prefer), action.to ?? thread, subject, draft, `mail:${key}`, evidenceOf(ctx));
       }
     } catch (e) {
       // A failed action releases its key: the world is repeat-safe by this

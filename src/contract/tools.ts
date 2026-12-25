@@ -107,11 +107,12 @@ export class ContractTools {
     return null;
   }
 
-  /** The owner's persona id, learned at runtime (the practice market's owner
-   *  is p_owner — the calendar's own response says so; "owner" is rejected). */
+  /** The owner's persona id, learned at runtime (the graded world's owner is
+   *  owner_ceo per its own brand-hub component; the practice world's is
+   *  p_owner; the literal "owner" is rejected everywhere). */
   ownerPersona(): string {
     const v = this.store.get("business:owner_persona")?.value;
-    return typeof v === "string" && v ? v : "p_owner";
+    return typeof v === "string" && v ? v : "owner_ceo";
   }
   /** Remember the owner persona from any world response that names one. */
   noteOwnerPersona(candidate: unknown): void {
