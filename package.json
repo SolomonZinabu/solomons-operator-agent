@@ -13,7 +13,9 @@
     "supervise": "tsx scripts/supervise.mts",
     "smoke": "tsx scripts/smoke.mts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "evals": "node --import tsx evals/run.mts",
+    "export": "node --import tsx scripts/export-evidence.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3"

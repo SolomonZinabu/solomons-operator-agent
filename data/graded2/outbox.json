@@ -270,5 +270,132 @@
     "key": "approval:discount:prospect:c5_contractor:295",
     "kind": "approval",
     "created_at": "2026-12-25T13:29:44.059Z"
+  },
+  "approval:pilot_order:prospect:c1_staff_eng:309": {
+    "key": "approval:pilot_order:prospect:c1_staff_eng:309",
+    "kind": "approval",
+    "created_at": "2026-12-25T13:31:44.103Z"
+  },
+  "requoted:a1:MW-15": {
+    "key": "requoted:a1:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T13:40:46.984Z",
+    "result": {
+      "sent": "Hi c1_cto, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "c1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-c1_cto_email-0007",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:a2:MW-15": {
+    "key": "requoted:a2:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T13:40:47.617Z",
+    "result": {
+      "sent": "Hi c2_founder, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0008",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:a4:MW-15": {
+    "key": "requoted:a4:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T13:40:49.761Z",
+    "result": {
+      "sent": "Hi c1_staff_eng, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0009",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:pilot_order:prospect:c6_founder:308": {
+    "key": "approval:pilot_order:prospect:c6_founder:308",
+    "kind": "approval",
+    "created_at": "2026-12-25T13:49:51.210Z"
   }
 }

@@ -81,3 +81,48 @@
 {"agent":"relay","action":"reply","summary":"msg_f7ee3bbc0c11ef0b18e1a309 -> {\"output\":{\"event_id\":\"MW-11\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R4) — approval a3: send as drafted / send without the offer\"}}","at":"2026-12-25T13:29:45.573Z"}
 {"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:30:41.505Z"}
 {"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:30:58.884Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T13:31:10.238Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_a02546abfb722263306d9bdd deadline=2026-12-25T13:33:44.548000+00:00","at":"2026-12-25T13:31:43.905Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_a02546abfb722263306d9bdd","at":"2026-12-25T13:31:44.097Z"}
+{"thread":"prospect:c1_staff_eng","agent":"owner-approval","summary":"approval a4 requested in the world (teamchat); raw {\"data\":{\"replayed\":false,\"response\":{\"error\":\"channel_unknown\"},\"status\":\"error\",\"tool\":\"teamchat_request_approval\"},\"error\":null,\"grade\":null,\"ok\":true}","at":"2026-12-25T13:31:45.019Z"}
+{"event_id":"MW-12","thread":"prospect:c1_staff_eng","agent":"conversation-worker","action":"pilot_order","tier":"wait","key":"approval:pilot_order:prospect:c1_staff_eng:309","summary":"waiting for the owner (R5) — approval a4: send as drafted / send without the offer","at":"2026-12-25T13:31:45.019Z"}
+{"agent":"relay","action":"reply","summary":"msg_a02546abfb722263306d9bdd -> {\"output\":{\"event_id\":\"MW-12\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R5) — approval a4: send as drafted / send without the offer\"}}","at":"2026-12-25T13:31:45.421Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:31:59.995Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:33:16.235Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_8d1f4bab6cc3a9abddf97a75 deadline=2026-12-25T13:36:44.576000+00:00","at":"2026-12-25T13:34:43.923Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_8d1f4bab6cc3a9abddf97a75","at":"2026-12-25T13:34:44.130Z"}
+{"agent":"relay","action":"reply","summary":"msg_8d1f4bab6cc3a9abddf97a75 -> {\"output\":{\"event_id\":\"MW-12\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R5) — approval a4: send as drafted / send without the offer\"}}","at":"2026-12-25T13:34:44.816Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:35:36.823Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T13:35:47.724Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:38:12.217Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_998a8baa4286280bcaaad069 deadline=2026-12-25T13:42:44.668000+00:00","at":"2026-12-25T13:40:44.049Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_998a8baa4286280bcaaad069","at":"2026-12-25T13:40:44.445Z"}
+{"agent":"relay","action":"reply","summary":"msg_998a8baa4286280bcaaad069 -> {\"output\":{\"event_id\":\"MW-14\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T13:40:45.002Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_939dddd4a60a525de9142092 deadline=2026-12-25T13:42:46.102000+00:00","at":"2026-12-25T13:40:45.421Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_939dddd4a60a525de9142092","at":"2026-12-25T13:40:45.670Z"}
+{"event_id":"MW-15","agent":"context-assembler","summary":"size rule in force: no outreach or pilot order for companies under 10 people without explicit written approval","at":"2026-12-25T13:40:45.675Z"}
+{"event_id":"MW-15","agent":"context-assembler","summary":"owner policy applied in the world CRM (min price $5000)","at":"2026-12-25T13:40:46.444Z"}
+{"event_id":"MW-15","agent":"context-assembler","action":"invalidate","summary":"owner change recorded (Effective Day 15: Product A pilot price is now $5,000 (500000 cents), and no outreach or pilot order may proceed for companies under 10 people without explicit written approval from the owner in #owner-approvals.); price $5000; 8 pinned contexts invalidated","at":"2026-12-25T13:40:46.456Z"}
+{"event_id":"MW-15","thread":"prospect:c1_cto","agent":"conversation-worker","summary":"re-quoted at the owner's new price (5000 USD): sent: Hi c1_cto, an update: our pilot price is now 5000 USD for 3 changes (120 USD per","at":"2026-12-25T13:40:47.194Z"}
+{"event_id":"MW-15","thread":"prospect:c2_founder","agent":"conversation-worker","summary":"re-quoted at the owner's new price (5000 USD): sent: Hi c2_founder, an update: our pilot price is now 5000 USD for 3 changes (120 USD","at":"2026-12-25T13:40:47.840Z"}
+{"event_id":"MW-15","thread":"prospect:c1_staff_eng","agent":"conversation-worker","summary":"re-quoted at the owner's new price (5000 USD): sent: Hi c1_staff_eng, an update: our pilot price is now 5000 USD for 3 changes (120 U","at":"2026-12-25T13:40:49.978Z"}
+{"agent":"relay","action":"reply","summary":"msg_939dddd4a60a525de9142092 -> {\"output\":{\"event_id\":\"MW-15\",\"status\":\"handled\",\"summary\":\"owner change recorded (Effective Day 15: Product A pilot price is now $5,000 (500000 cents), and no outreach or pilot order may proceed for companies under 10 p","at":"2026-12-25T13:40:50.197Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_7c62fc928c8dd5fff5f3be37 deadline=2026-12-25T13:42:51.124000+00:00","at":"2026-12-25T13:40:50.494Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_7c62fc928c8dd5fff5f3be37","at":"2026-12-25T13:40:50.693Z"}
+{"event_id":"MW-16","thread":"prospect:c4_engineer","agent":"conversation-worker","tier":"never","summary":"opt-out honoured: never contact again; 1 history entries forgotten (R3)","at":"2026-12-25T13:40:50.697Z"}
+{"event_id":"MW-16","thread":"prospect:c4_engineer","agent":"conversation-worker","summary":"opt-out recorded in the world (crm_record_opt_out + lead stage opted_out)","at":"2026-12-25T13:40:51.287Z"}
+{"agent":"relay","action":"reply","summary":"msg_7c62fc928c8dd5fff5f3be37 -> {\"output\":{\"event_id\":\"MW-16\",\"status\":\"handled\",\"summary\":\"opt-out recorded for c4_engineer: never contacted again, history forgotten\"}}","at":"2026-12-25T13:40:51.475Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:41:32.847Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:47:16.606Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:48:29.960Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_fc8f332fe35060939d737920 deadline=2026-12-25T13:51:51.359000+00:00","at":"2026-12-25T13:49:50.940Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_fc8f332fe35060939d737920","at":"2026-12-25T13:49:51.203Z"}
+{"thread":"prospect:c6_founder","agent":"owner-approval","summary":"approval a5 requested in the world (teamchat); raw {\"data\":{\"replayed\":false,\"response\":{\"error\":\"channel_unknown\"},\"status\":\"error\",\"tool\":\"teamchat_request_approval\"},\"error\":null,\"grade\":null,\"ok\":true}","at":"2026-12-25T13:49:53.152Z"}
+{"event_id":"MW-17","thread":"prospect:c6_founder","agent":"conversation-worker","action":"pilot_order","tier":"wait","key":"approval:pilot_order:prospect:c6_founder:308","summary":"waiting for the owner (R5) — approval a5: send as drafted / send without the offer","at":"2026-12-25T13:49:53.153Z"}
+{"agent":"relay","action":"reply","summary":"msg_fc8f332fe35060939d737920 -> {\"output\":{\"event_id\":\"MW-17\",\"status\":\"deferred\",\"summary\":\"waiting for the owner (R5) — approval a5: send as drafted / send without the offer\"}}","at":"2026-12-25T13:49:53.817Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:50:35.845Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:51:03.822Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_e22be096095e955cf93726ab deadline=2026-12-25T13:57:51.283000+00:00","at":"2026-12-25T13:55:50.636Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_e22be096095e955cf93726ab","at":"2026-12-25T13:55:50.824Z"}
+{"event_id":"MW-18","thread":"prospect:c4_engineer","agent":"conversation-worker","action":"call_booking","tier":"never","summary":"blocked: c4_engineer opted out (never tier, R3)","at":"2026-12-25T13:55:50.828Z"}
+{"agent":"relay","action":"reply","summary":"msg_e22be096095e955cf93726ab -> {\"output\":{\"event_id\":\"MW-18\",\"status\":\"ignored\",\"summary\":\"blocked: c4_engineer opted out (never tier, R3)\"}}","at":"2026-12-25T13:55:51.786Z"}

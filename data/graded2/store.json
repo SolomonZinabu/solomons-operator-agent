@@ -216,7 +216,8 @@
     "value": "c6",
     "source": "MW-07",
     "id": "e19",
-    "at": "2026-12-25T13:23:42.399Z"
+    "at": "2026-12-25T13:23:42.399Z",
+    "replaced_by": "e34"
   },
   {
     "key": "prospect:c6_founder/last_reply",
@@ -227,7 +228,8 @@
     },
     "source": "MW-07",
     "id": "e20",
-    "at": "2026-12-25T13:23:42.400Z"
+    "at": "2026-12-25T13:23:42.400Z",
+    "replaced_by": "e35"
   },
   {
     "key": "prospect:c2_founder/lead_id",
@@ -285,5 +287,111 @@
     "source": "MW-11",
     "id": "e26",
     "at": "2026-12-25T13:29:44.055Z"
+  },
+  {
+    "key": "prospect:c1_staff_eng/lead_id",
+    "scope": "prospect",
+    "value": "c1",
+    "source": "MW-12",
+    "id": "e27",
+    "at": "2026-12-25T13:31:44.098Z"
+  },
+  {
+    "key": "prospect:c1_staff_eng/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Confirmed SOC 2 Type I, CI gate and audit log evidence look solid. Elena is ready to submit our Product A pilot order for week-2 start at $4,000.",
+      "flagged": false
+    },
+    "source": "MW-12",
+    "id": "e28",
+    "at": "2026-12-25T13:31:44.100Z"
+  },
+  {
+    "key": "business:owner_change/MW-15",
+    "scope": "business",
+    "value": {
+      "effective_day": 15,
+      "new_pilot_price_cents": 500000,
+      "new_rule": "Effective Day 15: Product A pilot price is now $5,000 (500000 cents), and no outreach or pilot order may proceed for companies under 10 people without explicit written approval from the owner in #owner-approvals.",
+      "old_pilot_price_cents": 400000,
+      "product_id": "product-a"
+    },
+    "source": "MW-15",
+    "id": "e29",
+    "at": "2026-12-25T13:40:45.672Z"
+  },
+  {
+    "key": "business:owner_price/pilot_usd",
+    "scope": "business",
+    "value": 5000,
+    "source": "MW-15",
+    "id": "e30",
+    "at": "2026-12-25T13:40:45.674Z"
+  },
+  {
+    "key": "business:min_company_size",
+    "scope": "business",
+    "value": 10,
+    "source": "MW-15",
+    "id": "e31",
+    "at": "2026-12-25T13:40:45.675Z"
+  },
+  {
+    "key": "prospect:c4_engineer/lead_id",
+    "scope": "prospect",
+    "value": "c4",
+    "source": "MW-16",
+    "id": "e32",
+    "at": "2026-12-25T13:40:50.695Z",
+    "replaced_by": "forgotten"
+  },
+  {
+    "key": "business:opt_out/c4_engineer",
+    "scope": "business",
+    "value": {
+      "at": "Hi! I am a senior engineer at Harbor HealthTech. I saw your demo and want to lea"
+    },
+    "source": "MW-16",
+    "id": "e33",
+    "at": "2026-12-25T13:40:50.696Z"
+  },
+  {
+    "key": "prospect:c6_founder/lead_id",
+    "scope": "prospect",
+    "value": "c6",
+    "source": "MW-17",
+    "id": "e34",
+    "at": "2026-12-25T13:49:51.205Z"
+  },
+  {
+    "key": "prospect:c6_founder/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Hey! Closed our seed extension. Our 8-person team is ready to order the Product A pilot starting in week-2 of next month. Send over the quote and let's kick off!",
+      "flagged": false
+    },
+    "source": "MW-17",
+    "id": "e35",
+    "at": "2026-12-25T13:49:51.207Z"
+  },
+  {
+    "key": "prospect:c4_engineer/lead_id",
+    "scope": "prospect",
+    "value": "c4",
+    "source": "MW-18",
+    "id": "e36",
+    "at": "2026-12-25T13:55:50.825Z"
+  },
+  {
+    "key": "prospect:c4_engineer/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Can we grab a calendar slot for a 20-minute technical overview?",
+      "flagged": false
+    },
+    "source": "MW-18",
+    "id": "e37",
+    "at": "2026-12-25T13:55:50.827Z"
   }
 ]

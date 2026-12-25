@@ -22,7 +22,8 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # tsc --noEmit, strict
-npm test              # 20/20: contract idempotency, policy tiers, state guarantees, testbed market
+npm test              # 24/24: contract idempotency, policy tiers, state guarantees, testbed market
+npm run evals         # 7/7 pass^3: sourced eval cases, k=3 fresh-state replays
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
 
@@ -42,8 +43,33 @@ the first answer and acts zero times.
 | `src/state/` | checkpoints (run state), store (memory), outbox (exactly-once), approvals (owner queue), traces (audit) |
 | `src/world/client.ts` | World client: discovery-first tool matching against the live market |
 | `src/registries/` | Rules, products, agents — **entries, not code** |
-| `tests/` | 20 tests incl. the testbed market (5 badly-behaved prospects) |
-| `traces/`, `memory/` | Run exports for the graded live run (Fri 25 Dec) |
+| `tests/` | 24 tests incl. the testbed market (5 badly-behaved prospects) |
+| `evals/` | Sourced eval cases (`cases.json`, every case names its origin) + `run.mts` pass^k runner + `results.md` |
+| `market/` | The simulated market: `prospects.json` (3 companies, 8 people, transcribed from the interim world) + `owner-script.md` |
+| `traces/`, `memory/` | Generated exports of every run's traces and store (`npm run export` — never hand-copied) |
+
+## Credits: what is reused, what is ours
+
+**Reused, with thanks:** the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
+(`@modelcontextprotocol/sdk`) for the streamable-HTTP client/server and the
+relay transport; `tsx` and `node:test` as the toolchain; the relay
+long-poll/reply/retry loop is ported from **our own Week 2 delivery harness**
+(hardened in its 19 Dec storm — poll watchdog, session rotation,
+current-connection reply retries); the run-state vs long-term-memory
+distinction, policy tiers, and the interrupt-trap lesson come from the Week 3
+module tutorial (*Persistent Agents: Checkpoints, Approvals & Exactly-Once*);
+the market-week contract shape (five tools, idempotent keys, event kinds) is
+operator contract v1 as specified by 10 Academy's Sim Hours.
+
+**Ours (written for this repo):** the five contract tools and their idempotency
+maps, the dispatch/executor policy gate, the three-scope store with
+source+time+replaced-by history, the send-once outbox, the approvals queue
+format, the registries and their entries, the world client's typed service
+layer, every test, every eval case, and all documents. The simulated market in
+`market/` is a faithful transcription of the interim world's own knowledge
+base, not a copy of any external dataset. No LLM calls at runtime: drafts are
+template-assembled from registry entries in code — determinism is a graded
+feature, so the agent spends zero tokens on memory.
 
 ## Documents
 

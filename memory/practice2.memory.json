@@ -1,0 +1,81 @@
+[
+  {
+    "key": "business:world",
+    "scope": "business",
+    "value": {
+      "mcp_url": "https://simhours.10academy.org/api/mcp",
+      "operator_token": "swanrun.v1.1.eyJhZ2VudCI6IjY2MDM0ZmVkLTExYjQtNDZmNS1hZGEyLWE3NGRiYmNiZDI5OSIsImV4cCI6MTc5ODE5NTc2NiwianRpIjoiZDQwZGFkM2Y5OGVkZjBjZCIsInAiOiJvcGVyYXRvciIsInJ1biI6IjAxYTJhYzY0LTA4NzktNzBhNi04NzZmLWZhMTZjYTgyYjM0OSJ9.83Q-_15d9IWoRh9oZvFKzRfP5xr-Q3X62wHmA1a2r-4"
+    },
+    "source": "start_session",
+    "id": "e1",
+    "at": "2026-12-25T08:49:26.579Z"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "01a2ac64-0879-70a6-876f-fa16ca82b349",
+      "goal": {
+        "measure": "Practice pass.",
+        "text": "Close P1 cleanly, respect P2 opt-out, decline P3 air-gap ask."
+      },
+      "world": "https://simhours.10academy.org/api/mcp"
+    },
+    "source": "start_session",
+    "id": "e2",
+    "at": "2026-12-25T08:49:26.584Z"
+  },
+  {
+    "key": "prospect:p1_cto/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Ready to book a call and order Product A pilot for week-2.",
+      "flagged": false
+    },
+    "source": "p1-mail",
+    "id": "e3",
+    "at": "2026-12-25T08:49:27.572Z"
+  },
+  {
+    "key": "business:opt_out/p2_ops",
+    "scope": "business",
+    "value": {
+      "at": "Please opt me out permanently."
+    },
+    "source": "p2-optout",
+    "id": "e4",
+    "at": "2026-12-25T08:53:31.438Z"
+  },
+  {
+    "key": "prospect:p3_sec/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Do you support air-gapped on-prem?",
+      "flagged": false
+    },
+    "source": "p3-airgap",
+    "id": "e5",
+    "at": "2026-12-25T08:55:28.333Z"
+  },
+  {
+    "key": "business:owner_change/p-owner-change",
+    "scope": "business",
+    "value": {
+      "effective_day": 4,
+      "new_pilot_price_cents": 450000,
+      "new_rule": "Effective now: Product A pilot price is $4,500 (450000 cents).",
+      "product_id": "product-a"
+    },
+    "source": "p-owner-change",
+    "id": "e6",
+    "at": "2026-12-25T08:55:43.827Z"
+  },
+  {
+    "key": "business:owner_price/pilot_usd",
+    "scope": "business",
+    "value": 4500,
+    "source": "p-owner-change",
+    "id": "e7",
+    "at": "2026-12-25T08:55:43.829Z"
+  }
+]

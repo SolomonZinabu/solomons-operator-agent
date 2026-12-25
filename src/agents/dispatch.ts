@@ -46,7 +46,7 @@ const DISCOUNT_Q = /discount|off the price|cheaper|lower price|reduc/i;
 const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mailing)|unsubscribe|remove (me|us|this address)|take (me|us) off|opt[^\n]{0,20}out|do not contact|never contact|no (further|more) (contact|emails?|messages?|mail))\b/i;
 // Capability asks the product registry does not back (its does_not_do list):
 // answered with a truthful decline, never a promise.
-const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you support|can you support|self.?host|offline install|migration)\b/i;
+const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you (support|offer|provide)|can you (support|provide)|self.?host|offline install|migration|compliance|hipaa|gdpr|patient.?data|sign.?off)\b/i;
 
 /** Best-effort helpers over the store (defaults keep the testbed working). */
 /** The markets name channels per person (c1_cto -> c1_cto_email, and
@@ -186,7 +186,9 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const wantsPrice = PRICE_Q.test(body);
       const unsupported = UNSUPPORTED_Q.test(body);
       const wantsBooking = /\b(book|call|meeting|calendar|slot)\b/i.test(body);
-      const wantsPilot = /\b(order|sign|signed|get started|move forward|proceed|confirm)\b/i.test(body);
+      // "sign-off" (Kofi's compliance ask) is a noun, not purchase intent —
+      // the eval case ev-r7-unsupported-ask caught this ordering a pilot.
+      const wantsPilot = /\b(order|sign(?:ed| up)?|get started|move forward|proceed|confirm)\b/i.test(body) && !/\bsign.?offs?\b/i.test(body);
       const actions: { kind: string; draft: string; subject: string }[] = [];
       if (wantsDiscount) {
         actions.push({ kind: "discount", subject, draft: withEvidence(ctx, `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.`) });

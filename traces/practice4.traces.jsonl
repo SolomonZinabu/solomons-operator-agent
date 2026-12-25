@@ -1,0 +1,18 @@
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T09:31:17.975Z"}
+{"agent":"relay","action":"start_session","summary":"item call start_session msg_fffb73d47718326482dcadd8 deadline=2026-12-25T09:33:02.638000+00:00","at":"2026-12-25T09:32:02.986Z"}
+{"agent":"relay","action":"start_session","summary":"inbox call start_session msg_fffb73d47718326482dcadd8","at":"2026-12-25T09:32:03.190Z"}
+{"agent":"relay","summary":"world tools: ask_person, calendar_book_call, calendar_list_bookings, calendar_list_slots, crm_apply_owner_policy, crm_create_quote, crm_get_delivery_order, crm_get_lead, crm_list_leads, crm_record_inbound_contact, crm_record_opt_out, crm_request_discount, crm_submit_delivery_order, crm_upsert_lead, policy_list, policy_read, teamchat_get_approval, teamchat_post, teamchat_request_approval, view, world_channel_inbox, world_channel_list, world_channel_metrics, world_channel_send","at":"2026-12-25T09:32:04.758Z"}
+{"agent":"relay","summary":"market mail channel: p1_cto_email","at":"2026-12-25T09:32:06.275Z"}
+{"agent":"relay","summary":"discovery opening: asked the owner what the brief leaves out; policy_list read","at":"2026-12-25T09:32:06.725Z"}
+{"agent":"relay","action":"reply","summary":"msg_fffb73d47718326482dcadd8 -> {\"output\":{\"accepted\":true,\"message\":\"run 01a2ac8b-051b-74e1-922d-a31635ccc9bf opened; goal recorded; world attached\"}}","at":"2026-12-25T09:32:06.920Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_f8376dcd6a6b9cf45144c5c9 deadline=2026-12-25T09:40:21.145000+00:00","at":"2026-12-25T09:38:21.133Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_f8376dcd6a6b9cf45144c5c9","at":"2026-12-25T09:38:21.332Z"}
+{"event_id":"p-owner-change","agent":"context-assembler","summary":"owner policy applied in the world CRM (min price $4500)","at":"2026-12-25T09:38:21.963Z"}
+{"event_id":"p-owner-change","agent":"context-assembler","action":"invalidate","summary":"owner change recorded (Effective now: Product A pilot price is $4,500 (450000 cents).); price $4500; 0 pinned contexts invalidated","at":"2026-12-25T09:38:21.963Z"}
+{"agent":"relay","action":"reply","summary":"msg_f8376dcd6a6b9cf45144c5c9 -> {\"output\":{\"event_id\":\"p-owner-change\",\"status\":\"handled\",\"summary\":\"owner change recorded (Effective now: Product A pilot price is $4,500 (450000 cents).); 0 pinned contexts invalidated; pilot price now $4500\"}}","at":"2026-12-25T09:38:22.190Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T09:38:37.138Z"}
+{"agent":"relay","action":"stop","summary":"item call stop msg_2f288acae14939a275aa80e5 deadline=2026-12-25T09:44:38.181000+00:00","at":"2026-12-25T09:44:22.437Z"}
+{"agent":"relay","action":"stop","summary":"inbox call stop msg_2f288acae14939a275aa80e5","at":"2026-12-25T09:44:23.232Z"}
+{"agent":"relay","action":"reply","summary":"msg_2f288acae14939a275aa80e5 -> {\"output\":{\"stopped\":true,\"open_actions\":0}}","at":"2026-12-25T09:44:24.866Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T10:41:50.300Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T10:42:01.189Z"}
