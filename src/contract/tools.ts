@@ -126,6 +126,18 @@ export class ContractTools {
    *  Evidence file ids from the catalogue are stored for claim-bearing drafts. */
   async worldDiscover(log: (s: string) => void): Promise<void> {
     if (!this.world) return;
+    // The solver view names the people — the owner persona differs per market
+    // ("owner" and "p_owner" were both rejected in the graded market).
+    try {
+      const v = await this.world.view();
+      const text = JSON.stringify(v);
+      log(`view: ${text.slice(0, 1200)}`);
+      const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1]))];
+      if (ids.length > 0 && !ids.includes(this.ownerPersona())) {
+        this.store.set({ key: "business:owner_persona", scope: "business", value: ids[0] as string, source: "view" });
+        log(`owner persona learned from view: ${ids[0]}`);
+      }
+    } catch { /* view is best effort */ }
     const owner = this.ownerPersona();
     try {
       const ans = await this.world.askPerson(owner, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?");

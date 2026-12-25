@@ -1,0 +1,62 @@
+{
+  "prospect:c1_cto": {
+    "thread": "prospect:c1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c1_cto, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "key": "requoted:a1:MW-15"
+    },
+    "updated_at": "2026-12-25T12:30:42.639Z"
+  },
+  "prospect:c2_founder": {
+    "thread": "prospect:c2_founder",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c2_founder, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "key": "requoted:a2:MW-15"
+    },
+    "updated_at": "2026-12-25T12:30:43.069Z"
+  },
+  "prospect:c3_vp_eng": {
+    "thread": "prospect:c3_vp_eng",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T12:30:42.185Z"
+  },
+  "prospect:c5_cto": {
+    "thread": "prospect:c5_cto",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T12:30:42.185Z"
+  },
+  "prospect:c6_founder": {
+    "thread": "prospect:c6_founder",
+    "step": "await_approval",
+    "form": {
+      "draft": "Hi c6_founder, great — a pilot is 3 changes for 5000 USD, then 120 USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "approval": "a5"
+    },
+    "updated_at": "2026-12-25T12:39:44.985Z"
+  },
+  "prospect:c3_security": {
+    "thread": "prospect:c3_security",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T12:30:42.187Z"
+  },
+  "prospect:c5_contractor": {
+    "thread": "prospect:c5_contractor",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T12:30:42.188Z"
+  },
+  "prospect:c1_staff_eng": {
+    "thread": "prospect:c1_staff_eng",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c1_staff_eng, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "key": "requoted:a4:MW-15"
+    },
+    "updated_at": "2026-12-25T12:30:43.502Z"
+  }
+}

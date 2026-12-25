@@ -1,0 +1,401 @@
+{
+  "send_reply:prospect:c1_cto:328:133601": {
+    "key": "send_reply:prospect:c1_cto:328:133601",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:03:37.704Z",
+    "result": {
+      "sent": "Hi c1_cto, great — booking a call with the owner for you, and starting the pilot process now. A pilot is 3 changes for 360 USD, then 120 USD per accepted change; the owner confirms every pilot order b",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "c1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-c1_cto_email-0001",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "call_booking:prospect:c1_cto:50:1": {
+    "key": "call_booking:prospect:c1_cto:50:1",
+    "kind": "call_booking",
+    "created_at": "2026-12-25T12:03:39.768Z",
+    "result": {
+      "sent": "Call with c1_cto about the delivery-harness pilot.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "booking_id": "bk_1",
+            "ok": true,
+            "slot": "d12-1500"
+          },
+          "status": "ok",
+          "tool": "calendar_book_call"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:pilot_order:prospect:c1_cto:274": {
+    "key": "approval:pilot_order:prospect:c1_cto:274",
+    "kind": "approval",
+    "created_at": "2026-12-25T12:03:43.439Z"
+  },
+  "send_reply:prospect:c2_founder:253:233601": {
+    "key": "send_reply:prospect:c2_founder:253:233601",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:05:37.463Z",
+    "result": {
+      "sent": "Hi c2_founder, a delivery-harness pilot is 3 changes for 360 USD, then 120 USD per accepted change. Every claim cites our repository's evidence. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audi",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0002",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "send_reply:prospect:c3_vp_eng:252:333601": {
+    "key": "send_reply:prospect:c3_vp_eng:252:333601",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:09:37.517Z",
+    "result": {
+      "sent": "Hi c3_vp_eng, a delivery-harness pilot is 3 changes for 360 USD, then 120 USD per accepted change. Every claim cites our repository's evidence. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0003",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "followup:prospect:c5_cto:64:5": {
+    "key": "followup:prospect:c5_cto:64:5",
+    "kind": "followup",
+    "created_at": "2026-12-25T12:11:37.860Z",
+    "result": {
+      "sent": "Hi c5_cto, thanks for writing — noted. The owner will follow up.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "c5_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-c5_cto_email-0004",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "followup:prospect:c6_founder:68:6": {
+    "key": "followup:prospect:c6_founder:68:6",
+    "kind": "followup",
+    "created_at": "2026-12-25T12:13:37.782Z",
+    "result": {
+      "sent": "Hi c6_founder, thanks for writing — noted. The owner will follow up.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0005",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:pilot_order:prospect:c2_founder:307": {
+    "key": "approval:pilot_order:prospect:c2_founder:307",
+    "kind": "approval",
+    "created_at": "2026-12-25T12:15:38.688Z"
+  },
+  "send_reply:prospect:c3_security:346:321995": {
+    "key": "send_reply:prospect:c3_security:346:321995",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:17:59.502Z",
+    "result": {
+      "sent": "Hi c3_security, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would ",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0006",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:discount:prospect:c5_contractor:295": {
+    "key": "approval:discount:prospect:c5_contractor:295",
+    "kind": "approval",
+    "created_at": "2026-12-25T12:19:39.344Z"
+  },
+  "approval:pilot_order:prospect:c1_staff_eng:309": {
+    "key": "approval:pilot_order:prospect:c1_staff_eng:309",
+    "kind": "approval",
+    "created_at": "2026-12-25T12:21:39.372Z"
+  },
+  "requoted:a1:MW-15": {
+    "key": "requoted:a1:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:30:42.411Z",
+    "result": {
+      "sent": "Hi c1_cto, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "c1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-c1_cto_email-0007",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:a2:MW-15": {
+    "key": "requoted:a2:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:30:42.859Z",
+    "result": {
+      "sent": "Hi c2_founder, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0008",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:a4:MW-15": {
+    "key": "requoted:a4:MW-15",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T12:30:43.279Z",
+    "result": {
+      "sent": "Hi c1_staff_eng, an update: our pilot price is now 5000 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "brand_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-brand_email-0009",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "approval:pilot_order:prospect:c6_founder:308": {
+    "key": "approval:pilot_order:prospect:c6_founder:308",
+    "kind": "approval",
+    "created_at": "2026-12-25T12:39:44.982Z"
+  }
+}

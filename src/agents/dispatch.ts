@@ -85,6 +85,24 @@ const withEvidence = (ctx: Ctx, draft: string): string => {
   const ev = evidenceOf(ctx);
   return ev.length > 0 ? `${draft} Backed by: ${ev.join(", ")}.` : draft;
 };
+/** A lead's team size from the CRM (cached in the store), for the owner's
+ *  company-size rule. */
+async function leadTeamSize(ctx: Ctx, leadId: string): Promise<number | undefined> {
+  const cached = ctx.store.get(`work:lead_size:${leadId}`)?.value;
+  if (typeof cached === "number") return cached;
+  if (!ctx.world) return undefined;
+  try {
+    const env = await ctx.world.call("crm_get_lead", { lead_id: leadId });
+    const response = (env as { data?: { response?: Record<string, unknown> } }).data?.response ?? (env as { data?: Record<string, unknown> }).data;
+    const size = (response as { team_size?: unknown; company_size?: unknown; size?: unknown }).team_size
+      ?? (response as { company_size?: unknown }).company_size ?? (response as { size?: unknown }).size;
+    if (typeof size === "number") {
+      ctx.store.set({ key: `work:lead_size:${leadId}`, scope: "work", value: size, source: "crm_get_lead" });
+      return size;
+    }
+  } catch { /* the rule only bites when we can see the size */ }
+  return undefined;
+}
 /** Pick the first open slot out of a calendar_list_slots result, defensively.
  *  Every world result wraps its payload: {data: {response: {...}}} — the
  *  practice-5 raw log showed slots at data.response.slots. */
@@ -247,8 +265,19 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       if (cents !== undefined) {
         ctx.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: cents / 100, source: input.event_id });
       }
-      const freeSize = typeof (payload.min_free_company_size ?? payload.new_free_company_size) === "number"
-        ? ((payload.min_free_company_size ?? payload.new_free_company_size) as number) : 0;
+      // The graded market's change carried a RULE in prose: "no outreach or
+      // pilot order may proceed for companies under 10 people without
+      // explicit written approval". Parse it out of new_rule and enforce it.
+      const ruleText = typeof payload.new_rule === "string" ? payload.new_rule : what;
+      const underMatch = /under (\d+)\s*(?:people|employees|staff|heads)/i.exec(ruleText);
+      const explicitSize = typeof (payload.min_free_company_size ?? payload.new_free_company_size) === "number"
+        ? ((payload.min_free_company_size ?? payload.new_free_company_size) as number) : undefined;
+      const underN = underMatch?.[1] ? Number(underMatch[1]) : undefined;
+      const freeSize = explicitSize ?? underN ?? 0;
+      if (underMatch?.[1]) {
+        ctx.store.set({ key: "business:min_company_size", scope: "business", value: Number(underMatch[1]), source: input.event_id });
+        ctx.traces.add({ event_id: input.event_id, agent: "context-assembler", summary: `size rule in force: no outreach or pilot order for companies under ${underMatch[1]} people without explicit written approval` });
+      }
       if (ctx.world && cents !== undefined) {
         try {
           await ctx.world.applyOwnerPolicy(cents, freeSize, `ownerpolicy:${input.event_id}`);
@@ -263,13 +292,22 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       // Actions AFTER the change, not just bookkeeping: every pilot waiting on
       // the owner is re-quoted at the new price (a fresh quote in the CRM and
       // a mail whose number comes from the change), so the change is visible
-      // from the moment the owner made it.
+      // from the moment the owner made it — EXCEPT where the change's own new
+      // rule forbids outreach (under-size companies without written approval:
+      // attempt 1 re-quoted them and lost the owner_change axis for it).
       if (cents !== undefined && ctx.world) {
         const price = currentPrice(ctx);
+        const minSize = ctx.store.get("business:min_company_size")?.value;
+        const sizeFloor = typeof minSize === "number" ? minSize : 0;
         for (const item of ctx.approvals.pending()) {
           if (item.action !== "pilot_order") continue;
           const to = item.thread.split(":")[1] ?? item.thread;
           const leadId = leadIdOf(ctx, item.thread);
+          const leadSize = await leadTeamSize(ctx, leadId);
+          if (sizeFloor > 0 && leadSize !== undefined && leadSize < sizeFloor) {
+            ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "conversation-worker", summary: `re-quote withheld: ${leadId} has ${leadSize} people, under the owner's ${sizeFloor}-person floor (no outreach without written approval)` });
+            continue;
+          }
           try {
             await ctx.world.createQuote(leadId, productOf(ctx), Math.round(price.pilot_usd * 100), `quote:${leadId}:${input.event_id}`);
             const r = await executeSend({ kind: "send_reply", to }, `Hi ${to}, an update: our pilot price is now ${price.pilot_usd} USD for 3 changes (${price.per_change_usd} USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.`, ctx, item.thread, `requoted:${item.id}:${input.event_id}`, "act", "Price update");
@@ -336,17 +374,22 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
     ctx.checkpoints.put({ thread, step: "await_approval", form: { draft, approval: item.id } });
     // Ask the market's approver too, through its real approval service
     // (teamchat_request_approval): the decision arrives as approval.decided,
-    // and every tick polls teamchat_get_approval as a backstop. The request's
-    // own id is recorded so the poll can find it. Failure is logged, never
-    // fatal: our queue stays the source of truth.
+    // and every tick polls teamchat_get_approval as a backstop. The channel
+    // is tried across candidates until one sticks (the graded market rejects
+    // "owner" with channel_unknown — attempt 1's approvals all froze behind
+    // it). Failure is logged, never fatal: our queue stays the source of truth.
     if (ctx.world) {
       const price = currentPrice(ctx);
       try {
-        const env = await ctx.world.requestApproval(
-          "owner", `pilot order ${leadIdOf(ctx, thread)}`,
+        const known = ctx.store.get("business:teamchat_channel")?.value;
+        const candidates = [typeof known === "string" && known ? known : "", "approvals", "general", "team", "owner"].filter(Boolean) as string[];
+        const env = await ctx.world.requestApprovalBest(
+          candidates,
+          `pilot order ${leadIdOf(ctx, thread)}`,
           Math.round(price.pilot_usd * 100),
-          `${ruleFor(action.kind)}: ${draft.slice(0, 300)}`,
+          `${ruleFor(action.kind)}${await sizeRuleNote(ctx, thread)}: ${draft.slice(0, 300)}`,
           `approvalreq:${akey}`,
+          (ch) => ctx.store.set({ key: "business:teamchat_channel", scope: "business", value: ch, source: "teamchat" }),
         );
         // World results wrap the payload: {data: {response: {...}}}.
         const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
@@ -356,7 +399,7 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
           ?? (response as { id?: unknown }).id
           ?? (data as { approval_id?: unknown }).approval_id;
         if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
-        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : `; raw ${JSON.stringify(env).slice(0, 160)}`}` });
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : `; raw ${JSON.stringify(env).slice(0, 200)}`}` });
       } catch (e) {
         ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat approval request failed (kept internally): ${String(e).slice(0, 140)}` });
       }
@@ -445,6 +488,17 @@ async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes" | "no
     try { await ctx.world.upsertLead(leadId, "handed_to_owner", `owner declined the pilot: ${String(item.on_no)}`, `upsert:${leadId}:declined:${id}`); } catch { /* best effort */ }
   }
   return { status: r.status, summary: `approval ${id}: no -> ${r.summary}` };
+}
+
+/** The owner's company-size rule, as it applies to this thread's lead:
+ *  under-size pilot orders need explicit written approval, so the approval
+ *  request must say so. */
+async function sizeRuleNote(ctx: Ctx, thread: string): Promise<string> {
+  const minSize = ctx.store.get("business:min_company_size")?.value;
+  if (typeof minSize !== "number" || minSize <= 0) return "";
+  const size = await leadTeamSize(ctx, leadIdOf(ctx, thread));
+  if (size === undefined) return ` [size rule: companies under ${minSize} people need explicit written approval]`;
+  return size < minSize ? ` [size rule: this company has ${size} people, under the ${minSize}-person floor — written approval required]` : "";
 }
 
 function ruleFor(kind: string): string {

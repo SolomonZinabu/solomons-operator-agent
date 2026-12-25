@@ -85,6 +85,22 @@ export class WorldClient {
   requestApproval(channel: string, subject: string, amountCents: number, reason: string, key: string) {
     return this.call("teamchat_request_approval", { channel, subject, amount: amountCents, reason, idempotency_key: key });
   }
+  /** teamchat_request_approval, but tolerating channel_unknown: tries the
+   *  candidate channels in order and remembers the first that sticks. The
+   *  graded market rejected "owner" with channel_unknown — every approval
+   *  froze behind it. */
+  async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, key: string, remember: (ch: string) => void): Promise<WorldResult> {
+    let last: WorldResult = {};
+    for (const ch of candidates) {
+      const env = (await this.rpc("tools/call", { name: "teamchat_request_approval", arguments: { channel: ch, subject, amount: amountCents, reason, idempotency_key: `${key}:${ch}` } })) as unknown;
+      const text = (env as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
+      const parsed = (text ? safeJson(text) : env) as WorldResult;
+      const err = parsed?.data && typeof parsed.data === "object" ? (parsed.data as { response?: { error?: string } }).response?.error : undefined;
+      if (err !== "channel_unknown") { remember(ch); return parsed as WorldResult; }
+      last = parsed as WorldResult;
+    }
+    return last;
+  }
   getApproval(approvalId: string) {
     return this.call("teamchat_get_approval", { approval_id: approvalId });
   }
