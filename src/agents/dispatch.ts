@@ -49,7 +49,14 @@ const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mail
 const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you support|can you support|self.?host|offline install|migration)\b/i;
 
 /** Best-effort helpers over the store (defaults keep the testbed working). */
-const channelOf = (ctx: Ctx): string => {
+/** The practice market names channels per person (p1_cto -> p1_cto_email). */
+const channelFor = (ctx: Ctx, to: string): string => {
+  if (to && /^[a-z0-9][a-z0-9._-]*$/i.test(to)) {
+    const candidate = `${to}_email`;
+    const known = ctx.store.get("business:channels")?.value;
+    if (Array.isArray(known) && known.includes(candidate)) return candidate;
+    if (!known) return candidate;   // unverified but the naming has held
+  }
   const v = ctx.store.get("business:channel_id")?.value;
   return typeof v === "string" ? v : "email";
 };
@@ -327,10 +334,13 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
         const leadId = leadIdOf(ctx, thread);
         const slotsEnv = await ctx.world.listSlots("owner");
         const slot = firstSlot(slotsEnv);
-        if (slot === undefined) throw new Error("no open calendar slots");
+        if (slot === undefined) {
+          ctx.traces.add({ thread, agent: "conversation-worker", summary: `calendar_list_slots raw: ${JSON.stringify(slotsEnv).slice(0, 400)}` });
+          throw new Error("no open calendar slots");
+        }
         delivered = await ctx.world.bookCall(leadId, slot, `${action.to ?? thread}, owner`, `book:${key}`);
       } else {
-        delivered = await ctx.world.sendMail(channelOf(ctx), action.to ?? thread, subject, draft, `mail:${key}`);
+        delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread), action.to ?? thread, subject, draft, `mail:${key}`);
       }
     } catch (e) { ctx.outbox.complete(key, { error: String(e) }); return { ran: false, key, summary: `send failed: ${String(e).slice(0, 160)}`, status: "deferred" }; }
   }

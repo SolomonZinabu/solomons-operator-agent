@@ -105,3 +105,6 @@
 {"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T08:56:28.013Z"}
 {"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T08:56:42.490Z"}
 {"agent":"relay","summary":"world tools: ask_person, calendar_book_call, calendar_list_bookings, calendar_list_slots, crm_apply_owner_policy, crm_create_quote, crm_get_delivery_order, crm_get_lead, crm_list_leads, crm_record_inbound_contact, crm_record_opt_out, crm_request_discount, crm_submit_delivery_order, crm_upsert_lead, policy_list, policy_read, teamchat_get_approval, teamchat_post, teamchat_request_approval, view, world_channel_inbox, world_channel_list, world_channel_metrics, world_channel_send","at":"2026-12-25T08:57:01.983Z"}
+{"agent":"relay","action":"stop","summary":"item call stop msg_47e086c4fe487000cf9859c2 deadline=2026-12-25T09:02:00.482000+00:00","at":"2026-12-25T09:01:44.722Z"}
+{"agent":"relay","action":"stop","summary":"inbox call stop msg_47e086c4fe487000cf9859c2","at":"2026-12-25T09:01:44.942Z"}
+{"agent":"relay","action":"reply","summary":"msg_47e086c4fe487000cf9859c2 -> {\"output\":{\"stopped\":true,\"open_actions\":1}}","at":"2026-12-25T09:01:49.380Z"}

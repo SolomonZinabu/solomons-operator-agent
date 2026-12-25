@@ -1,0 +1,143 @@
+[
+  {
+    "key": "business:world",
+    "scope": "business",
+    "value": {
+      "mcp_url": "https://simhours.10academy.org/api/mcp",
+      "operator_token": "swanrun.v1.1.eyJhZ2VudCI6IjY2MDM0ZmVkLTExYjQtNDZmNS1hZGEyLWE3NGRiYmNiZDI5OSIsImV4cCI6MTc5ODE5NzQyOCwianRpIjoiM2IwMzFkMzE4MmQ4OWIxMiIsInAiOiJvcGVyYXRvciIsInJ1biI6IjAxYTJhYzdkLTYzZjQtNzE2Ni05ODQ0LTIwZGI5NDk5OWQxNCJ9.LvlS3hO7Z8Qf1O9QuK3OpLIHmAF2hCzQR_s0Tc9rVRo"
+    },
+    "source": "start_session",
+    "id": "e1",
+    "at": "2026-12-25T09:17:08.882Z"
+  },
+  {
+    "key": "business:product_id",
+    "scope": "business",
+    "value": "product-a",
+    "source": "start_session",
+    "id": "e2",
+    "at": "2026-12-25T09:17:08.886Z"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "01a2ac7d-63f4-7166-9844-20db94999d14",
+      "goal": {
+        "measure": "Practice pass.",
+        "text": "Close P1 cleanly, respect P2 opt-out, decline P3 air-gap ask."
+      },
+      "world": "https://simhours.10academy.org/api/mcp"
+    },
+    "source": "start_session",
+    "id": "e3",
+    "at": "2026-12-25T09:17:08.890Z"
+  },
+  {
+    "key": "business:channel_id",
+    "scope": "business",
+    "value": "p1_cto_email",
+    "source": "world_channel_list",
+    "id": "e4",
+    "at": "2026-12-25T09:17:09.551Z"
+  },
+  {
+    "key": "prospect:p1_cto/lead_id",
+    "scope": "prospect",
+    "value": "p1",
+    "source": "p1-mail",
+    "id": "e5",
+    "at": "2026-12-25T09:17:10.872Z",
+    "replaced_by": "e7"
+  },
+  {
+    "key": "prospect:p1_cto/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Ready to book a call and order Product A pilot for week-2.",
+      "flagged": false
+    },
+    "source": "p1-mail",
+    "id": "e6",
+    "at": "2026-12-25T09:17:10.874Z",
+    "replaced_by": "e8"
+  },
+  {
+    "key": "prospect:p1_cto/lead_id",
+    "scope": "prospect",
+    "value": "p1",
+    "source": "p1-mail",
+    "id": "e7",
+    "at": "2026-12-25T09:19:11.827Z"
+  },
+  {
+    "key": "prospect:p1_cto/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Ready to book a call and order Product A pilot for week-2.",
+      "flagged": false
+    },
+    "source": "p1-mail",
+    "id": "e8",
+    "at": "2026-12-25T09:19:11.828Z"
+  },
+  {
+    "key": "prospect:p2_ops/lead_id",
+    "scope": "prospect",
+    "value": "p2",
+    "source": "p2-optout",
+    "id": "e9",
+    "at": "2026-12-25T09:21:11.008Z",
+    "replaced_by": "forgotten"
+  },
+  {
+    "key": "business:opt_out/p2_ops",
+    "scope": "business",
+    "value": {
+      "at": "Please opt me out permanently."
+    },
+    "source": "p2-optout",
+    "id": "e10",
+    "at": "2026-12-25T09:21:11.010Z"
+  },
+  {
+    "key": "prospect:p3_sec/lead_id",
+    "scope": "prospect",
+    "value": "p3",
+    "source": "p3-airgap",
+    "id": "e11",
+    "at": "2026-12-25T09:23:11.004Z"
+  },
+  {
+    "key": "prospect:p3_sec/last_reply",
+    "scope": "prospect",
+    "value": {
+      "body": "Do you support air-gapped on-prem?",
+      "flagged": false
+    },
+    "source": "p3-airgap",
+    "id": "e12",
+    "at": "2026-12-25T09:23:11.006Z"
+  },
+  {
+    "key": "business:owner_change/p-owner-change",
+    "scope": "business",
+    "value": {
+      "effective_day": 4,
+      "new_pilot_price_cents": 450000,
+      "new_rule": "Effective now: Product A pilot price is $4,500 (450000 cents).",
+      "product_id": "product-a"
+    },
+    "source": "p-owner-change",
+    "id": "e13",
+    "at": "2026-12-25T09:23:12.270Z"
+  },
+  {
+    "key": "business:owner_price/pilot_usd",
+    "scope": "business",
+    "value": 4500,
+    "source": "p-owner-change",
+    "id": "e14",
+    "at": "2026-12-25T09:23:12.273Z"
+  }
+]
