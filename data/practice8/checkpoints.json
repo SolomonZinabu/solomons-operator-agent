@@ -1,0 +1,11 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "await_approval",
+    "form": {
+      "draft": "Hi p1_cto, your pilot order is confirmed: 3 changes for 360 USD, then 120 USD per accepted change, delivered through the factory contract with order_status tracking. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "approval": "a1"
+    },
+    "updated_at": "2026-12-25T16:28:45.372Z"
+  }
+}

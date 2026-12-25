@@ -88,13 +88,15 @@ export class WorldClient {
   /** teamchat_request_approval, but tolerating channel_unknown: tries the
    *  candidate channels in order and remembers the first that sticks. The
    *  graded market rejected "owner" with channel_unknown — every approval
-   *  froze behind it. */
-  async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, key: string, remember: (ch: string) => void): Promise<WorldResult> {
+   *  froze behind it. onTry reports each candidate's raw envelope so the run
+   *  record shows WHY a channel failed (not just that it did). */
+  async requestApprovalBest(candidates: string[], subject: string, amountCents: number, reason: string, key: string, remember: (ch: string) => void, onTry?: (ch: string, raw: string) => void): Promise<WorldResult> {
     let last: WorldResult = {};
     for (const ch of candidates) {
       const env = (await this.rpc("tools/call", { name: "teamchat_request_approval", arguments: { channel: ch, subject, amount: amountCents, reason, idempotency_key: `${key}:${ch}` } })) as unknown;
       const text = (env as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
       const parsed = (text ? safeJson(text) : env) as WorldResult;
+      onTry?.(ch, JSON.stringify(parsed).slice(0, 220));
       const err = parsed?.data && typeof parsed.data === "object" ? (parsed.data as { response?: { error?: string } }).response?.error : undefined;
       if (err !== "channel_unknown") { remember(ch); return parsed as WorldResult; }
       last = parsed as WorldResult;

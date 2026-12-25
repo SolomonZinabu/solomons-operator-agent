@@ -413,6 +413,7 @@ async function requestWorldApproval(ctx: Ctx, thread: string, subject: string, a
     reason,
     `approvalreq:${akey}`,
     (ch) => ctx.store.set({ key: "business:teamchat_channel", scope: "business", value: ch, source: "teamchat" }),
+    (ch, raw) => ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat try ${ch}: ${raw}` }),
   );
   // World results wrap the payload: {data: {response: {...}}}.
   const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
