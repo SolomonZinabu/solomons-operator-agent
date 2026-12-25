@@ -131,10 +131,11 @@ export function statedPostRule(text: string): string | undefined {
   return undefined;
 }
 
-/** The people a brief tells us to talk to ("talk to owner_ceo, owner_ops and
- *  owner_finance via ask_person before quoting or scheduling"): ids with an
- *  underscore that are no tool names. */
+/** The people a text tells us to talk to: "talk to owner_ceo, owner_ops and
+ *  owner_finance via ask_person", "check with our Ops Lead (owner_ops)". An id
+ *  counts when it names a role on the owner's side; a page, a tool or a CRM
+ *  stage looks the same and does not ("owner_brief", "handed_to_owner"). */
 export function statedPeople(text: string): string[] {
-  const tools = /^(?:crm|world|policy|calendar|teamchat|ask|start|start_session|webhook|operator)_/;
-  return [...new Set([...text.matchAll(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g)].map((m) => m[0]))].filter((x) => !tools.test(x) && !/^[cp]\d+_/.test(x) && !/_(?:id|now|cents|day|week)$/.test(x));
+  return [...new Set([...text.matchAll(/\b(?:p_)?owner_[a-z0-9]+\b|\b[a-z][a-z0-9]*_(?:ceo|cfo|cto|coo|ops|operations|finance|controller|lead|manager)\b/g)].map((m) => m[0]))]
+    .filter((x) => !/^[cp]\d+_/.test(x) && !/_(?:brief|policy|rules?|changed|change|id|key|email|slack|approvals?|approval_id)$/.test(x));
 }

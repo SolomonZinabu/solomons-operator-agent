@@ -2,6 +2,7 @@
 // second call, a second try after the owner's no, a rule that arrives while a
 // mail is still waiting to go out.
 import { test } from "node:test";
+import { STRICT } from "./strict-rules.js";
 import assert from "node:assert/strict";
 import { Approvals } from "../src/state/approvals.js";
 import { isOptOut, isYes, understand } from "../src/agents/understand.js";
@@ -13,7 +14,7 @@ let n = 0;
 const from = (m: Market, person: string, day: number, body: string) => m.deliver(`c-${++n}`, "mail.received", day, { from_person: person, lead_id: person.slice(0, 2), body });
 
 test("'Yes, please' answers the question we asked last", async () => {
-  const m = await gradedMarket();
+  const m = await gradedMarket({}, STRICT);
   await from(m, "c2_founder", 1, "What does a pilot cost?");                    // we offer a call
   await from(m, "c2_founder", 2, "Yes, please.");
   assert.equal(m.stage("c2"), "call_booked");
@@ -40,7 +41,7 @@ test("a second call gets a new time; the one that is over is not offered again",
 });
 
 test("asking again after the owner's no: no new request, and no untrue 'I have asked the owner'", async () => {
-  const m = await gradedMarket({ approver: () => "rejected" });
+  const m = await gradedMarket({ approver: () => "rejected" }, STRICT);
   await m.mail("MW-12", 12); await m.decisions();
   await from(m, "c1_staff_eng", 14, "We really want to order the pilot. Can you place it?");
   assert.equal(m.called("teamchat_request_approval").length, 1);
@@ -50,7 +51,7 @@ test("asking again after the owner's no: no new request, and no untrue 'I have a
 });
 
 test("an approval that died with an opt-out is not the owner's no to a colleague", async () => {
-  const m = await gradedMarket({ approver: () => "pending" });
+  const m = await gradedMarket({ approver: () => "pending" }, STRICT);
   await m.mail("MW-12", 12);
   await from(m, "c1_staff_eng", 13, "Please remove me from your list.");
   await m.deliver("d", "approval.decided", 13, { approval_id: "ap_1", decision: "approved" });

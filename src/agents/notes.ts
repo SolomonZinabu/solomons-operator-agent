@@ -9,12 +9,16 @@ type Note = { text: string; urgent?: boolean };
 const all = (ctx: Ctx): Note[] => fact<Note[]>(ctx, NOTES) ?? [];
 const save = (ctx: Ctx, notes: Note[], source: string): void => { ctx.store.note(NOTES, notes, source); };
 
-export const ownerNotes = (ctx: Ctx): string[] => all(ctx).map((n) => n.text);
+export const ownerNotes = (ctx: Ctx): string[] => [...all(ctx)].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent)).map((n) => n.text);
 /** urgent = the owner must decide or repair something; the rest can wait for
  *  the next round when telling costs money. */
 export function noteForOwner(ctx: Ctx, text: string, urgent = false): void {
   const notes = all(ctx);
-  if (!notes.some((n) => n.text === text)) save(ctx, [...notes, { text, ...(urgent ? { urgent } : {}) }].slice(-15), "note");
+  if (notes.some((n) => n.text === text)) return;
+  const all15 = [...notes, { text, ...(urgent ? { urgent } : {}) }];
+  // Too many? The oldest routine note goes, never one that needs the owner.
+  if (all15.length > 15) all15.splice(Math.max(0, all15.findIndex((n) => !n.urgent)), 1);
+  save(ctx, all15, "note");
 }
 export const hasUrgentNote = (ctx: Ctx): boolean => all(ctx).some((n) => n.urgent) && canTell(ctx);
 export function clearNotes(ctx: Ctx, delivered: string[]): void {

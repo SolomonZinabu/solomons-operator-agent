@@ -13,6 +13,7 @@ import { Approvals } from "../src/state/approvals.js";
 import { Store } from "../src/state/store.js";
 import { Traces } from "../src/state/traces.js";
 import { Outbox } from "../src/state/outbox.js";
+import { STRICT } from "../tests/strict-rules.js";   // cases about approvals: an owner who wants to see every order
 import { CHANGE, START, closeMarkets, gradedMarket } from "../market/sim/graded.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,7 +26,7 @@ type CaseResult = { id: string; source: string; behavior: string; runs: { pass: 
 /** A case on the graded market: recorded events in, the market's own records out. */
 async function onGradedMarket(c: any): Promise<{ failures: string[]; evidence: string }> {
   const failures: string[] = [], proof: string[] = [], e = c.expect ?? {};
-  const m = await gradedMarket({ ...(c.approver === "rejected" ? { approver: () => "rejected" as const } : c.approver ? { approver: (r: { subject: string }, now: number) => now < START + 22 * 86_400_000 ? "pending" as const : r.subject === "order:c1" ? "approved" as const : "rejected" as const } : {}), ...("approvalsChannel" in c ? { approvalsChannel: c.approvalsChannel } : {}) });
+  const m = await gradedMarket({ ...(c.approver === "rejected" ? { approver: () => "rejected" as const } : c.approver ? { approver: (r: { subject: string }, now: number) => now < START + 22 * 86_400_000 ? "pending" as const : r.subject === "order:c1" ? "approved" as const : "rejected" as const } : {}), ...("approvalsChannel" in c ? { approvalsChannel: c.approvalsChannel } : {}) }, c.strict ? STRICT : undefined);
   try {
     let n = 0;
     for (const s of c.steps) {

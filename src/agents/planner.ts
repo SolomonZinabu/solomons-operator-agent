@@ -2,7 +2,8 @@
 // the owner what was done, measures the companies against the owner's goal, and
 // late in the cycle hands over the ones that have no outcome yet — with the
 // reason, because "contacted" is not an end state anybody asked for.
-import { WorldRefused } from "../world/client.js";
+import { createHash } from "node:crypto";
+import { WorldRefused, isOutage } from "../world/client.js";
 import { fact, leadsOf, ownerPersonaOf, responseOf, virtualDay, type Ctx, type Lead, type When } from "./context.js";
 import { recordStage, stageOf } from "./executor.js";
 import { channelRoi } from "./campaigns.js";
@@ -17,21 +18,28 @@ import { readLeads } from "./research.js";
 export async function tellOwner(ctx: Ctx, event: string, tick = false): Promise<void> {
   const notes = ownerNotes(ctx);
   if (!ctx.world || notes.length === 0 || !canTell(ctx)) return;
-  const text = `From your operator agent:\n- ${notes.join("\n- ")}`.slice(0, 1900);
+  // What does not fit waits for the next message; urgent notes come first.
+  const fits: string[] = [];
+  let size = 30;
+  for (const n of notes) { if (fits.length > 0 && size + n.length + 3 > 1900) break; fits.push(n.slice(0, 1800)); size += n.length + 3; }
+  const text = `From your operator agent:\n- ${fits.join("\n- ")}`;
+  // The text is in the key: with "note:heartbeat" alone the market replayed its
+  // first answer, and every later note was marked as told and never arrived.
+  const key = `note:${event}:${createHash("sha256").update(text).digest("hex").slice(0, 12)}`;
   const refused = refusedChannels(ctx);
   const chat = [...new Set([fact<string>(ctx, "business:teamchat_channel"), ...(fact<string[]>(ctx, "business:teamchat_stated") ?? [])])].filter((c): c is string => !!c && !refused.includes(c));
   try {
     let told = "";
     for (const ch of chat.slice(0, 2)) {
-      try { await ctx.world.postToTeam(ch, text, `note:${event}`); told = `#${ch}`; break; }
+      try { await ctx.world.postToTeam(ch, text, key); told = `#${ch}`; break; }
       catch (e) { if (!(e instanceof WorldRefused)) throw e; if (/channel_unknown/.test(String(e))) rememberRefused(ctx, [ch]); }
     }
     const own = (fact<string[]>(ctx, "business:channels") ?? []).find((c) => /owner/i.test(c) && /slack|chat/i.test(c));
     if (!told && own && !tick && !hasUrgentNote(ctx)) return;
-    if (!told && own) { await ctx.world.sendMail(own, ownerPersonaOf(ctx), "From your operator agent", text, `note:${event}`); told = own; }
-    if (told) clearNotes(ctx, notes); else tellFailed(ctx);
+    if (!told && own) { await ctx.world.sendMail(own, ownerPersonaOf(ctx), "From your operator agent", text, key); told = own; }
+    if (told) clearNotes(ctx, notes.slice(0, fits.length)); else tellFailed(ctx);
     ctx.traces.add({ event_id: event, agent: "lead-planner", action: "owner_report", tier: "tell", summary: told ? `owner told in ${told}: ${notes.join(" | ").slice(0, 400)}` : `owner not told yet: no channel known (${notes.length} notes waiting)` });
-  } catch (e) { tellFailed(ctx); ctx.traces.add({ event_id: event, agent: "lead-planner", action: "owner_report", summary: `telling the owner failed, notes kept: ${String(e).slice(0, 160)}` }); }
+  } catch (e) { if (!isOutage(e)) tellFailed(ctx); ctx.traces.add({ event_id: event, agent: "lead-planner", action: "owner_report", summary: `telling the owner failed, notes kept: ${String(e).slice(0, 160)}` }); }
 }
 
 export const OUTCOMES = new Set(["call_booked", "pilot_ordered", "handed_to_owner", "declined", "opted_out"]);

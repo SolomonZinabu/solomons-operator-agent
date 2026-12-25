@@ -40,6 +40,9 @@ export function itemIn(parsed: unknown): RelayItem | null {
 }
 
 let currentClient: Client | null = null;
+/** An ack or a reply is a small call. In graded run 2 the first reply to `stop`
+ *  hung for 10 seconds and the second landed one second before the deadline. */
+const CALL_MS = 4_000;
 
 async function connectRelay(d: RelayDeps): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL(d.relayUrl), {
@@ -71,12 +74,15 @@ async function replyWithRetry(d: RelayDeps, messageId: string | undefined, reply
     const c = currentClient;
     if (c) {
       try {
-        await c.callTool({ name: "endpoint_reply", arguments: { message_id: messageId, ...reply } });
+        const res = await c.callTool({ name: "endpoint_reply", arguments: { message_id: messageId, ...reply } }, undefined, { timeout: CALL_MS });
+        if ((res as { isError?: boolean }).isError) throw new Error(`endpoint_reply: ${JSON.stringify(textContent(res)).slice(0, 200)}`);
         d.log({ kind: "relay_reply", msg: "replied", messageId, reply: JSON.stringify(reply).slice(0, 300) });
         return;
       } catch (e) {
         const msg = String(e);
-        if (/401|403|unauthorized|invalid.*key|unknown message|not found|expired/i.test(msg)) {
+        // "Session not found" is about our connection, not about the message: the
+        // next connection can still deliver the answer.
+        if (!/session/i.test(msg) && /401|403|unauthorized|invalid.*key|unknown message|not found|expired/i.test(msg)) {
           d.log({ kind: "error", msg: "reply terminal (run closed or message gone)", messageId, error: msg.slice(0, 200) });
           return;
         }
@@ -142,14 +148,14 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
         const messageId = item.message_id;
         d.log({ kind: "relay_item", msg: "inbox item", item });
 
-        // A failed ack must not cost us the item: the relay may have taken the
-        // ack and lost only its answer, and then nobody sends the item again.
-        // Handling it twice is harmless (first answers are kept per event).
-        let ackError: unknown;
-        if (messageId) {
-          try { await client.callTool({ name: "endpoint_inbox_ack", arguments: { message_id: messageId } }); }
-          catch (e) { ackError = e; }
-        }
+        // The ack goes out beside the work. A lost ack must not cost us the item
+        // (nobody sends it again), and a HANGING one must not hold up the next
+        // poll: it blocked everything, the kill switch included, for as long as
+        // the SDK waits (60 s). Handling an item twice is harmless.
+        const acked: Promise<unknown> = messageId
+          ? client.callTool({ name: "endpoint_inbox_ack", arguments: { message_id: messageId } }, undefined, { timeout: CALL_MS })
+              .catch((e: unknown) => d.log({ kind: "warn", msg: "ack failed; the item is handled anyway", messageId, error: String(e).slice(0, 200) }))
+          : Promise.resolve();
         const itemToHandle = item;
         // The handler runs detached; its reply retries against the CURRENT
         // connection so a mid-handler reconnect never drops a finished answer.
@@ -161,9 +167,9 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
             d.log({ kind: "error", msg: "handler threw", messageId, error: String(e).slice(0, 500) });
             reply = { error: { message: String(e).slice(0, 500) } };
           }
+          await Promise.race([acked, new Promise((r) => setTimeout(r, 1500))]);   // ack first, when it is quick
           await replyWithRetry(d, messageId, reply);
         })();
-        if (ackError) throw ackError;   // reconnect; the handler is already running
       }
     } catch (e) {
       // Fast reconnect: the relay closes the session after a delivered item, so

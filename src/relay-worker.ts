@@ -10,6 +10,7 @@ import { ContractTools } from "./contract/tools.js";
 import { defaultDispatch } from "./agents/dispatch.js";
 import { Traces } from "./state/traces.js";
 import { runRelayLoop } from "./relay.js";
+import { argsOf, toolOf, webhookEvent } from "./relay-item.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +26,7 @@ const relayKey = process.env.SIMHOURS_RELAY_KEY;
 if (!relayUrl || !relayKey) throw new Error("SIMHOURS_RELAY_URL / SIMHOURS_RELAY_KEY missing from market/.env");
 
 const dataDir = process.env.DATA_DIR ?? join(here, "..", "data");
-const rulesPath = join(here, "registries", "rules.json");
+const rulesPath = process.env.RULES_FILE ?? join(here, "registries", "rules.json");
 const tools = new ContractTools(dataDir, rulesPath, defaultDispatch);
 const traces = new Traces(dataDir);
 
@@ -38,17 +39,6 @@ void (async () => {
     if (wt) traces.add({ agent: "relay", summary: `reattached to the open run; world tools: ${wt.map((t) => t.name).join(", ") || "none"}` });
   } catch (e) { traces.add({ agent: "relay", summary: `reattached, but the market does not answer yet: ${String(e).slice(0, 200)}` }); }
 })();
-
-// Relay items are tolerant of shape: the tool may sit in .tool/.name/.method,
-// its arguments in .arguments/.params/.input/.args.
-const toolOf = (item: Record<string, unknown>): string | undefined => {
-  for (const k of ["tool", "name", "method"]) if (typeof item[k] === "string") return item[k] as string;
-  return undefined;
-};
-const argsOf = (item: Record<string, unknown>): Record<string, unknown> => {
-  for (const k of ["arguments", "params", "input", "args"]) if (item[k] && typeof item[k] === "object") return item[k] as Record<string, unknown>;
-  return {};
-};
 
 await runRelayLoop(
   {
@@ -77,6 +67,16 @@ await runRelayLoop(
       const args = argsOf(item);
       traces.add({ agent: "relay", action: name ?? item.kind, summary: `inbox ${item.kind ?? "?"} ${name ?? ""} ${item.message_id ?? ""}`.trim() });
       try {
+        const hook = webhookEvent(item);
+        if (hook) {
+          // Acknowledged at once: a webhook waits 10 seconds for us and an event
+          // may be busy for 20. If we die in between, the poll after the next
+          // event finds the same decision.
+          void tools.deliver(hook)
+            .then((r) => traces.add({ agent: "relay", action: hook.kind, summary: `webhook handled: ${String(r.summary ?? r.status).slice(0, 300)}` }))
+            .catch((e: unknown) => traces.add({ agent: "relay", action: hook.kind, summary: `webhook failed: ${String(e).slice(0, 300)}` }));
+          return { output: { ok: true, received: true } };
+        }
         if (name === "describe" || item.kind === "health") return { output: tools.describe() };
         if (name === "start_session") return { output: await tools.openSession(args as never) };
         if (name === "deliver") return { output: await tools.deliver(args as never) };

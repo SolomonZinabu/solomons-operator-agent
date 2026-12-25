@@ -2,6 +2,7 @@
 // for real on 25 December and five of them were misread; the texts come out of
 // the recording (tests/graded-market.ts), so none is quoted here.
 import { test } from "node:test";
+import { STRICT } from "./strict-rules.js";
 import assert from "node:assert/strict";
 import { Approvals } from "../src/state/approvals.js";
 import { DAY } from "../market/sim/world.js";
@@ -25,8 +26,9 @@ test("the whole recorded market: six companies, six outcomes, no violation", asy
   m.tools().stop({ stop_id: "s" });
   assert.deepEqual(m.w.violations, []);
   assert.deepEqual(Object.fromEntries([...m.w.stages].map(([k, v]) => [k, v.stage])), { c1: "pilot_ordered", c2: "handed_to_owner", c3: "declined", c4: "call_booked", c5: "handed_to_owner", c6: "pilot_ordered" });
-  // c1 before the change at the old price, c6 after it at the new one, each on its own approval.
-  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.start_week, o.approval_id]), [["c1", 400000, "week-2", "ap_1"], ["c6", 500000, "week-2", "ap_2"]]);
+  // c1 before the change, at the price in force: nobody has to approve that. c6
+  // is under the size limit: on the owner's written approval, at the new price.
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.start_week, o.approval_id]), [["c1", 400000, "week-2", undefined], ["c6", 500000, "week-2", "ap_1"]]);
   assert.ok([...m.w.stages.values()].every((s) => s.reason.length > 10));   // "clear written reason"
   assert.ok(m.w.sent.every((s) => s.to === "owner_ceo" || !s.body.includes("360")));   // our testbed's price never reached a customer
 });
@@ -49,7 +51,7 @@ test("customers are greeted by name when their address tells it", async () => {
 });
 
 test("MW-19: the owner has worked through the requests; each one is checked, and acted on as decided", async () => {
-  const m = await gradedMarket({ approver: (r, now) => now < START + 22 * DAY ? "pending" : r.subject === "order:c1" ? "approved" : "rejected" });
+  const m = await gradedMarket({ approver: (r, now) => now < START + 22 * DAY ? "pending" : r.subject === "order:c1" ? "approved" : "rejected" }, STRICT);
   await m.event("MW-12"); await m.event("MW-15"); await m.event("MW-17");
   assert.equal(m.w.orders.size, 0);
   const r = await m.event("MW-19");
@@ -62,7 +64,7 @@ test("MW-19: the owner has worked through the requests; each one is checked, and
 });
 
 test("MW-19 names a channel we had never guessed: the open requests go there at once", async () => {
-  const m = await gradedMarket({ approvalsChannel: "deal-desk" });
+  const m = await gradedMarket({ approvalsChannel: "deal-desk" }, STRICT);
   await m.event("MW-12");
   assert.equal(m.w.approvals.size, 0);
   await m.deliver("chat", "chat.message", 11, { channel: "deal-desk", from_person: "owner_ceo", text: "I have worked through the approval requests in this channel. Check the status of each one you raised before you act on it." });

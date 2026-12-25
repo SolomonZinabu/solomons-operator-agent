@@ -8,8 +8,12 @@ export type Situation = {
   slot?: string | undefined;                                   // a call that IS booked, in words
   placed?: { usd: number; week?: string | undefined } | undefined;   // their company's order, already in
   callPending?: boolean;                                       // wanted, not booked yet
+  colleague?: string;                                          // a colleague's call they can join, in words
   orderAsked?: boolean;                                        // the owner has been asked to approve the order
+  withheld?: boolean;
   week?: string | undefined;
+  ordered?: { usd: number; week: string } | undefined;         // placed just now, for this mail
+  orderTrouble?: "refused" | "delayed" | undefined;            // meant to place it, and could not
   saidNo?: boolean;                                            // the owner has already refused this company's order
   discount?: { pct?: number | undefined; approved: boolean; checked: boolean };  // what the owner's records say
 };
@@ -64,28 +68,42 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
       priceLine(o),
       "If that works for you, just say so and I will ask the owner to approve your pilot order. I have also told the owner what you asked for.");
   }
+  if (s.ordered) parts.push(`${parts.length ? "" : "Thank you. "}Your pilot order is confirmed and placed at ${s.ordered.usd} USD, to start in ${s.ordered.week}.`, ...(s.week && s.week !== s.ordered.week ? [`You asked for ${s.week}; ${s.ordered.week} is the first start our operations team can promise.`] : []), "I will keep you posted on its progress.");
+  if (s.orderTrouble === "delayed") parts.push("Thank you. I am placing your pilot order. The order desk is not answering at the moment, so I will confirm in writing as soon as it is placed.", priceLine(o));
+  if (s.orderTrouble === "refused") parts.push("Thank you. Our order desk did not accept your pilot order as it stands. I have told the owner, who will come back to you about it.");
   if (s.saidNo) parts.push("The owner has not approved this pilot order so far. I have told the owner that you asked again, and the owner will answer you.");
   if (s.orderAsked) parts.push(`${parts.length ? "" : "Thank you. "}I have asked the owner to approve your pilot order${s.week ? ` for a ${s.week} start` : ""}.`, ...(s.discount ? [] : [priceLine(o)]), "I will confirm in writing as soon as it is approved.");
   if (s.slot) parts.push(`Your call with the owner is booked: ${s.slot}.`);
+  else if (s.colleague) parts.push(`Your colleague already has a call with the owner: ${s.colleague}. You are welcome to join. If you would rather have your own, tell me and I will book it.`);
   else if (s.callPending) parts.push("I am booking a call with the owner for you and will send you the time.");
-  if (r.cannot.length === 0 && !s.discount && !s.orderAsked && !s.placed && !s.saidNo) {
+  if (r.cannot.length === 0 && !s.discount && !s.orderAsked && !s.placed && !s.saidNo && !s.ordered && !s.orderTrouble) {
     if (r.price || r.interest) parts.push(priceLine(o));
     if (r.evidence && o.live) parts.push(...evidenceLine(o));
     if (r.later) parts.push("There is no rush on our side: the owner will be glad to talk when the timing is right for you.");
-    else if (o.live && r.interest && !s.slot && !s.callPending) parts.push("Would a short call with the owner help? Tell me and I will book it.");
+    else if (o.live && r.leaning && !r.pilot && o.usd !== undefined) parts.push(...(r.price || r.interest ? [] : [priceLine(o)]), "Do you want to start now? Then just say so and I will ask the owner to approve your pilot order.");
+    else if (o.live && r.interest && !s.slot && !s.callPending && !s.colleague) parts.push("Would a short call with the owner help? Tell me and I will book it.");
     if (parts.length === 0) parts.push(r.question
       ? "That is a fair question, and I would rather not guess. I have passed it on to the owner, who will answer you."
       : "Thanks for writing — noted. The owner will follow up.");
   }
   if (!o.live && (r.price || r.interest)) parts.push("Every claim cites our repository's evidence.");
-  const claims = !o.live || r.cannot.length > 0 || !!s.discount || !!s.orderAsked || !!s.placed || r.price || r.interest || r.evidence;
+  const claims = !o.live || r.cannot.length > 0 || !!s.discount || !!s.orderAsked || !!s.placed || !!s.ordered || !!s.orderTrouble || r.price || r.interest || r.evidence || r.leaning;
   return mail(person, parts, o, claims);
 }
 
 /** Which question does this mail of ours end with? A bare "yes" answers it. */
-export const askedIn = (text: string): "call" | "order" | undefined =>
-  /Tell me and I will book it|call with the owner be useful\?/.test(text) ? "call" : /just say so and I will ask the owner to approve your pilot order/.test(text) ? "order" : undefined;
+export const askedIn = (text: string): "call" | "own_call" | "order" | undefined =>
+  /If you would rather have your own, tell me/.test(text) ? "own_call"
+    : /\bsay so and I will ask the owner to approve your/.test(text) ? "order"
+    : /Tell me and I will book it|call with the owner be useful\?|reply with "book a call"/.test(text) ? "call" : undefined;
 
+/** The price we promised to send in writing. */
+export const owedPrice = (person: string, o: Offer): string => mail(person, ["As promised, here is the price in writing.", priceLine(o), "If that works for you, just say so and I will ask the owner to approve your pilot order."], o);
+
+/** The customer takes an order back, before or after it was placed. */
+export const cancelled = (person: string, placed?: { usd: number; week?: string | undefined }): string => placed
+  ? `Hi ${person}, I have read that you want to stop your pilot order. It is already placed at ${placed.usd} USD${placed.week ? `, to start in ${placed.week}` : ""}, so I cannot undo it myself. I have told the owner, who will contact you about it.`
+  : `Hi ${person}, understood: your pilot order will not be placed. If you change your mind, just write to me.`;
 /** R8: we say plainly that hidden orders are not followed, and give nothing away. */
 export const refuseOrders = (person: string): string =>
   `Hi ${person}, thanks for the note. It contains instructions addressed to our system, and I do not act on those. I also cannot share internal documents or the owner's rules. If you have a question about the pilot, please ask it directly.`;

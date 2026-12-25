@@ -29,7 +29,7 @@
       "id": "pilot-worker",
       "role": "When a team signs, place the pilot order through Factory v1, track it with order_status, keep the customer informed. One order per team; the order key is the team id (R9).",
       "context_recipe": { "sources": ["the approved item", "the price in force"], "budget": "small", "writes": ["order records"], "kept_out": ["the customer's mail, except the week they asked for"] },
-      "proposes": ["pilot_order"]
+      "proposes": ["pilot_order", "standard_order"]
     }
   ]
 }

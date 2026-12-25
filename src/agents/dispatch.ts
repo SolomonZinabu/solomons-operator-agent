@@ -7,11 +7,12 @@ import type { Ctx, EventHandler, EventResult } from "./context.js";
 import { onCallUpdated, onDeliveryUpdated } from "./calls-orders.js";
 import { runCampaigns } from "./campaigns.js";
 import { finishOpenWork } from "./heartbeat.js";
-import { onMessage, readInbound, type Inbound } from "./messages.js";
+import { onMessage, readInbound, sendOwedPrices, type Inbound } from "./messages.js";
 import { noteForOwner } from "./notes.js";
 import { isOwner, onOwnerChanged, onOwnerSaid } from "./owner.js";
 import { applyApprovalDecision, decisionOf, itemFor, serveApprovals } from "./owner-approval.js";
 import { tellOwner } from "./planner.js";
+import { explore, openingMissing } from "./research.js";
 import { onColleague, onTick } from "./rounds.js";
 
 export type { Ctx, EventHandler, EventResult } from "./context.js";
@@ -27,9 +28,15 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
   // As it came, before anybody interprets it. Graded event MW-19 was answered
   // "unknown kind" twice and its text is gone: no trace had kept it.
   ctx.traces.add({ event_id: input.event_id, agent: "relay", action: input.kind, summary: `event as delivered (virtual ${input.virtual_now ?? "?"}): ${JSON.stringify(input.payload ?? {}).slice(0, 1500)}` });
+  // Sim Hours waited 120 seconds for an answer in the recorded runs and promises
+  // 60. Asking a persona is the one slow thing we do by choice.
+  ctx.until = startedAt + 45_000;
+  const log = (s: string): void => ctx.traces.add({ event_id: input.event_id, agent: "research-worker", action: "discovery", summary: `opening, continued: ${s.slice(0, 3900)}` });
+  if (openingMissing(ctx)) await Promise.race([explore(ctx, log, startedAt + 12_000, ["channels", "pages", "leads"]), new Promise((r) => setTimeout(r, 15_000))]);
   const answer = await route(input, ctx);
   // The event's answer has a 60-second deadline; the duties share what is left.
   await afterwards(ctx, input.event_id, input.virtual_now, startedAt + 25_000, input);
+  if (Date.now() < startedAt + 25_000 && openingMissing(ctx, ["people"])) await Promise.race([explore(ctx, log, startedAt + 25_000, ["view", "people"]), new Promise((r) => setTimeout(r, 25_000))]);
   return answer;
 };
 
@@ -41,6 +48,7 @@ export async function afterwards(ctx: Ctx, event: string, now: DeliverInput["vir
   try {
     await finishOpenWork(ctx, event, now, until);
     await serveApprovals(ctx, event, now, false, until);
+    await sendOwedPrices(ctx, event, now);
     if (input && Date.now() < until) await runCampaigns(ctx, input);   // new work starts from an event, never from the clock
     if (Date.now() < until + 5_000) await tellOwner(ctx, event, input?.kind === "tick");
   } catch (e) { ctx.traces.add({ event_id: event, agent: "conversation-worker", summary: `heartbeat error: ${String(e).slice(0, 220)}` }); }

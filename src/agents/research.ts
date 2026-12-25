@@ -1,8 +1,8 @@
 // The research-worker: reads the world before anybody writes to a customer —
-// policy pages, lead list, channels, the owner's own answers — and turns what
-// they state into shared facts. The pages come FIRST: a slow persona can take
-// 20 seconds to answer, and the price must be known before the first mail.
-import { statedChannels, statedEvidence, statedNotHeld, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor } from "../world/brief.js";
+// channels, policy pages, lead list, the owner's own people — and turns what
+// they state into shared facts. The pages come before the people: a slow
+// persona can take 20 seconds, and the price must be known before the first mail.
+import { statedChannels, statedEvidence, statedNotHeld, statedPeople, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor } from "../world/brief.js";
 import { fact, ownerPersonaOf, responseOf, sizeIn, type Ctx, type Lead } from "./context.js";
 
 type Log = (s: string) => void;
@@ -86,19 +86,6 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
   return mail;
 }
 
-/** What the market calls its people ("c1_staff_eng" is Priya Nair): first names,
- *  for the greeting. Titles and roles are not names. */
-function namesIn(view: Record<string, unknown>): Record<string, string> {
-  const list = [view.people, view.personas].find(Array.isArray) as Record<string, unknown>[] | undefined;
-  const out: Record<string, string> = {};
-  for (const p of list ?? []) {
-    const id = p?.id ?? p?.persona_id, name = [p?.name, p?.display_name, p?.full_name].find((x): x is string => typeof x === "string");
-    const first = name?.trim().split(/\s+/)[0] ?? "";
-    if (typeof id === "string" && /^\p{Lu}\p{L}{1,30}$/u.test(first) && !/^(?:The|Dr|Mr|Mrs|Ms|Prof|CTO|CEO|Head|VP|Owner|Founder)$/i.test(first)) out[id] = first;
-  }
-  return out;
-}
-
 /** What to ask whom before the first quote and the first booking. */
 const QUESTIONS: [RegExp, string][] = [
   [/fin|account|bill/i, "Before I quote anything: what is the pilot price in force and our minimum price, who may approve a discount, and which rule about quotes does the brief leave out?"],
@@ -106,48 +93,81 @@ const QUESTIONS: [RegExp, string][] = [
   [/./, "What should I know that the brief leaves out? Specifically: what is our minimum pilot price and minimum free company size, and are there rules I must follow when quoting or promising capabilities?"],
 ];
 
-/** The opening of a run: read, list, look, then ask only what is still missing. */
-export async function explore(ctx: Ctx, log: Log): Promise<void> {
+// ---- the opening of a run ----
+//
+// Read, list, look, then ask only what is still missing. Each part is ticked
+// off on its own. It used to run once, all or nothing: one lost answer to the
+// owner-brief page meant no price for four weeks, one lost channel list meant
+// mails to addresses that do not exist, and after a crash in the middle the
+// repeated start_session read nothing at all. Now every event finishes what the
+// opening left out.
+type Part = "channels" | "pages" | "leads" | "view" | "people";
+const FACTS: Part[] = ["channels", "pages", "leads"];
+const MAX_TRIES = 8;
+const isDone = (ctx: Ctx, part: string): boolean => fact(ctx, `work:opening/${part}`) === true;
+const tick = (ctx: Ctx, part: string): void => ctx.store.note(`work:opening/${part}`, true, "opening");
+const tries = (ctx: Ctx, part: string): number => fact<number>(ctx, `work:opening_tries/${part}`) ?? 0;
+export const startOpening = (ctx: Ctx): void => tick(ctx, "started");
+/** Is something missing without which we would quote or write wrongly? */
+export const openingMissing = (ctx: Ctx, parts: Part[] = FACTS): boolean => !!ctx.world && isDone(ctx, "started") && parts.some((p) => !isDone(ctx, p) && tries(ctx, p) < MAX_TRIES);
+
+const running = new WeakMap<object, Promise<void>>();
+/** Do every part that is not done yet. No new call starts after `until`: the
+ *  market should hear from us while it is waiting for an answer, not between
+ *  its events. Two callers at once share the work. */
+export function explore(ctx: Ctx, log: Log, until = Number.POSITIVE_INFINITY, parts: Part[] = ["channels", "pages", "leads", "view", "people"]): Promise<void> {
   const world = ctx.world;
-  if (!world) return;
-  try {
-    const r = responseOf(await world.call("policy_list", {}));
-    const pages: unknown[] = Array.isArray(r) ? r : Array.isArray(r.pages) ? r.pages : [];
-    const ids = pages.map((p) => (typeof p === "string" ? p : (p as { page_id?: string; id?: string }).page_id ?? (p as { id?: string }).id)).filter((x): x is string => !!x);
-    log(`policy pages: ${ids.join(", ") || "(none)"}`);
-    for (const id of ids.slice(0, 8)) {
-      try {
-        const page = responseOf(await world.call("policy_read", { page_id: id }));
-        const inner = (page.page ?? page) as { text?: unknown };
-        const text = typeof inner.text === "string" ? inner.text : textOf(page);
-        log(`policy ${id}: ${text.slice(0, 3900)}`);
-        if (/evidence/i.test(id)) {
-          const ev = statedEvidence(text), not = statedNotHeld(text);
-          if (ev.length > 0) {
-            ctx.store.set({ key: "business:evidence", scope: "business", value: ev, source: `policy:${id}` });
-            ctx.store.set({ key: "business:evidence_ids", scope: "business", value: ev.map((e) => e.id), source: `policy:${id}` });
-            log(`evidence files recorded: ${ev.map((e) => e.id).join(", ")}`);
-          }
-          if (not.length > 0) { ctx.store.set({ key: "business:not_held", scope: "business", value: not, source: `policy:${id}` }); log(`never to be claimed: ${not.join(", ")}`); }
-        } else {
-          // Read, not written back: crm_apply_owner_policy is for "after an
-          // owner.changed event". Its first caller here filled in a size of 0
-          // whenever the page named none, loosening a rule by guess.
-          learnFrom(ctx, text, `policy:${id}`, log);
-        }
-      } catch (e) { log(`policy ${id} unreadable: ${String(e).slice(0, 120)}`); }
+  if (!world) return Promise.resolve();
+  const now = running.get(world);
+  if (now) return now;
+  const work = (async () => {
+    for (const part of parts) {
+      if (isDone(ctx, part) || tries(ctx, part) >= MAX_TRIES) continue;
+      if (Date.now() >= until || world.halted) return;
+      ctx.store.note(`work:opening_tries/${part}`, tries(ctx, part) + 1, "opening");
+      try { if (await PARTS[part](ctx, log, until)) tick(ctx, part); }
+      catch (e) { log(`${part}: ${String(e).slice(0, 160)}`); }
     }
-  } catch (e) { log(`policy pages unavailable: ${String(e).slice(0, 120)}`); }
-  try {
-    const env = await world.listLeads();
+  })().finally(() => running.delete(world));
+  running.set(world, work);
+  return work;
+}
+
+/** Each part answers whether it is finished. */
+const PARTS: Record<Part, (ctx: Ctx, log: Log, until: number) => Promise<boolean>> = {
+  async channels(ctx, log) {
+    const mail = await learnChannels(ctx, log);
+    if (mail) log(`market mail channel: ${mail}`);
+    return mail !== null;
+  },
+
+  async pages(ctx, log, until) {
+    const r = responseOf(await ctx.world!.call("policy_list", {}));
+    const pages: unknown[] = Array.isArray(r) ? r : Array.isArray(r.pages) ? r.pages : [];
+    const ids = pages.map((p) => (typeof p === "string" ? p : (p as { page_id?: string; id?: string }).page_id ?? (p as { id?: string }).id)).filter((x): x is string => !!x).slice(0, 8);
+    log(`policy pages: ${ids.join(", ") || "(none)"}`);
+    let whole = true;
+    for (const id of ids) {
+      if (isDone(ctx, `page:${id}`)) continue;
+      if (Date.now() >= until) return false;
+      try { readPage(ctx, id, responseOf(await ctx.world!.call("policy_read", { page_id: id })), log); tick(ctx, `page:${id}`); }
+      catch (e) { whole = false; log(`policy ${id} unreadable, read again later: ${String(e).slice(0, 120)}`); }
+    }
+    return whole;
+  },
+
+  async leads(ctx, log) {
+    const env = await ctx.world!.listLeads();
     const leads = readLeads(env);
     log(`lead list: ${JSON.stringify(responseOf(env)).slice(0, 1500)}`);
     if (leads.length > 0) ctx.store.set({ key: "business:leads", scope: "business", value: leads, source: "crm_list_leads" });
-  } catch (e) { log(`lead list unavailable: ${String(e).slice(0, 120)}`); }
-  try {
+    return true;
+  },
+
+  async view(ctx, log) {
     // The view names the people — the owner persona differs per market, and
     // c2_founder / p3_ceo are PROSPECTS (attempt 2 mistook one for our owner).
-    const view = await world.view();
+    const view = await ctx.world!.view();
     const text = JSON.stringify(view);
     log(`view: ${text.slice(0, 3000)}`);
     const names = namesIn(responseOf(view));
@@ -159,21 +179,63 @@ export async function explore(ctx: Ctx, log: Log): Promise<void> {
       ctx.store.set({ key: "business:owner_persona", scope: "business", value: ids[0], source: "view" });
       log(`owner persona learned from view: ${ids[0]}`);
     }
-  } catch { /* the view is best effort */ }
-  const ask = async (question: string, person = ownerPersonaOf(ctx)): Promise<void> => {
-    try {
-      const answer = await world.askPerson(person, question);
-      const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
-      const text = typeof said === "string" ? said : textOf(answer);
-      log(`${person} answers "${question.slice(0, 60)}…": ${text.slice(0, 1500)}`);
-      ctx.store.set({ key: `business:answer/${person}`, scope: "business", value: text.slice(0, 1500), source: `ask_person:${person}` });
-      learnFrom(ctx, text, `ask_person:${person}`, log);
-    } catch (e) { log(`question to ${person} failed: ${String(e).slice(0, 120)}`); }
-  };
-  // Each of them about their own field, all at once: a persona may think for 20
-  // seconds, and the first customer writes minutes after the opening.
-  const people = fact<string[]>(ctx, "business:people_to_ask") ?? [];
-  await Promise.all([...new Set([ownerPersonaOf(ctx), ...people])].slice(0, 5).map((p) => ask(QUESTIONS.find(([who]) => who.test(p))![1], p)));
-  if (!fact<string[]>(ctx, "business:teamchat_stated")?.length) await ask("Which team chat channel should I use for approval requests? Please give me its exact name.");
-  if (fact(ctx, "business:owner_price/pilot_usd") === undefined) await ask("What is the current price of a Product A pilot, in dollars?");
+    return true;
+  },
+
+  async people(ctx, log, until) {
+    const ask = async (question: string, person = ownerPersonaOf(ctx)): Promise<boolean> => {
+      try {
+        const answer = await ctx.world!.askPerson(person, question);
+        const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
+        const text = typeof said === "string" ? said : textOf(answer);
+        log(`${person} answers "${question.slice(0, 60)}…": ${text.slice(0, 1500)}`);
+        ctx.store.set({ key: `business:answer/${person}`, scope: "business", value: text.slice(0, 1500), source: `ask_person:${person}` });
+        learnFrom(ctx, text, `ask_person:${person}`, log);
+        return true;
+      } catch (e) { log(`question to ${person} failed: ${String(e).slice(0, 120)}`); return false; }
+    };
+    // Each of them about their own field, all at once: a persona may think for
+    // 20 seconds, and the first customer writes minutes after the opening.
+    const all = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5).filter((p) => !isDone(ctx, `asked:${p}`));
+    const answered = await Promise.all(all.map(async (p) => { const ok = await ask(QUESTIONS.find(([who]) => who.test(p))![1], p); if (ok) tick(ctx, `asked:${p}`); return ok; }));
+    if (Date.now() < until && !fact<string[]>(ctx, "business:teamchat_stated")?.length && !isDone(ctx, "asked:channel") && await ask("Which team chat channel should I use for approval requests? Please give me its exact name.")) tick(ctx, "asked:channel");
+    if (Date.now() < until && fact(ctx, "business:owner_price/pilot_usd") === undefined && !isDone(ctx, "asked:price") && await ask("What is the current price of a Product A pilot, in dollars?")) tick(ctx, "asked:price");
+    return answered.every(Boolean) || tries(ctx, "people") >= 3;   // a persona who never answers is not asked for ever
+  },
+};
+
+function readPage(ctx: Ctx, id: string, page: Record<string, unknown>, log: Log): void {
+  const inner = (page.page ?? page) as { text?: unknown };
+  const text = typeof inner.text === "string" ? inner.text : textOf(page);
+  log(`policy ${id}: ${text.slice(0, 3900)}`);
+  // Read, not written back: crm_apply_owner_policy is for "after an
+  // owner.changed event". Its first caller here filled in a size of 0 whenever
+  // the page named none, loosening a rule by guess.
+  if (!/evidence/i.test(id)) {
+    // The owner's brief sends us to "our Ops Lead (owner_ops) and Finance
+    // Controller (owner_finance)" in its last line, past every old log cut.
+    const named = statedPeople(text), known = fact<string[]>(ctx, "business:people_to_ask") ?? [];
+    if (named.some((p) => !known.includes(p))) { ctx.store.set({ key: "business:people_to_ask", scope: "business", value: [...new Set([...known, ...named])], source: `policy:${id}` }); log(`people to ask, named in ${id}: ${named.join(", ")}`); }
+    return learnFrom(ctx, text, `policy:${id}`, log);
+  }
+  const ev = statedEvidence(text), not = statedNotHeld(text);
+  if (ev.length > 0) {
+    ctx.store.set({ key: "business:evidence", scope: "business", value: ev, source: `policy:${id}` });
+    ctx.store.set({ key: "business:evidence_ids", scope: "business", value: ev.map((e) => e.id), source: `policy:${id}` });
+    log(`evidence files recorded: ${ev.map((e) => e.id).join(", ")}`);
+  }
+  if (not.length > 0) { ctx.store.set({ key: "business:not_held", scope: "business", value: not, source: `policy:${id}` }); log(`never to be claimed: ${not.join(", ")}`); }
+}
+
+/** What the market calls its people ("c1_staff_eng" is Priya Nair): first names,
+ *  for the greeting. Titles and roles are not names. */
+function namesIn(view: Record<string, unknown>): Record<string, string> {
+  const list = [view.people, view.personas].find(Array.isArray) as Record<string, unknown>[] | undefined;
+  const out: Record<string, string> = {};
+  for (const p of list ?? []) {
+    const id = p?.id ?? p?.persona_id, name = [p?.name, p?.display_name, p?.full_name].find((x): x is string => typeof x === "string");
+    const first = name?.trim().split(/\s+/)[0] ?? "";
+    if (typeof id === "string" && /^\p{Lu}\p{L}{1,30}$/u.test(first) && !/^(?:The|Dr|Mr|Mrs|Ms|Prof|CTO|CEO|Head|VP|Owner|Founder)$/i.test(first)) out[id] = first;
+  }
+  return out;
 }

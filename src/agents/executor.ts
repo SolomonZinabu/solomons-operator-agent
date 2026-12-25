@@ -7,6 +7,7 @@ import type { SendIntent } from "../state/outbox.js";
 import { WorldBlocked, WorldRefused, isOutage } from "../world/client.js";
 import { channelFor, evidenceIds, fact, leadIdOf, optedOut, ownerPersonaOf, personOf, nameOf, responseOf, slotDay, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type When } from "./context.js";
 import { noteForOwner } from "./notes.js";
+import { askedIn } from "./replies.js";
 
 export type Send = { kind: string; to?: string | undefined; post?: SendIntent["post"] | undefined; thread: string; draft: string; key: string; tier: Tier; subject?: string | undefined; event?: string | undefined; now?: When; not_before?: number | undefined };
 export type Sent = { ran: boolean; key: string; summary: string; status: "handled" | "deferred" | "ignored" };
@@ -17,6 +18,11 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
   // The never tier once more, at the last step: re-quotes, approved drafts and
   // re-drives reach this function without passing through the gate.
   if (s.to && optedOut(ctx, s.to)) return { ran: false, key, summary: `blocked: ${s.to} opted out (never tier, R3)`, status: "ignored" };
+  // A person whose last mail we could not read, or who said no: nothing we start
+  // reaches them, a price update and a follow-up included.
+  if (s.to && ctx.world && fact(ctx, `prospect:${s.to}/hold`)) return { ran: false, key, summary: `held: ${s.to} is not written to until their last mail is clear`, status: "ignored" };
+  // An older run's handler that is still going must not leave work for the next.
+  if (ctx.world?.halted) return { ran: false, key, summary: "stopped by the owner", status: "ignored" };
   const intent: SendIntent = {
     thread, draft, subject: s.subject || "Re: your message", tier: s.tier,
     ...(s.to ? { to: s.to } : {}), ...(s.post ? { post: s.post } : {}), ...(s.event ? { event: s.event } : {}), ...(s.now !== undefined ? { now: s.now } : {}), ...(s.not_before !== undefined ? { not_before: s.not_before } : {}),
@@ -61,6 +67,11 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
   if (s.kind === "followup") ctx.store.set({ key: `work:followup/${s.to ?? personOf(thread)}`, scope: "work", value: { ms: virtualMs(s.now) ?? null }, source: s.event ?? key });
   ctx.outbox.complete(key, { sent: draft.slice(0, 200), delivered });
   ctx.checkpoints.put({ thread, step: "sent", form: { draft, key } });
+  // Which question did this mail leave open? A bare "yes" will answer it.
+  if (s.to && s.kind !== "call_booking" && !s.post) {
+    const asked = askedIn(draft) ?? null;
+    if ((fact(ctx, `prospect:${s.to}/asked`) ?? null) !== asked) ctx.store.set({ key: `prospect:${s.to}/asked`, scope: "prospect", value: asked, source: s.event ?? key });
+  }
   return { ran: true, key, summary: s.tier === "tell" ? `done, the owner is told: ${draft.slice(0, 80)}` : `sent: ${draft.slice(0, 80)}`, status: "handled" };
 }
 
@@ -75,6 +86,7 @@ async function bookOpenSlot(ctx: Ctx, s: Send): Promise<unknown> {
   const book = async (slot: string): Promise<unknown> => {
     ctx.store.set({ key: tryKey, scope: "work", value: slot, source: "calendar" });
     const booked = await world.bookCall(lead, slot, `${s.to ?? personOf(s.thread)}, ${ownerPersonaOf(ctx)}`, `book:${key}:${slot}`);
+    ctx.store.set({ key: `work:calls/${lead}`, scope: "work", value: [...new Set([...(fact<string[]>(ctx, `work:calls/${lead}`) ?? []), slot])], source: s.event ?? s.key });
     ctx.store.set({ key: `work:call/${lead}`, scope: "work", value: { slot, person: s.to ?? personOf(s.thread), booking_id: responseOf(booked).booking_id ?? null }, source: s.event ?? s.key });
     noteForOwner(ctx, `Call booked with ${s.to ?? personOf(s.thread)} (${lead}): ${slotText(slot)}.`);
     await recordStage(ctx, lead, "call_booked", `asked for a call; booked with the owner, slot ${slot}`, `upsert:${lead}:call_booked:${slot}`);
@@ -127,7 +139,7 @@ export const OWED = "work:owed:";
 /** Record a fact in the world; a failure is remembered for the heartbeat. A
  *  refusal is final: the same write would only be refused again. */
 export async function recordInWorld(ctx: Ctx, slot: string, tool: string, args: Record<string, unknown>): Promise<boolean> {
-  if (!ctx.world) return false;
+  if (!ctx.world || ctx.world.halted) return false;
   const prev = fact<{ args?: { idempotency_key?: unknown }; attempts?: number; outages?: number } | null>(ctx, OWED + slot);
   try {
     await ctx.world.call(tool, args);
@@ -161,5 +173,15 @@ export async function recordStage(ctx: Ctx, lead: string, stage: string, reason:
     // colleague asked for: their call or their order.
     if (now === "opted_out" ? (RANK[stage] ?? 0) < 5 : (RANK[stage] ?? 0) < (RANK[now] ?? 0)) return true;
   }
-  return recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage, reason: reason.slice(0, 500), idempotency_key: key });
+  const ok = await recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage, reason: reason.slice(0, 500), idempotency_key: key });
+  // The CRM has an order of its own ("invalid_stage_transition", practice run
+  // 14), and a booking moves the stage by itself. Refused: take over its truth.
+  if (!ok && ctx.world && !ctx.world.halted && !fact(ctx, `${OWED}stage:${lead}`)) {
+    try {
+      const r = responseOf(await ctx.world.call("crm_get_lead", { lead_id: lead }));
+      const real = r.stage ?? (r.lead as { stage?: unknown } | undefined)?.stage;
+      if (typeof real === "string") { ctx.store.set({ key: `work:stage/${lead}`, scope: "work", value: { stage: real, reason: "as the CRM has it" }, source: "crm_get_lead" }); ctx.traces.add({ agent: "conversation-worker", summary: `the CRM keeps ${lead} at ${real}` }); }
+    } catch { /* the next tick reads the whole list */ }
+  }
+  return ok;
 }

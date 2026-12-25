@@ -7,11 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ContractTools } from "../src/contract/tools.js";
+import { STRICT } from "./strict-rules.js";
 import { defaultDispatch } from "../src/agents/dispatch.js";
 
 export type Args = Record<string, unknown>;
 export type Call = { name: string; args: Args };
-const rulesPath = fileURLToPath(new URL("../src/registries/rules.json", import.meta.url));
+const realRules = fileURLToPath(new URL("../src/registries/rules.json", import.meta.url));
 export const ORDER_REQUIRED = (JSON.parse(readFileSync(new URL("../data/practice10/world-tools.json", import.meta.url), "utf8")) as { name: string; inputSchema: { required: string[] } }[])
   .find((t) => t.name === "crm_submit_delivery_order")!.inputSchema.required;
 export const PILOT = "Ready to order Product A pilot for week-2.";
@@ -24,7 +25,8 @@ const dirs: string[] = [];
 afterEach(() => { globalThis.fetch = realFetch; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 /** A run attached to a stub world; `answer` decides each tool's envelope data. */
-export function world(answer: (name: string, args: Args) => unknown, brief = "Product A pilot price: $4,000 (400000 cents).") {
+export function world(answer: (name: string, args: Args) => unknown, brief = "Product A pilot price: $4,000 (400000 cents).", o: { realRules?: boolean } = {}) {
+  const rulesPath = o.realRules ? realRules : STRICT;   // most of these tests are about approvals
   const calls: Call[] = [];
   globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
     const { name, arguments: args } = (JSON.parse(init.body) as { params: { name: string; arguments: Args } }).params;

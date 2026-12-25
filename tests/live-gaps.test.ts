@@ -2,6 +2,7 @@
 // against them. None of these had failed in a test before; each could have cost
 // a run.
 import { test } from "node:test";
+import { STRICT } from "./strict-rules.js";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -123,7 +124,7 @@ test("a cancelled call gets a new time; a customer who cancels is asked, not reb
 });
 
 test("an order that is late reaches the customer and the owner; the same state is said once", async () => {
-  const m = await gradedMarket();
+  const m = await gradedMarket({}, STRICT);
   await m.mail("MW-12", 1); await m.decisions();
   const n = m.to("c1_staff_eng").length;
   await m.deliver("du", "delivery.updated", 2, { order_id: "order:c1", status: "delayed" });

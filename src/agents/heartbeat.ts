@@ -19,7 +19,7 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     if (over()) return;
     const i = row.intent!;
     if (i.to && optedOut(ctx, i.to)) continue;
-    if ((row.attempts ?? 0) - (row.outages ?? 0) >= MAX_ATTEMPTS || (row.outages ?? 0) >= MAX_OUTAGES) { noteForOwner(ctx, `Gave up after ${MAX_ATTEMPTS} tries: ${row.kind.replace("_", " ")} for ${i.to ?? i.thread}.`, true); continue; }
+    if ((row.attempts ?? 0) - (row.outages ?? 0) >= MAX_ATTEMPTS || (row.outages ?? 0) >= MAX_OUTAGES) { ctx.outbox.complete(row.key, { gave_up: true }); noteForOwner(ctx, `Gave up after ${MAX_ATTEMPTS} tries: ${row.kind.replace("_", " ")} for ${i.to ?? i.thread}.`, true); continue; }
     if (i.to && await mayNotWrite(ctx, leadIdOf(ctx, i.thread))) {
       // Written before the owner's size rule, not yet sent when it came.
       ctx.outbox.complete(row.key, { withheld: "the owner's size rule" });
@@ -53,7 +53,7 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     if (!yes && item.settled) continue;
     // Decided, then the process died before the order or the mail.
     ctx.approvals.reopen(item.id);
-    const r = await applyApprovalDecision(ctx, item.id, item.decision, event, now, item.note ? { fallback: item.note } : {});
+    const r = await applyApprovalDecision(ctx, item.id, item.decision, event, now, item.note?.startsWith("standing") ? { standing: item.note } : item.note ? { fallback: item.note } : {});
     ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", action: "redrive", summary: `interrupted decision carried out: ${r.summary.slice(0, 130)}` });
   }
 }

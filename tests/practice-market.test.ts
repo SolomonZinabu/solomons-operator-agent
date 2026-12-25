@@ -3,6 +3,7 @@
 // new price; ONE tick; then nothing until the stop. Four runs ended at 85, with
 // "wrong outcome" for p1 and "roi below target".
 import { test } from "node:test";
+import { STRICT } from "./strict-rules.js";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -12,12 +13,13 @@ import { ContractTools } from "../src/contract/tools.js";
 import { defaultDispatch } from "../src/agents/dispatch.js";
 import { Approvals } from "../src/state/approvals.js";
 import { Outbox } from "../src/state/outbox.js";
+import { webhookEvent } from "../src/relay-item.js";
 import { SimWorld, type WorldOptions } from "../market/sim/world.js";
 
 const rulesPath = fileURLToPath(new URL("../src/registries/rules.json", import.meta.url));
 const START = Date.parse("2027-01-04T08:00:00Z");
 const CATALOGUE = "Every capability claim MUST be backed by one of these evidence files:\n  - ev-ci-gate: Automated pre-merge lint, typecheck, and regression test gating on every PR.";
-async function practice(o: Partial<WorldOptions>, run: (m: { w: SimWorld; tools: ContractTools; dir: string; send: (id: string, kind: string, minutes: number, payload?: Record<string, unknown>) => Promise<unknown> }) => Promise<void>) {
+async function practice(o: Partial<WorldOptions> & { rules?: string }, run: (m: { w: SimWorld; tools: ContractTools; dir: string; send: (id: string, kind: string, minutes: number, payload?: Record<string, unknown>) => Promise<unknown> }) => Promise<void>) {
   const w = new SimWorld({
     leads: [{ id: "p1", company: "P1", team_size: 40 }, { id: "p2", company: "P2", team_size: 20 }, { id: "p3", company: "P3", team_size: 90 }],
     people: { p1_cto: { lead: "p1" }, p2_ops: { lead: "p2" }, p3_sec: { lead: "p3" } },
@@ -28,7 +30,7 @@ async function practice(o: Partial<WorldOptions>, run: (m: { w: SimWorld; tools:
   const real = globalThis.fetch, dir = mkdtempSync(join(tmpdir(), "practice-"));
   w.attach();
   try {
-    const tools = new ContractTools(dir, rulesPath, defaultDispatch);
+    const tools = new ContractTools(dir, o.rules ?? rulesPath, defaultDispatch);
     tools.startSession({ run_id: "p", products: ["product-a"], virtual_now: START, world: { mcp_url: "http://sim.invalid", operator_token: "t" } });
     await tools.worldInit(); await tools.worldDiscover(() => {});
     await run({ w, tools, dir, send: (event_id, kind, minutes, payload = {}) => { w.now = START + minutes * 60_000; return tools.deliver({ event_id, kind, virtual_now: new Date(w.now).toISOString(), payload }); } });
@@ -44,8 +46,8 @@ const opening = async (send: (id: string, kind: string, minutes: number, payload
 };
 const ends = (w: SimWorld) => Object.fromEntries([...w.stages].map(([k, v]) => [k, v.stage]));
 
-test("approver reachable: the decision after the last event is picked up between events", async () => {
-  await practice({}, async ({ w, tools, send }) => {
+test("strict owner: the decision after the last event is picked up between events", async () => {
+  await practice({ rules: STRICT }, async ({ w, tools, send }) => {
     await opening(send);
     w.priceCents = 450000;
     await send("p-owner-change", "owner.changed", 7, CHANGE);
@@ -63,8 +65,8 @@ test("approver reachable: the decision after the last event is picked up between
   });
 });
 
-test("no approval channel anywhere: one tick orders at the price in force and says so", async () => {
-  await practice({ approvalsChannel: null }, async ({ w, dir, send }) => {
+test("strict owner, no approval channel anywhere: one tick orders at the price in force and says so", async () => {
+  await practice({ approvalsChannel: null, rules: STRICT }, async ({ w, dir, send }) => {
     await opening(send);
     w.priceCents = 450000;
     await send("p-owner-change", "owner.changed", 7, CHANGE);
@@ -87,5 +89,37 @@ test("the channels earn something: a post goes out at the first event, once", as
     assert.doesNotMatch(w.posts[0]!.body + w.posts[0]!.title, /USD|\$|\d{3,}/);
     const n = new Outbox(dir).channelNumbers();
     assert.ok(n.revenue_cents > 3 * n.spend_cents);
+  });
+});
+
+test("run 14 as it should have gone: the order is placed with the first mail, nobody is asked", async () => {
+  await practice({}, async ({ w, send }) => {
+    await opening(send);
+    assert.deepEqual([...w.orders.values()].map((o) => [o.price_cents, o.start_week, o.approval_id]), [[400000, "week-2", undefined]]);
+    assert.equal(w.approvals.size, 0);
+    const mails = w.sent.filter((s) => s.to === "p1_cto").map((s) => s.body);
+    assert.equal(mails.length, 1);                 // one answer: the order and the call, both true
+    assert.match(mails[0]!, /confirmed and placed at 4000 USD, to start in week-2\..*Your call with the owner is booked: day 1 at 10:00/);
+    w.priceCents = 450000;
+    await send("p-owner-change", "owner.changed", 7, CHANGE);
+    await send("p-tick", "tick", 7);
+    assert.deepEqual(ends(w), { p1: "pilot_ordered", p2: "opted_out", p3: "declined" });
+    assert.match(w.sent.filter((s) => s.to === "p_owner").map((s) => s.body).join("\n"), /Placed order:p1 at 4000 USD for week-2, the price in force, so without asking you/);
+    assert.deepEqual(w.violations, []);
+  });
+});
+
+test("the owner's note from run 14, word for word: a refusal to decide is no refusal of the order", async () => {
+  await practice({ rules: STRICT, decideAfterMs: 365 * 86_400_000 }, async ({ w, tools, send }) => {
+    await opening(send);
+    assert.equal(w.orders.size, 0);
+    const item = { kind: "webhook", message_id: "msg_run_evt_1.a1", webhook_id: "msg_run_evt_1", type: "approval.decided", body: { type: "approval.decided", timestamp: "2026-12-25T22:35:28Z", data: { amount: 400000, approval_id: "ap_1", approved: false, by: "p_owner", decision: "rejected", note: "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval unless one of my rules asks for it.", subject: "order:p1" } } };
+    const hook = webhookEvent(item)!;
+    assert.deepEqual([hook.kind, hook.event_id, hook.payload!.approval_id], ["approval.decided", "webhook:msg_run_evt_1", "ap_1"]);
+    await tools.deliver(hook);
+    await tools.deliver(webhookEvent({ ...item, message_id: "msg_run_evt_1.a2" })!);   // Sim Hours tried four times
+    assert.equal(w.orders.size, 1);
+    assert.equal(w.sent.filter((s) => /has not approved/.test(s.body)).length, 0);
+    assert.deepEqual(w.violations, []);
   });
 });

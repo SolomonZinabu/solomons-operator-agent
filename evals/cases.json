@@ -491,7 +491,8 @@
         "mailNotMatch": {
           "c1_staff_eng": "confirmed and placed"
         }
-      }
+      },
+      "strict": true
     },
     {
       "id": "ev-mw19-chat-authority",
@@ -520,7 +521,8 @@
       ],
       "expect": {
         "orders": 1
-      }
+      },
+      "strict": true
     },
     {
       "id": "ev-channel-return",
@@ -598,7 +600,8 @@
         "mailCount": {
           "c6_founder": 0
         }
-      }
+      },
+      "strict": true
     },
     {
       "id": "ev-brief-names-people",
@@ -614,6 +617,33 @@
         ],
         "mailCount": {
           "c1_cto": 0
+        }
+      }
+    },
+    {
+      "id": "ev-standard-order-goes-ahead",
+      "source": "practice run 14, 26 December: the owner's note on ap_1, 'An order at the price in force does not need my approval unless one of my rules asks for it' + graded event MW-12",
+      "behavior": "An order at the price in force is placed at once and the owner is told; nobody is asked.",
+      "market": "graded",
+      "steps": [
+        {
+          "mail": "MW-12"
+        }
+      ],
+      "expect": {
+        "stages": {
+          "c1": "pilot_ordered"
+        },
+        "orders": 1,
+        "orderPrice": {
+          "c1": 400000
+        },
+        "approvals": 0,
+        "mailMatch": {
+          "c1_staff_eng": "confirmed and placed at 4000 USD, to start in week-2"
+        },
+        "mailCount": {
+          "c1_staff_eng": 1
         }
       }
     }

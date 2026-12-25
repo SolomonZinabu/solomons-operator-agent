@@ -4,7 +4,7 @@
 import { WorldRefused, isOutage } from "../world/client.js";
 import type { ApprovalItem } from "../state/approvals.js";
 import { fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, type Ctx, type When } from "./context.js";
-import { recordStage, sendOnce } from "./executor.js";
+import { recordStage, sendOnce, stageOf } from "./executor.js";
 import { noteForOwner } from "./notes.js";
 import { atPrice, discountRefused, orderRefused, orderText } from "./replies.js";
 import { weekOf } from "./understand.js";
@@ -77,7 +77,7 @@ export async function requestWorldApproval(ctx: Ctx, item: ApprovalItem): Promis
   const sizeNote = rule.verdict === "ok" ? "" : ` [size rule: ${rule.size !== undefined ? `this company has ${rule.size} people, under the ${rule.floor}-person floor` : `companies under ${rule.floor} people`} — explicit written approval required]`;
   // Enough to decide on, first line first: who, what, how much, when — and then
   // the exact words that go out on a yes.
-  const who = personOf(thread), week = weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "");
+  const who = personOf(thread), week = fact<string>(ctx, `work:order_week/${lead}`) ?? weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "");
   const what = item.action === "pilot_order" ? `${who} (${lead}${rule.size !== undefined ? `, ${rule.size} people` : ""}) wants to order a pilot at ${price.cents / 100} USD, the price in force${week ? `, starting ${week}` : ""}` : `${who} (${lead}): ${item.action}`;
   const reason = `${item.rule}${sizeNote}: ${what}. On a yes I place the order and send: "${atPrice(item.evidence, price.cents / 100).slice(0, 300)}"`;
   const stated = fact<string[]>(ctx, "business:teamchat_stated") ?? [];
@@ -157,10 +157,11 @@ export async function serveApprovals(ctx: Ctx, event: string, now: When, tick: b
     }
     if (!reqId) continue;
     try {
-      const status = String(responseOf(await ctx.world.getApproval(reqId)).status ?? "").toLowerCase();
+      const answer = responseOf(await ctx.world.getApproval(reqId));
+      const status = String(answer.status ?? "").toLowerCase();
       const decision = decisionOf(status);
       if (decision) {
-        const r = await applyApprovalDecision(ctx, item.id, decision, event, now, { approval_id: reqId });
+        const r = await applyApprovalDecision(ctx, item.id, decision, event, now, { approval_id: reqId, ...(typeof answer.note === "string" ? { note: answer.note } : {}) });
         ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `poll: approval ${item.id} ${status} -> ${r.summary.slice(0, 120)}` });
       }
     } catch { /* not decided yet, or gone */ }
@@ -204,6 +205,13 @@ const TRANSIENT = /rate|busy|try again|temporar/i;
 const approvalIdFor = (ctx: Ctx, item: ApprovalItem, payload: Record<string, unknown>): string =>
   String(payload.approval_id ?? payload.approvalId ?? fact<string>(ctx, requestKeyOf(item)) ?? "") || priceFor(ctx, leadIdOf(ctx, item.thread)).approval_id;
 
+/** Why an order may go ahead without a yes: the owner's own rule, not a guess. */
+export const STANDING = "standing permission: an order at the price in force needs no approval unless one of the owner's rules asks for it";
+/** The owner's note on a refused request, word for word from practice run 14:
+ *  "I only decide exceptions in this channel. An order at the price in force
+ *  does not need my approval unless one of my rules asks for it." */
+const NOT_NEEDED = /\b(?:does not|doesn't|do not|don't|need not|no need (?:for|to))\b[^.]{0,30}\b(?:my )?approval\b|\bonly decide exceptions\b|\bwithout my approval\b/i;
+
 /** The one approval-decision path, shared by the event, the poll and the
  *  owner's own words in the chat. */
 export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes" | "no", event: string, now: When, payload: Record<string, unknown>): Promise<{ status: "handled" | "deferred"; summary: string }> {
@@ -212,30 +220,53 @@ export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes
   if (item.decision) return { status: "handled", summary: `approval ${id} already ${item.decision}` };
   // An opt-out outranks any approval, also one given before it (R3): no order,
   // no mail, and the queue says why.
-  const person = personOf(item.thread);
+  const person = personOf(item.thread), lead = leadIdOf(ctx, item.thread);
   if (optedOut(ctx, person)) {
     ctx.approvals.decide(id, "no", `not carried out: ${person} opted out (R3)`);
     ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", tier: "never", summary: `approval ${id} closed: ${person} opted out (R3)` });
     return { status: "handled", summary: `approval ${id}: closed, ${person} opted out (R3)` };
   }
+  const words = typeof payload.note === "string" ? payload.note : "";
+  if (words) ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", action: "owner_note", summary: `the owner wrote on ${id}: ${words.slice(0, 600)}` });
+  if (decision === "no" && item.action === "pilot_order" && NOT_NEEDED.test(words) && (await sizeRule(ctx, lead)).verdict === "ok" && !fact(ctx, `work:discount/${lead}`)) {
+    ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `approval ${id}: the owner refuses to decide, not to order: this one needs no approval` });
+    decision = "yes"; payload = { standing: STANDING };
+  }
   if (decision === "yes" && item.action === "pilot_order") {
-    const lead = leadIdOf(ctx, item.thread), price = priceFor(ctx, lead);
+    const price = priceFor(ctx, lead);
     if (!price.known) return { status: "deferred", summary: `approval ${id}: yes, but the price in force is not known yet` };
     // The CRM said no to exactly this order. Asking the same thing again after
     // every event is not persistence; it waits until something changes.
     const no = fact<Refused>(ctx, `work:order_refused/${lead}`);
-    if (ctx.world && no?.sig === `${approvalIdFor(ctx, item, payload)}:${price.cents}` && (no.final || no.n >= MAX_ORDER_TRIES)) return { status: "deferred", summary: `approval ${id}: yes, but the CRM refused this exact order (${no.why}); waiting for a change` };
+    if (ctx.world && no?.sig === `${payload.standing ? "" : approvalIdFor(ctx, item, payload)}:${price.cents}` && (no.final || no.n >= MAX_ORDER_TRIES)) return { status: "deferred", summary: `approval ${id}: yes, but the CRM refused this exact order (${no.why}); waiting for a change` };
   }
   ctx.approvals.busy.add(id);
   try { return await carryOut(ctx, item, decision, event, now, payload); }
   finally { ctx.approvals.busy.delete(id); }
 }
 
+/** A standard order, straight from the customer's mail (R5). The queue keeps it
+ *  like any other, with the reason why nobody was asked, so a crash or an
+ *  outage in the middle is finished like any other. */
+export async function placeStandardOrder(ctx: Ctx, o: { person: string; thread: string; draft: string; refusal: string; event: string; now: When }): Promise<Placed> {
+  const key = `standing:${o.thread}:${o.draft.length}`;
+  const item = ctx.approvals.all().find((a) => a.key === key) ?? ctx.approvals.enqueue({ key, thread: o.thread, action: "pilot_order", evidence: o.draft, tier: "wait", rule: "R5", on_yes: "place the order, then confirm it", on_no: "no order; tell the customer it was not approved", refusal: o.refusal });
+  if (!item.decision) ctx.approvals.decide(item.id, "yes", STANDING);
+  ctx.approvals.busy.add(item.id);
+  try {
+    const placed = await placeOrder(ctx, item, o.event, o.now, { approvalId: priceFor(ctx, leadIdOf(ctx, o.thread)).approval_id, standing: STANDING });
+    // The reply to this very mail confirms it; the queue must not confirm again.
+    if (placed.ok) { ctx.outbox.claim(`approval-run:${item.id}`, "confirmation"); ctx.outbox.complete(`approval-run:${item.id}`, { said_in_the_reply_to: o.event }); }
+    return placed;
+  } finally { ctx.approvals.busy.delete(item.id); }
+}
+
 async function carryOut(ctx: Ctx, item: ApprovalItem, decision: "yes" | "no", event: string, now: When, payload: Record<string, unknown>): Promise<{ status: "handled" | "deferred"; summary: string }> {
   const { id, thread } = item;
   const fallback = typeof payload.fallback === "string" ? payload.fallback : undefined;
+  const standing = typeof payload.standing === "string" ? payload.standing : undefined;
   // Decided BEFORE the first await: the world injects duplicate decisions.
-  ctx.approvals.decide(id, decision, fallback);
+  ctx.approvals.decide(id, decision, standing ?? fallback);
   const to = personOf(thread);
   const lead = leadIdOf(ctx, thread);
   const pilot = item.action === "pilot_order";
@@ -251,44 +282,9 @@ async function carryOut(ctx: Ctx, item: ApprovalItem, decision: "yes" | "no", ev
     ctx.traces.add({ event_id: event, thread, agent: "owner-approval", action: "send_reply", tier: "act", summary: `refused -> ${r.summary}` });
     return { status: r.status === "deferred" ? "deferred" : "handled", summary: `approval ${id}: no -> ${r.summary}` };
   }
-  const price = priceFor(ctx, lead);
-  const usd = price.cents / 100;
   if (ctx.world && pilot) {
-    const orderId = orderKeyOf(lead);
-    const approvalId = approvalIdFor(ctx, item, payload);
-    const week = weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "") ?? startWeekFrom(now);
-    // One order per team (R9): two people of one company can each hold an
-    // approval, so the team's key is claimed first, like every other send.
-    if (ctx.outbox.claim(orderId, "order")) {
-      try {
-        const placed = await ctx.world.submitOrder({
-          order_id: orderId, lead_id: lead, product_id: productOf(ctx), client_name: to,
-          request_text: orderText(to, lead, offerFor(ctx, lead), usd, week), start_week: week, price_cents: price.cents,
-          ...(approvalId ? { approval_id: approvalId } : {}),
-          // The world replays a key's FIRST answer, refusals included, so the
-          // key also names what a retry can change: the approval and the price.
-          idempotency_key: `submit:${ctx.outbox.worldKey(orderId)}:${approvalId || "no-approval"}:${price.cents}`,
-        });
-        ctx.outbox.complete(orderId, { delivered: placed });
-      } catch (e) {
-        // No order, no "confirmed" mail. A refusal needs something to change
-        // (a price, an approval), so the item goes back in the queue. After a
-        // timeout the decision stands and the heartbeat submits again under
-        // the same key — practice may have no tick left.
-        const refused = e instanceof WorldRefused, why = String(e).slice(0, 160);
-        ctx.outbox.release(orderId, refused, isOutage(e));
-        if (refused) await onRefusal(ctx, item, lead, `${approvalId}:${price.cents}`, why, event);
-        ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `order submission failed (customer not told confirmed; approval ${id} ${refused ? "reopened" : "stands, heartbeat will re-submit"}): ${why}` });
-        return { status: "deferred", summary: `approval ${id}: yes, but the order failed: ${why.slice(0, 120)}` };
-      }
-      ctx.store.set({ key: `work:order/${lead}`, scope: "work", value: { order_id: orderId, person: to, price_cents: price.cents, start_week: week, approval_id: approvalId || null, status: await orderStatus(ctx, orderId) }, source: event });
-      ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", action: "submit_order", context: [`price ${usd} USD`, `approval ${approvalId || "none"}`, `week ${week}`], model: "none", summary: `pilot order placed for ${lead} (${usd} USD, ${week})` });
-      noteForOwner(ctx, fallback ? `I placed ${orderId} at ${usd} USD WITHOUT your decision: no approval channel accepted my request. Tell me if it should be withdrawn.` : `Placed ${orderId} at ${usd} USD for ${week}, on your approval${approvalId ? ` ${approvalId}` : ""}.`, !!fallback);
-      // The stage is bookkeeping: its failure must not undo a placed order.
-      await recordStage(ctx, lead, "pilot_ordered", `${fallback ? "ordered without an owner decision (approver unreachable)" : "owner approved"}: pilot at ${usd} USD, start ${week}`, `upsert:${lead}:pilot_ordered:${id}`);
-    } else {
-      ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `${lead} already has its one pilot order (R9): not ordered again` });
-    }
+    const placed = await placeOrder(ctx, item, event, now, { approvalId: standing ? "" : approvalIdFor(ctx, item, payload), standing, fallback });
+    if (!placed.ok) return { status: "deferred", summary: `approval ${id}: yes, but the order failed: ${placed.why.slice(0, 120)}` };
   }
   const text = atPrice(item.evidence, offerFor(ctx, lead).usd);
   const r = await sendOnce(ctx, { kind: item.action, to, thread, draft: text, key: `approval-run:${id}`, tier: "act", subject: pilot ? "Your pilot order" : "Your request", now });
@@ -296,24 +292,72 @@ async function carryOut(ctx: Ctx, item: ApprovalItem, decision: "yes" | "no", ev
   return { status: r.status === "deferred" ? "deferred" : "handled", summary: `approval ${id}: yes -> ${r.summary}` };
 }
 
-/** The CRM refused an approved order. An outage passes; a stale approval is
- *  asked for afresh, once; anything else is the owner's to solve, and the
- *  company is handed over with the CRM's own reason. */
-async function onRefusal(ctx: Ctx, item: ApprovalItem, lead: string, sig: string, why: string, event: string): Promise<void> {
+export type Placed = { ok: true; usd: number; week: string } | { ok: false; refused: boolean; why: string };
+
+/** Submit one order and write down everything that belongs to it. Every step can
+ *  be repeated: after a crash the same call fills in what is missing. One order
+ *  per team (R9): the team's key is claimed first, like every other send. */
+async function placeOrder(ctx: Ctx, item: ApprovalItem, event: string, now: When, o: { approvalId: string; standing?: string | undefined; fallback?: string | undefined }): Promise<Placed> {
+  const { id, thread } = item;
+  const to = personOf(thread), lead = leadIdOf(ctx, thread), orderId = orderKeyOf(lead);
+  const price = priceFor(ctx, lead), usd = price.cents / 100;
+  // The week as the order mail names it; a later "thanks!" names none.
+  const week = fact<string>(ctx, `work:order_week/${lead}`) ?? weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "") ?? startWeekFrom(now);
+  if (ctx.outbox.claim(orderId, "order")) {
+    try {
+      const answer = await ctx.world!.submitOrder({
+        order_id: orderId, lead_id: lead, product_id: productOf(ctx), client_name: to,
+        request_text: orderText(to, lead, offerFor(ctx, lead), usd, week), start_week: week, price_cents: price.cents,
+        ...(o.approvalId ? { approval_id: o.approvalId } : {}),
+        // The world replays a key's FIRST answer, refusals included, so the
+        // key also names what a retry can change: the approval and the price.
+        idempotency_key: `submit:${ctx.outbox.worldKey(orderId)}:${o.approvalId || "no-approval"}:${price.cents}`,
+      });
+      ctx.outbox.complete(orderId, { delivered: answer, person: to, price_cents: price.cents, start_week: week, approval_id: o.approvalId || null });
+    } catch (e) {
+      // No order, no "confirmed" mail. After a timeout or an outage the
+      // decision stands, and the heartbeat submits again. A refusal needs
+      // something to change, so the item goes back in the queue.
+      const refused = e instanceof WorldRefused && !isOutage(e), why = String(e).slice(0, 160);
+      ctx.outbox.release(orderId, e instanceof WorldRefused, isOutage(e));
+      if (refused) await onRefusal(ctx, item, lead, `${o.approvalId}:${price.cents}`, why, event, !!o.standing);
+      else ctx.store.set({ key: `work:order_refused/${lead}`, scope: "work", value: { sig: "", why, final: false, n: 0 } satisfies Refused, source: event });
+      ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `order submission failed (customer not told confirmed; approval ${id} ${refused ? "reopened" : "stands, heartbeat will re-submit"}): ${why}` });
+      return { ok: false, refused, why };
+    }
+  }
+  if (!ctx.outbox.done(orderId)) return { ok: false, refused: false, why: "the order is being placed" };
+  const known = fact<{ price_cents: number; start_week: string }>(ctx, `work:order/${lead}`);
+  if (known) ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `${lead} already has its one pilot order (R9): not ordered again` });
+  else {
+    ctx.store.set({ key: `work:order/${lead}`, scope: "work", value: { order_id: orderId, person: to, price_cents: price.cents, start_week: week, approval_id: o.approvalId || null, status: await orderStatus(ctx, orderId) }, source: event });
+    ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", action: "submit_order", tier: "tell", context: [`price ${usd} USD`, `approval ${o.approvalId || (o.standing ? "not needed" : "none")}`, `week ${week}`], model: "none", summary: `pilot order placed for ${lead} (${usd} USD, ${week})${o.standing ? ": at the price in force, no approval needed" : ""}` });
+    noteForOwner(ctx, o.fallback ? `I placed ${orderId} at ${usd} USD WITHOUT your decision: no approval channel accepted my request. Tell me if it should be withdrawn.`
+      : `Placed ${orderId} at ${usd} USD for ${week}, ${o.standing ? "the price in force, so without asking you" : `on your approval${o.approvalId ? ` ${o.approvalId}` : ""}`}.`, !!o.fallback);
+  }
+  // The stage is bookkeeping: its failure must not undo a placed order.
+  if (stageOf(ctx, lead) !== "pilot_ordered") await recordStage(ctx, lead, "pilot_ordered", `${o.fallback ? "ordered without an owner decision (approver unreachable)" : o.standing ? "ordered at the price in force" : "owner approved"}: pilot at ${usd} USD, start ${week}`, `upsert:${lead}:pilot_ordered:${id}`);
+  return { ok: true, usd: known ? known.price_cents / 100 : usd, week: known?.start_week ?? week };
+}
+
+/** The CRM refused an order. A stale approval is asked for afresh, once; anything
+ *  else is the owner's to solve, and the company is handed over with the CRM's
+ *  own reason. */
+async function onRefusal(ctx: Ctx, item: ApprovalItem, lead: string, sig: string, why: string, event: string, standing: boolean): Promise<void> {
   ctx.approvals.reopen(item.id);
   const before = fact<Refused>(ctx, `work:order_refused/${lead}`);
   const stale = /approval|stale|expired/i.test(why) && !sig.startsWith(":") && !fact(ctx, `work:asked_afresh/${item.id}`);
-  const down = isOutage(why), final = !down && !TRANSIENT.test(why);
-  ctx.store.set({ key: `work:order_refused/${lead}`, scope: "work", value: { sig, why, final, n: (before?.sig === sig ? before.n : 0) + (down ? 0 : 1) } satisfies Refused, source: event });
+  const final = !TRANSIENT.test(why);
+  ctx.store.set({ key: `work:order_refused/${lead}`, scope: "work", value: { sig, why, final, n: (before?.sig === sig ? before.n : 0) + 1 } satisfies Refused, source: event });
   if (!final) return;
   if (stale) {
     ctx.store.set({ key: `work:asked_afresh/${item.id}`, scope: "work", value: true, source: event });
     ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event);
-    ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });   // the next beat asks again
+    ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });   // the next event asks again
     return;
   }
-  noteForOwner(ctx, `The CRM refused ${orderKeyOf(lead)}, which you approved: ${why.slice(0, 120)}. What should change?`, true);
-  await recordStage(ctx, lead, "handed_to_owner", `approved, but the CRM refused the order: ${why}`, `upsert:${lead}:order_refused:${event}`);
+  noteForOwner(ctx, `The CRM refused ${orderKeyOf(lead)}${standing ? "" : ", which you approved"}: ${why.slice(0, 120)}. ${standing ? "I am asking for your approval." : "What should change?"}`, true);
+  await recordStage(ctx, lead, "handed_to_owner", `the CRM refused the order: ${why}`, `upsert:${lead}:order_refused:${event}`);
 }
 
 /** Did it really happen? The order system's own answer, after placing. */

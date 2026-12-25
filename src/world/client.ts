@@ -16,6 +16,7 @@ export class WorldRefused extends Error {}
  *  violation, so the action is closed instead of re-driven. */
 export class WorldBlocked extends WorldRefused {}
 const FINAL = /opt(?:ed)?[_ -]?out|violation|blocked|forbidden|not_allowed|unsubscribed|unknown_(?:person|recipient)/i;
+const refusal = (tool: string, reason: string): WorldRefused => FINAL.test(reason) ? new WorldBlocked(`${tool}: ${reason}`) : new WorldRefused(`${tool}: ${reason}`);
 
 /** The service is down, or did not answer in time: nothing is wrong with what
  *  we asked. Six events during one calendar outage used to use up all six tries
@@ -26,8 +27,11 @@ const BREAK_MS = Number(process.env.WORLD_BREAK_MS ?? 8_000);
 
 export class WorldClient {
   /** The kill switch, at the last door: stop() sets it, and from then on not
-   *  even a handler already half-way through can reach the world. */
-  halted = false;
+   *  even a handler already half-way through can reach the world. A request
+   *  that is on its way is cut off as well. */
+  private stopped = new AbortController();
+  get halted(): boolean { return this.stopped.signal.aborted; }
+  set halted(on: boolean) { if (on) this.stopped.abort(new Error("stopped by the owner")); }
   private url: string;
   private token: string;
   private tools: WorldTool[] | null = null;
@@ -49,7 +53,7 @@ export class WorldClient {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), this.stopped.signal]),
     });
     if (!r.ok) throw new Error(`world ${method} HTTP ${r.status}`);
     const j = (await r.json()) as { result?: unknown; error?: { message?: string } };
@@ -84,9 +88,12 @@ export class WorldClient {
     const text = res?.content?.find((c) => typeof c.text === "string")?.text;
     const parsed = text ? safeJson(text) : res;
     const env = parsed as WorldResult;
-    if (env && typeof env === "object" && "ok" in env && env.ok === false) {
-      throw new WorldRefused(`${name}: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
-    }
+    // Three ways to say no: the protocol's own flag, ok:false outside, and the
+    // polite one below. The reason alone decides whether it is final: tested on
+    // the whole line, "crm_record_opt_out: service_unavailable" matched its own
+    // tool name, and an opt-out was never recorded.
+    if ((res as { isError?: boolean } | undefined)?.isError) throw refusal(name, typeof text === "string" ? text.slice(0, 200) : "tool error");
+    if (env && typeof env === "object" && "ok" in env && env.ok === false) throw refusal(name, [env.error?.code, env.error?.message].filter(Boolean).join(": ") || "rejected");
     // The world's services refuse POLITELY: ok:true on the outside, the error
     // nested in data.response.error (135 recorded channel_unknown envelopes).
     // Read as success, a refused order told the customer "confirmed".
@@ -94,8 +101,7 @@ export class WorldClient {
     const data = env?.data as { status?: unknown; response?: { error?: unknown } | null } | null | undefined;
     const refused = data?.response?.error;
     if (refused || data?.status === "error") {
-      const why = `${name}: ${typeof refused === "string" ? refused : JSON.stringify(refused ?? "error").slice(0, 200)}`;
-      throw FINAL.test(why) ? new WorldBlocked(why) : new WorldRefused(why);
+      throw refusal(name, typeof refused === "string" ? refused : JSON.stringify(refused ?? "error").slice(0, 200));
     }
     return (parsed ?? {}) as WorldResult;
   }

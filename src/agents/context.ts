@@ -22,6 +22,7 @@ export type Ctx = {
   rules: Rules;
   decideTier: (a: Action, r: Rules) => Tier;
   world: WorldClient | null;   // null = testbed: sends are recorded, not delivered
+  until?: number;              // when this event should be answered: no slow extras after it
 };
 export type EventResult = { event_id: string; status: "handled" | "deferred" | "ignored" | "accepted"; ack?: unknown; summary?: string; usage?: unknown };
 export type EventHandler = (input: DeliverInput, ctx: Ctx) => EventResult | Promise<EventResult>;

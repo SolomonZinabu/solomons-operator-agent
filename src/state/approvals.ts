@@ -6,6 +6,7 @@ import { loadJson, saveJson } from "./file.js";
 
 export type ApprovalItem = {
   id: string;              // also the fixed key of the paused action
+  key?: string;            // the exact offer this asks about: the same one is asked once
   thread: string;          // which job waits (its checkpoint stays at await_approval)
   action: string;          // what will happen
   evidence: string;        // exactly what will be sent or done

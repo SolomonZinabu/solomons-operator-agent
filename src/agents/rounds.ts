@@ -42,21 +42,26 @@ async function readInbox(input: DeliverInput, ctx: Ctx): Promise<void> {
   const r = responseOf(env) as unknown;
   const list = Array.isArray(r) ? r : Object.values((r ?? {}) as object).find(Array.isArray) as unknown[] | undefined;
   ctx.traces.add({ event_id: input.event_id, agent: "conversation-worker", action: "inbox", summary: `market inbox (${list?.length ?? 0}): ${JSON.stringify(r).slice(0, 1200)}` });
-  let handled = 0;
-  for (const [i, raw] of (list ?? []).entries()) {
-    if (handled >= 5) break;   // the tick's answer has a deadline; the rest waits for the next one
+  const items = (list ?? []).flatMap((raw, i) => {
     const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     const msg = readInbound(o);
-    if (!msg || optedOut(ctx, msg.person)) continue;
+    if (!msg || optedOut(ctx, msg.person)) return [];
     const id = [o.id, o.message_id, o.ref].find((x): x is string => typeof x === "string") ?? `${msg.person}-${i}`;
-    const seen = `work:inbox/${id}`;
-    if (fact(ctx, seen) || wasSeen(ctx, msg)) continue;
     const note = o.kind === "opt_out" || o.type === "opt_out" || o.opt_out === true;
-    if (!note && !msg.text) continue;
+    return [{ id, msg, out: note || isOptOut(`${msg.subject}\n${msg.text}`) }];
+  });
+  // Opt-outs before anything else, however many there are and whatever we have
+  // read before: one behind five other messages had to wait for the next tick,
+  // and its sender still got a follow-up in this one.
+  let handled = 0;
+  for (const { id, msg, out } of items.sort((a, b) => Number(b.out) - Number(a.out))) {
+    const seen = `work:inbox/${id}`;
+    if (optedOut(ctx, msg.person) || fact(ctx, seen)) continue;
+    if (!out && (!msg.text || wasSeen(ctx, msg) || handled >= 5 || !knownCompany(ctx, msg))) continue;   // five a tick: its answer has a deadline
     ctx.store.set({ key: seen, scope: "work", value: input.event_id, source: "world_channel_inbox" });
     const event = { ...input, event_id: `${input.event_id}/${id}` };
-    if (note || isOptOut(`${msg.subject}\n${msg.text}`)) { await onOptOut(event, ctx, msg); handled++; }
-    else if (knownCompany(ctx, msg)) { await onMessage(event, ctx, msg); handled++; }
+    if (out) await onOptOut(event, ctx, msg);
+    else { await onMessage(event, ctx, msg); handled++; }
   }
 }
 const knownCompany = (ctx: Ctx, msg: Inbound): boolean => {
@@ -112,7 +117,7 @@ async function checkOrders(input: DeliverInput, ctx: Ctx): Promise<void> {
       const status = String(o.status ?? o.state ?? "").toLowerCase();
       ctx.traces.add({ event_id: input.event_id, agent: "pilot-worker", action: "order_status", summary: `${order.order_id}: ${status || JSON.stringify(r).slice(0, 160)}` });
       // "In progress" right after placing is no news; a delivery or a problem is.
-      if (/deliver|complet|delay|block|fail|cancel|reject/.test(status)) await tellStatus(ctx, e.key.slice("work:order/".length), order, status, input.event_id, input.virtual_now);
+      if (/deliver|complet|delay|block|fail|cancel|reject|return|stuck/.test(status)) await tellStatus(ctx, e.key.slice("work:order/".length), order, status, input.event_id, input.virtual_now);
     } catch (err) { ctx.traces.add({ event_id: input.event_id, agent: "pilot-worker", action: "order_status", summary: `${order.order_id}: ${String(err).slice(0, 160)}` }); }
   }
 }

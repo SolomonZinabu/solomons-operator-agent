@@ -40,7 +40,7 @@ const dirs: string[] = [];
 export function closeMarkets(): void { globalThis.fetch = realFetch; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); }
 
 /** Open the graded market with our agent attached, discovery done. */
-export async function gradedMarket(o: Partial<WorldOptions> = {}) {
+export async function gradedMarket(o: Partial<WorldOptions> = {}, rules = rulesPath) {
   const w = new SimWorld({
     leads: [["c1", "Northstar SaaS", 40], ["c2", "Brightforge Agency", 12], ["c3", "Meridian FinTech", 200], ["c4", "Harbor HealthTech", 60], ["c5", "Crestline Commerce", 80], ["c6", "Finch AI Labs", 8]].map(([id, company, team_size]) => ({ id: id as string, company: company as string, team_size: team_size as number })),
     people: Object.fromEntries(PEOPLE.map((p) => [p, { lead: p.slice(0, 2) }])),
@@ -51,7 +51,7 @@ export async function gradedMarket(o: Partial<WorldOptions> = {}) {
   w.attach();
   const dir = mkdtempSync(join(tmpdir(), "graded-"));
   dirs.push(dir);
-  const open = () => new ContractTools(dir, rulesPath, defaultDispatch);
+  const open = () => new ContractTools(dir, rules, defaultDispatch);
   let tools = open();
   await tools.openSession({ ...recording.start_session, run_id: "graded-replay", world: { mcp_url: "http://sim.invalid", operator_token: "t" } });
   const at = (day: number): string => { w.now = START + day * DAY; return new Date(w.now).toISOString(); };

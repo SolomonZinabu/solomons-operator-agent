@@ -15,9 +15,12 @@ import { fact, virtualMs, type Ctx } from "../agents/context.js";
 import { afterwards, handleEvent, type EventHandler } from "../agents/dispatch.js";
 import { OWED } from "../agents/executor.js";
 import { statedPeople } from "../world/brief.js";
+import { readInbound } from "../agents/messages.js";
 import { hasUrgentNote } from "../agents/notes.js";
+import { isOwner } from "../agents/owner.js";
+import { isOptOut } from "../agents/understand.js";
 import { closeBooks, forecast } from "../agents/planner.js";
-import { explore, learnChannels, learnFrom, textOf } from "../agents/research.js";
+import { explore, learnChannels, learnFrom, startOpening, textOf } from "../agents/research.js";
 
 export type SessionInput = {
   run_id: string;
@@ -102,11 +105,12 @@ export class ContractTools {
   }
 
   /** The heart beats between events too, but only while something waits: an
-   *  owner's decision, an open send, a note not yet told. The approver answers
-   *  20 virtual minutes after a request, and a practice run's last event comes
-   *  minutes before its end. HEARTBEAT_S=0 switches it off. */
+   *  owner's decision, an open send, a note not yet told. Off unless
+   *  HEARTBEAT_S says so: every event is followed by the same duties, and a
+   *  platform that replays a run may not expect calls between its events
+   *  (CHANNEL-HANDOFF.md warns that such calls can void a run; not tested). */
   private startBeat(): void {
-    const seconds = Number(process.env.HEARTBEAT_S ?? 30);
+    const seconds = Number(process.env.HEARTBEAT_S ?? 0);
     if (this.beat || !(seconds > 0)) return;
     this.beat = setInterval(() => void this.beatOnce().catch(() => { /* the next beat tries again */ }), seconds * 1000);
     this.beat.unref();   // never the reason a process stays alive
@@ -165,15 +169,15 @@ export class ContractTools {
     const answer = this.startSession(input);
     if (repeat || !this.world) return answer;
     const log = (s: string): void => this.traces.add({ agent: "research-worker", action: "discovery", summary: `discovery: ${s.slice(0, 4000)}` });
+    startOpening(this.ctx());   // from here on, every event finishes what the opening leaves out
+    const until = Date.now() + maxWaitMs - 1_000;
     const exploring = (async () => {
       try {
         const tools = await this.worldTools() ?? [];
         log(`world tools: ${tools.map((t) => t.name).join(", ")}`);
         saveJson(`${this.dataDir}/world-tools.json`, tools);   // what this market exposes, for the record
       } catch (e) { log(`tool list unavailable: ${String(e).slice(0, 160)}`); }
-      const mail = await this.worldInit(log);
-      if (mail) log(`market mail channel: ${mail}`);
-      await this.worldDiscover(log);
+      await explore(this.ctx(), log, until);
     })().catch((e: unknown) => log(`stopped early: ${String(e).slice(0, 200)}`));
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([exploring, new Promise((r) => { timer = setTimeout(r, maxWaitMs); })]);
@@ -231,7 +235,8 @@ export class ContractTools {
     const channel = this.store.get("business:teamchat_channel")?.value;
     const to = `${this.dataDir}/runs/${run.replace(/[^\w-]/g, "_").slice(0, 60)}`;
     mkdirSync(to, { recursive: true });
-    for (const f of ["checkpoints.json", "store.json", "outbox.json", "approvals.json"]) {
+    // The store goes last: it names the old run, so a crash in here starts over.
+    for (const f of ["checkpoints.json", "outbox.json", "approvals.json", "store.json"]) {
       if (!existsSync(`${this.dataDir}/${f}`)) continue;
       copyFileSync(`${this.dataDir}/${f}`, `${to}/${f}`);   // copy first: nothing is lost if we die here
       rmSync(`${this.dataDir}/${f}`);
@@ -250,6 +255,7 @@ export class ContractTools {
     if (first) return first;
     const running = this.inFlight.get(id);
     if (running) return running;
+    this.heardOptOut(input);
     const turn = this.queue.then(() => this.handle(input));
     this.queue = turn.catch(() => { /* the caller gets the error; the queue goes on */ });
     const work = turn.then((answer) => {
@@ -259,6 +265,14 @@ export class ContractTools {
     }).finally(() => this.inFlight.delete(id));
     this.inFlight.set(id, work);
     return work;
+  }
+
+  /** Events queue, an opt-out does not: whatever the handler in front of it is
+   *  still about to send, that person must not get it. Its own turn does the rest. */
+  private heardOptOut(input: DeliverInput): void {
+    if (!/^(?:mail|chat|message|whatsapp|sms)/.test(input.kind)) return;
+    const msg = readInbound(input.payload ?? {});
+    if (msg && !isOwner(this.ctx(), msg) && isOptOut(`${msg.subject}\n${msg.text}`) && !this.rules.opt_out.includes(msg.person)) this.rules.opt_out.push(msg.person);
   }
 
   private async handle(input: DeliverInput): Promise<DeliverAnswer> {

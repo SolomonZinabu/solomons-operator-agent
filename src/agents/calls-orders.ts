@@ -4,7 +4,7 @@
 // recorded run has delivered either kind yet.
 import type { DeliverInput } from "../contract/tools.js";
 import { companyOf, fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type EventResult } from "./context.js";
-import { recordStage, sendOnce } from "./executor.js";
+import { recordStage, sendOnce, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
 
@@ -43,7 +43,7 @@ export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<Even
     if (byThem) {
       // Their choice: ask, do not put a new meeting in their calendar.
       await write(`Hi ${person}, I saw that our call did not take place. If you would still like to talk, reply with "book a call" and I will find a new time. If not, there is no need to answer.`, "Our call");
-      await recordStage(ctx, lead, "handed_to_owner", `the call with ${person} did not take place (${status}); a new time was offered`, `upsert:${lead}:call_lost:${event}`, true);
+      await recordStage(ctx, lead, "handed_to_owner", `the call with ${person} did not take place (${status}); a new time was offered`, `upsert:${lead}:call_lost:${event}`, stageOf(ctx, lead) === "call_booked");   // an order they placed since stays an order
       noteForOwner(ctx, `The call with ${person} (${lead}) did not take place (${status}). I offered a new time.`);
       return done(`; ${person} was offered a new time`);
     }
@@ -62,11 +62,13 @@ export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<Even
 }
 
 // Only words we know reach a customer: a status is data too.
+// Bad news first: "delivery_failed" and "undelivered" contain "deliver", and the
+// customer was told that the order had arrived.
 const STATUS: [RegExp, string, boolean][] = [
+  [/fail|reject|cancel|refus|undeliver|not[_ -]?deliver|return/, "stopped", true],
+  [/delay|late|block|paus|hold|stuck|wait/, "delayed", true],
   [/deliver|complet|shipped|done|released/, "delivered", false],
   [/accept|start|progress|working|running|queued|scheduled/, "in progress", false],
-  [/delay|late|block|paus|hold/, "delayed", true],
-  [/fail|reject|cancel|refus/, "stopped", true],
 ];
 
 export async function onDeliveryUpdated(input: DeliverInput, ctx: Ctx): Promise<EventResult> {
