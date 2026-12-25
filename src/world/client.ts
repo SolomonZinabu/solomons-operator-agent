@@ -84,6 +84,9 @@ export class WorldClient {
   requestApproval(channel: string, subject: string, amountCents: number, reason: string, key: string) {
     return this.call("teamchat_request_approval", { channel, subject, amount: amountCents, reason, idempotency_key: key });
   }
+  getApproval(approvalId: string) {
+    return this.call("teamchat_get_approval", { approval_id: approvalId });
+  }
   submitOrder(o: { order_id: string; lead_id: string; product_id: string; client_name: string; request_text: string; start_week: string; price_cents: number; approval_id?: string }) {
     return this.call("crm_submit_delivery_order", o);
   }

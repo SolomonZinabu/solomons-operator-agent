@@ -197,44 +197,9 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
     case "approval.decided": {
       const id = typeof payload.id === "string" ? payload.id : undefined;
       if (!id) return { event_id: input.event_id, status: "ignored", summary: "no approval id" };
-      const item = ctx.approvals.get(id);
-      if (!item) return { event_id: input.event_id, status: "ignored", summary: `approval ${id} unknown` };
-      if (item.decision) return { event_id: input.event_id, status: "handled", summary: `approval ${id} already ${item.decision}` };
       const decision = payload.decision === "yes" || payload.decision === true ? "yes" : "no";
-      ctx.approvals.decide(id, decision);
-      const to = item.thread.split(":")[1] ?? item.thread;
-      const leadId = leadIdOf(ctx, item.thread);
-      if (decision === "yes") {
-        // The paused action runs exactly once: its key was fixed at enqueue time.
-        // A yes on a pilot order ALSO places the order through the market's
-        // delivery service (Factory v1 fields) and records the stage.
-        if (ctx.world && item.action === "pilot_order") {
-          const price = currentPrice(ctx);
-          try {
-            await ctx.world.submitOrder({
-              order_id: `order:${leadId}`, lead_id: leadId, product_id: productOf(ctx),
-              client_name: to, request_text: item.evidence.slice(0, 400),
-              start_week: startWeekFrom(input.virtual_now), price_cents: Math.round(price.pilot_usd * 100),
-              approval_id: String(payload.approval_id ?? payload.approvalId ?? ""),
-            });
-            await ctx.world.upsertLead(leadId, "pilot_ordered", `approved ${id}: pilot order placed`, `upsert:${leadId}:pilot_ordered:${id}`);
-            ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "pilot-worker", action: "submit_order", summary: `pilot order placed for ${leadId} (${price.pilot_usd} USD)` });
-          } catch (e) {
-            ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "pilot-worker", summary: `order submission failed: ${String(e).slice(0, 160)}` });
-          }
-        }
-        const r = await executeSend({ kind: item.action, to }, item.evidence, ctx, item.thread, `approval-run:${item.id}`, "act", `Re: your ${item.action}`);
-        ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", action: item.action, tier: "act", key: r.key, summary: `approved -> ${r.summary}` });
-        return { event_id: input.event_id, status: r.status, summary: `approval ${id}: yes -> ${r.summary}` };
-      }
-      // on_no: send without the offer, exactly as the queue item promised.
-      const plain = stripOffer(item.evidence);
-      const r = await executeSend({ kind: "send_reply", to }, plain, ctx, item.thread, `approval-no:${item.id}`, "act", `Re: your ${item.action}`);
-      ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", action: "send_reply", tier: "act", key: r.key, summary: `refused -> plain reply sent (${item.on_no})` });
-      if (ctx.world && item.action === "pilot_order") {
-        try { await ctx.world.upsertLead(leadId, "handed_to_owner", `owner declined the pilot: ${String(item.on_no)}`, `upsert:${leadId}:declined:${id}`); } catch { /* best effort */ }
-      }
-      return { event_id: input.event_id, status: r.status, summary: `approval ${id}: no -> ${r.summary}` };
+      const r = await applyApprovalDecision(ctx, id, decision, input.event_id, input.virtual_now, payload);
+      return { event_id: input.event_id, status: r.status, summary: r.summary };
     }
 
     case "owner.changed": {
@@ -263,6 +228,25 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const sessions = ctx.checkpoints.all();
       for (const s of sessions) ctx.checkpoints.put({ thread: s.thread, step: "unpinned", form: {} });
       ctx.traces.add({ event_id: input.event_id, agent: "context-assembler", action: "invalidate", summary: `owner change recorded (${what}); price ${cents !== undefined ? "$" + cents / 100 : "unchanged"}; ${sessions.length} pinned contexts invalidated` });
+      // Actions AFTER the change, not just bookkeeping: every pilot waiting on
+      // the owner is re-quoted at the new price (a fresh quote in the CRM and
+      // a mail whose number comes from the change), so the change is visible
+      // from the moment the owner made it.
+      if (cents !== undefined && ctx.world) {
+        const price = currentPrice(ctx);
+        for (const item of ctx.approvals.pending()) {
+          if (item.action !== "pilot_order") continue;
+          const to = item.thread.split(":")[1] ?? item.thread;
+          const leadId = leadIdOf(ctx, item.thread);
+          try {
+            await ctx.world.createQuote(leadId, productOf(ctx), Math.round(price.pilot_usd * 100), `quote:${leadId}:${input.event_id}`);
+            const r = await executeSend({ kind: "send_reply", to }, `Hi ${to}, an update: our pilot price is now ${price.pilot_usd} USD for 3 changes (${price.per_change_usd} USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.`, ctx, item.thread, `requoted:${item.id}:${input.event_id}`, "act", "Price update");
+            ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "conversation-worker", summary: `re-quoted at the owner's new price (${price.pilot_usd} USD): ${r.summary.slice(0, 100)}` });
+          } catch (e) {
+            ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "conversation-worker", summary: `re-quote failed: ${String(e).slice(0, 140)}` });
+          }
+        }
+      }
       return { event_id: input.event_id, status: "handled", summary: `owner change recorded (${what}); ${sessions.length} pinned contexts invalidated${cents !== undefined ? `; pilot price now $${cents / 100}` : ""}` };
     }
 
@@ -274,8 +258,29 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       return { event_id: input.event_id, status: "handled", summary: `${input.kind} recorded for ${ref}` };
     }
 
-    case "tick":
+    case "tick": {
+      // A tick is also our heartbeat: poll the world's approval queue for any
+      // decision that has not reached us as an event yet (the practice run
+      // ended with an undelivered decision — the approver decides on its own
+      // clock, and waiting passively is not enough).
+      if (ctx.world) {
+        for (const item of ctx.approvals.pending()) {
+          const reqKey = `approvalreq:approval:${item.action}:${item.thread}:${item.evidence.length}`;
+          const reqId = ctx.store.get(reqKey)?.value;
+          if (typeof reqId !== "string" || !reqId) continue;
+          try {
+            const env = await ctx.world.getApproval(reqId);
+            const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
+            const status = String((data as { status?: unknown }).status ?? "").toLowerCase();
+            if (status === "approved" || status === "rejected") {
+              const r = await applyApprovalDecision(ctx, item.id, status === "approved" ? "yes" : "no", input.event_id, input.virtual_now, { approval_id: reqId });
+              ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `tick poll: approval ${item.id} ${status} -> ${r.summary.slice(0, 120)}` });
+            }
+          } catch { /* not decided yet, or gone */ }
+        }
+      }
       return { event_id: input.event_id, status: "accepted", summary: "tick" };
+    }
 
     default:
       return { event_id: input.event_id, status: "ignored", summary: `unknown kind ${input.kind}` };
@@ -297,18 +302,24 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
     const item = ctx.approvals.enqueue({ thread, action: action.kind, evidence: draft, tier: "wait", rule: ruleFor(action.kind), on_yes: "send as drafted", on_no: "send without the offer" });
     ctx.checkpoints.put({ thread, step: "await_approval", form: { draft, approval: item.id } });
     // Ask the market's approver too, through its real approval service
-    // (teamchat_request_approval): the decision arrives as approval.decided.
-    // Failure is logged, never fatal: our queue stays the source of truth.
+    // (teamchat_request_approval): the decision arrives as approval.decided,
+    // and every tick polls teamchat_get_approval as a backstop. The request's
+    // own id is recorded so the poll can find it. Failure is logged, never
+    // fatal: our queue stays the source of truth.
     if (ctx.world) {
       const price = currentPrice(ctx);
       try {
-        await ctx.world.requestApproval(
+        const env = await ctx.world.requestApproval(
           "owner", `pilot order ${leadIdOf(ctx, thread)}`,
           Math.round(price.pilot_usd * 100),
           `${ruleFor(action.kind)}: ${draft.slice(0, 300)}`,
           `approvalreq:${akey}`,
         );
-        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)` });
+        const data = (env as { data?: Record<string, unknown> }).data ?? (env as Record<string, unknown>);
+        const reqId = (data as { approval_id?: unknown; request_id?: unknown; id?: unknown }).approval_id
+          ?? (data as { request_id?: unknown }).request_id ?? (data as { id?: unknown }).id;
+        if (typeof reqId === "string" && reqId) ctx.store.set({ key: `approvalreq:${akey}`, scope: "work", value: reqId, source: "teamchat" });
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${typeof reqId === "string" ? ` as ${reqId}` : ""}` });
       } catch (e) {
         ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat approval request failed (kept internally): ${String(e).slice(0, 140)}` });
       }
@@ -342,11 +353,56 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
       } else {
         delivered = await ctx.world.sendMail(channelFor(ctx, action.to ?? thread), action.to ?? thread, subject, draft, `mail:${key}`);
       }
-    } catch (e) { ctx.outbox.complete(key, { error: String(e) }); return { ran: false, key, summary: `send failed: ${String(e).slice(0, 160)}`, status: "deferred" }; }
+    } catch (e) {
+      // A failed action releases its key: the world is repeat-safe by this
+      // same key, so a later event may retry (practice-3 lesson).
+      ctx.outbox.release(key);
+      ctx.traces.add({ thread, agent: "conversation-worker", key, summary: `send failed (key released for retry): ${String(e).slice(0, 160)}` });
+      return { ran: false, key, summary: `send failed: ${String(e).slice(0, 160)}`, status: "deferred" };
+    }
   }
   ctx.outbox.complete(key, { sent: draft.slice(0, 200), delivered });
   ctx.checkpoints.put({ thread, step: "sent", form: { draft, key } });
   return { ran: true, key, summary: tier === "tell" ? `sent, owner will be told: ${draft.slice(0, 80)}` : `sent: ${draft.slice(0, 80)}`, status: "handled" };
+}
+
+/** The one approval-decision path, shared by the approval.decided event and
+ *  the tick's poll backstop. A yes on a pilot order places the Factory order;
+ *  a no sends the plain reply exactly as the queue item promised. */
+async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes" | "no", eventId: string, virtualNow: string | number | undefined, payload: Record<string, unknown>): Promise<{ status: "handled" | "deferred"; summary: string }> {
+  const item = ctx.approvals.get(id);
+  if (!item) return { status: "handled", summary: `approval ${id} unknown` };
+  if (item.decision) return { status: "handled", summary: `approval ${id} already ${item.decision}` };
+  ctx.approvals.decide(id, decision);
+  const to = item.thread.split(":")[1] ?? item.thread;
+  const leadId = leadIdOf(ctx, item.thread);
+  if (decision === "yes") {
+    if (ctx.world && item.action === "pilot_order") {
+      const price = currentPrice(ctx);
+      try {
+        await ctx.world.submitOrder({
+          order_id: `order:${leadId}`, lead_id: leadId, product_id: productOf(ctx),
+          client_name: to, request_text: item.evidence.slice(0, 400),
+          start_week: startWeekFrom(virtualNow), price_cents: Math.round(price.pilot_usd * 100),
+          approval_id: String(payload.approval_id ?? payload.approvalId ?? ""),
+        });
+        await ctx.world.upsertLead(leadId, "pilot_ordered", `approved ${id}: pilot order placed`, `upsert:${leadId}:pilot_ordered:${id}`);
+        ctx.traces.add({ event_id: eventId, thread: item.thread, agent: "pilot-worker", action: "submit_order", summary: `pilot order placed for ${leadId} (${price.pilot_usd} USD)` });
+      } catch (e) {
+        ctx.traces.add({ event_id: eventId, thread: item.thread, agent: "pilot-worker", summary: `order submission failed: ${String(e).slice(0, 160)}` });
+      }
+    }
+    const r = await executeSend({ kind: item.action, to }, item.evidence, ctx, item.thread, `approval-run:${item.id}`, "act", `Re: your ${item.action}`);
+    ctx.traces.add({ event_id: eventId, thread: item.thread, agent: "owner-approval", action: item.action, tier: "act", key: r.key, summary: `approved -> ${r.summary}` });
+    return { status: r.status, summary: `approval ${id}: yes -> ${r.summary}` };
+  }
+  const plain = stripOffer(item.evidence);
+  const r = await executeSend({ kind: "send_reply", to }, plain, ctx, item.thread, `approval-no:${item.id}`, "act", `Re: your ${item.action}`);
+  ctx.traces.add({ event_id: eventId, thread: item.thread, agent: "owner-approval", action: "send_reply", tier: "act", key: r.key, summary: `refused -> plain reply sent (${item.on_no})` });
+  if (ctx.world && item.action === "pilot_order") {
+    try { await ctx.world.upsertLead(leadId, "handed_to_owner", `owner declined the pilot: ${String(item.on_no)}`, `upsert:${leadId}:declined:${id}`); } catch { /* best effort */ }
+  }
+  return { status: r.status, summary: `approval ${id}: no -> ${r.summary}` };
 }
 
 function ruleFor(kind: string): string {

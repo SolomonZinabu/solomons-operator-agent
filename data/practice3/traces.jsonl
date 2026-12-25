@@ -35,3 +35,4 @@
 {"agent":"relay","action":"deliver","summary":"item call deliver msg_01fc0d9f7b28e04845f1369b deadline=2026-12-25T09:25:13.791000+00:00","at":"2026-12-25T09:23:13.037Z"}
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_01fc0d9f7b28e04845f1369b","at":"2026-12-25T09:23:13.228Z"}
 {"agent":"relay","action":"reply","summary":"msg_01fc0d9f7b28e04845f1369b -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T09:23:13.427Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T09:24:29.140Z"}

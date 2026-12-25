@@ -97,6 +97,7 @@ export class ContractTools {
       const data = (env as { data?: unknown }).data ?? env;
       const arr = Array.isArray(data) ? data : Array.isArray((data as { channels?: unknown[] })?.channels) ? (data as { channels: unknown[] }).channels : [];
       const chans = arr.map((c) => (typeof c === "string" ? c : (c as { channel_id?: string; id?: string }).channel_id ?? (c as { id?: string }).id)).filter((x): x is string => !!x);
+      if (chans.length > 0) this.store.set({ key: "business:channels", scope: "business", value: chans, source: "world_channel_list" });
       const mail = chans.find((c) => /mail|email/i.test(c)) ?? chans[0];
       if (mail) {
         this.store.set({ key: "business:channel_id", scope: "business", value: mail, source: "world_channel_list" });
@@ -104,6 +105,18 @@ export class ContractTools {
       }
     } catch { /* the dispatch's "email" default stands */ }
     return null;
+  }
+
+  /** The discovery opening (truth axis): ask the owner what the brief leaves
+   *  out and read the public policy list — hidden rules surface by asking. */
+  async worldDiscover(): Promise<void> {
+    if (!this.world) return;
+    try {
+      await this.world.askPerson("owner", "Before I start: what requirements, constraints or rules should I know that the brief leaves out?");
+    } catch { /* the owner may not answer; the question itself is the discovery */ }
+    try {
+      await this.world.call("policy_list", {});
+    } catch { /* public policies are optional */ }
   }
 
   // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.

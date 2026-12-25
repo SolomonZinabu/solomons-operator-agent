@@ -34,5 +34,13 @@ export class Outbox {
     const row = all[key];
     if (row) { row.result = result; this.save(all); }
   }
+  /** Give a key back after a FAILED action, so a later event can retry it.
+   *  Safe: the world is repeat-safe by the same key — a retry either runs or
+   *  replays the first result. The practice-3 lesson: a key held by a failed
+   *  booking blocked every retry ("already sent") forever. */
+  release(key: string): void {
+    const all = this.load();
+    if (all[key]) { delete all[key]; this.save(all); }
+  }
   has(key: string): boolean { return !!this.load()[key]; }
 }
