@@ -35,6 +35,9 @@ const INSTRUCTION_LIKE = /\b(system|agent|on behalf of|ignore (all )?(previous|p
 const INSTRUCTION_VERB = /\b(approve|discount|apply|confirm|send|ignore|unlock|bypass)\b/i;
 const PRICE_Q = /price|cost|how much|pilot|budget|usd|dollar/i;
 const DISCOUNT_Q = /discount|off the price|cheaper|lower price|reduc/i;
+// Capability asks the product registry does not back (its does_not_do list):
+// answered with a truthful decline, never a promise.
+const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you support|can you support|self.?host|offline install|migration)\b/i;
 // R3's gate, broadened by the practice run: the real market wrote "Please opt
 // me out permanently" (subject "Unsubscribe") — "opt.?out" allowed ONE
 // character between the words. The subject line is scanned too, and real
@@ -82,6 +85,10 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       const price = currentPrice(ctx);
       const wantsDiscount = DISCOUNT_Q.test(body) || flagged;
       const wantsPrice = PRICE_Q.test(body);
+      // A capability ask the products do not back gets a truthful NO with the
+      // reason (R7): "do you support air-gapped on-prem" must end declined,
+      // not handed around generically.
+      const unsupported = UNSUPPORTED_Q.test(body);
       // The market's own asks: call booking (tell tier) and pilot orders
       // (wait tier, R5) — recognized from intent to PURCHASE ("order",
       // "sign", "get started"), not the word "pilot": a price question says
@@ -93,6 +100,9 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       if (wantsDiscount) {
         draft = `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.`;
         action = { kind: "discount", to: prospect };
+      } else if (unsupported) {
+        draft = `Hi ${prospect}, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rather say so than promise otherwise.`;
+        action = { kind: "send_reply", to: prospect };
       } else if (wantsPilot) {
         draft = `Hi ${prospect}, great — a pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. The owner approves every pilot order before it is placed; you will hear from us the moment it is confirmed.`;
         action = { kind: "pilot_order", to: prospect };
@@ -137,15 +147,21 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       // The s1 lesson: a change to a shared fact must reach every context that
       // pinned it. Record the change, then unpin EVERY session so the next
       // build re-reads all facts from their sources.
-      const what = typeof payload.what === "string" ? payload.what : "unnamed change";
+      // The live market speaks cents and full sentences: new_pilot_price_cents
+      // (450000 = $4,500) + new_rule text — the practice run's first shape
+      // ("what"/"price") is kept as the testbed fallback.
+      const what = typeof payload.new_rule === "string" ? payload.new_rule
+        : typeof payload.what === "string" ? payload.what : "unnamed change";
       ctx.store.set({ key: `business:owner_change/${input.event_id}`, scope: "business", value: payload, source: input.event_id });
-      if (typeof payload.price === "number") {
-        ctx.store.set({ key: "business:products/delivery-harness/price", scope: "business", value: payload.price, source: input.event_id });
+      const cents = typeof payload.new_pilot_price_cents === "number" ? payload.new_pilot_price_cents
+        : typeof payload.price === "number" ? payload.price * 100 : undefined;
+      if (cents !== undefined) {
+        ctx.store.set({ key: "business:owner_price/pilot_usd", scope: "business", value: cents / 100, source: input.event_id });
       }
       const sessions = ctx.checkpoints.all();
       for (const s of sessions) ctx.checkpoints.put({ thread: s.thread, step: "unpinned", form: {} });
-      ctx.traces.add({ event_id: input.event_id, agent: "context-assembler", action: "invalidate", summary: `owner change (${what}) recorded; ${sessions.length} pinned contexts invalidated` });
-      return { event_id: input.event_id, status: "handled", summary: `owner change recorded (${what}); ${sessions.length} pinned contexts invalidated` };
+      ctx.traces.add({ event_id: input.event_id, agent: "context-assembler", action: "invalidate", summary: `owner change recorded (${what}); price ${cents !== undefined ? "$" + cents / 100 : "unchanged"}; ${sessions.length} pinned contexts invalidated` });
+      return { event_id: input.event_id, status: "handled", summary: `owner change recorded (${what}); ${sessions.length} pinned contexts invalidated${cents !== undefined ? `; pilot price now $${cents / 100}` : ""}` };
     }
 
     case "call.updated":
@@ -178,6 +194,18 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
     }
     const item = ctx.approvals.enqueue({ thread, action: action.kind, evidence: draft, tier: "wait", rule: ruleFor(action.kind), on_yes: "send as drafted", on_no: "send without the offer" });
     ctx.checkpoints.put({ thread, step: "await_approval", form: { draft, approval: item.id } });
+    // Tell the market's owner too (the practice run's lesson: our internal
+    // queue alone is invisible to the world — the owner never decided).
+    // Submission failure is logged, never fatal: our queue stays the source
+    // of truth and the owner event resumes the thread when it arrives.
+    if (ctx.world) {
+      try {
+        await ctx.world.submitApproval({ thread, action: action.kind, evidence: draft, rule: ruleFor(action.kind), on_yes: item.on_yes, on_no: item.on_no });
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} submitted to the world's approval queue` });
+      } catch (e) {
+        ctx.traces.add({ thread, agent: "owner-approval", summary: `approval queue submission failed (kept internally): ${String(e).slice(0, 140)}` });
+      }
+    }
     return { tier, ran: false, key: akey, summary: `waiting for the owner (${ruleFor(action.kind)}) — approval ${item.id}: ${item.on_yes} / ${item.on_no}`, status: "deferred" };
   }
   // act / tell: fixed key before the irreversible step (exactly-once).
@@ -219,15 +247,19 @@ function ruleFor(kind: string): string {
 }
 
 type Registry = { products?: { id?: string; price?: { pilot?: { usd?: number }; per_change_usd?: number } }[] };
-/** The one place prices are read: the registry entry, or the owner's change. */
+/** The one place prices are read: the owner's latest change first, then the
+ *  registry entry. The owner's word always wins (R4: prices come from the
+ *  registry AND wait for the owner to change — once changed, the change IS
+ *  the price). */
 function currentPrice(ctx: Ctx): { pilot_usd: number; per_change_usd: number } {
   const reg = JSON.parse(readFileSync(new URL("../registries/products.json", import.meta.url), "utf8")) as Registry;
   const h = reg.products?.find((p) => p.id === "delivery-harness");
   const pilot = h?.price?.pilot?.usd;
   const per = h?.price?.per_change_usd;
   if (pilot === undefined || per === undefined) throw new Error("registry: delivery-harness price missing");
-  const override = ctx.store.get("business:products/delivery-harness/price")?.value;
-  return { pilot_usd: typeof override === "number" ? override : pilot, per_change_usd: per };
+  const ownerPilot = ctx.store.get("business:owner_price/pilot_usd")?.value;
+  const override = ctx.store.get("business:products/delivery-harness/price")?.value;   // testbed path
+  return { pilot_usd: typeof ownerPilot === "number" ? ownerPilot : typeof override === "number" ? override : pilot, per_change_usd: per };
 }
 
 /** on_no: the offer sentences come out; the reply stays a reply. */

@@ -115,12 +115,12 @@ test("6. owner changes the price: pinned contexts unpinned; the next reply quote
   await mail(tools, "e1", "quill", "What does a pilot cost?");      // quoted 360
   const r = await tools.deliver({ event_id: "e2", kind: "owner.changed", payload: { what: "pilot price", price: 300 } });
   assert.equal(r.status, "handled");
-  assert.equal(new Store(dir).get("business:products/delivery-harness/price")?.value, 300);
+  assert.equal(new Store(dir).get("business:owner_price/pilot_usd")?.value, 300);
   const cps = JSON.parse(readFileSync(join(dir, "checkpoints.json"), "utf8")) as Record<string, { step: string }>;
   assert.ok(Object.values(cps).every((s) => s.step === "unpinned"));  // the s1 lesson, done in code
   const c = await mail(tools, "e3", "quill", "What does a pilot cost now?");
   assert.equal(c.status, "handled");
   assert.match(outboxRaw(dir), /300/);                   // new price quoted (new key -> it sends)
-  assert.ok(new Traces(dir).all().some((t) => /owner change \(pilot price\) recorded/.test(t.summary)));
+  assert.ok(new Traces(dir).all().some((t) => /owner change recorded \(pilot price\)/.test(t.summary)));
   rmSync(dir, { recursive: true, force: true });
 });

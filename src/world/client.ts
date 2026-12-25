@@ -49,6 +49,7 @@ export class WorldClient {
   read(args: Record<string, unknown> = {}) { return this.intent([/read|fact|list|get|search|catalog/i], args); }
   order(args: Record<string, unknown>) { return this.intent([/order|submit|pilot/i], args); }
   book(args: Record<string, unknown>) { return this.intent([/call|book|calendar|meeting/i], args); }
+  submitApproval(args: Record<string, unknown>) { return this.intent([/approv|decision|queue/i], args); }
 }
 
 function safeJson(text: string): unknown {
