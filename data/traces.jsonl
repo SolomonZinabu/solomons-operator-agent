@@ -94,3 +94,5 @@
 {"agent":"relay","action":"deliver","summary":"item call deliver msg_a39aec65266a74ee74c557d9 deadline=2026-12-25T08:44:08.103000+00:00","at":"2026-12-25T08:42:07.358Z"}
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_a39aec65266a74ee74c557d9","at":"2026-12-25T08:42:07.644Z"}
 {"agent":"relay","action":"reply","summary":"msg_a39aec65266a74ee74c557d9 -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T08:42:07.961Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T08:46:04.413Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T08:46:15.389Z"}

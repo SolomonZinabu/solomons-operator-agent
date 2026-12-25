@@ -83,6 +83,29 @@ export class ContractTools {
     };
   }
 
+  /** The world's own tool names + descriptions + input schemas, for discovery. */
+  async worldTools(): Promise<{ name: string; description?: string; inputSchema?: Record<string, unknown> }[] | null> {
+    return this.world ? this.world.discover() : null;
+  }
+
+  /** After attach: learn the market's mail channel and remember it. Called
+   *  from the relay worker at session start; failures are logged, not fatal. */
+  async worldInit(): Promise<string | null> {
+    if (!this.world) return null;
+    try {
+      const env = await this.world.listChannels();
+      const data = (env as { data?: unknown }).data ?? env;
+      const arr = Array.isArray(data) ? data : Array.isArray((data as { channels?: unknown[] })?.channels) ? (data as { channels: unknown[] }).channels : [];
+      const chans = arr.map((c) => (typeof c === "string" ? c : (c as { channel_id?: string; id?: string }).channel_id ?? (c as { id?: string }).id)).filter((x): x is string => !!x);
+      const mail = chans.find((c) => /mail|email/i.test(c)) ?? chans[0];
+      if (mail) {
+        this.store.set({ key: "business:channel_id", scope: "business", value: mail, source: "world_channel_list" });
+        return mail;
+      }
+    } catch { /* the dispatch's "email" default stands */ }
+    return null;
+  }
+
   // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.
   startSession(input: SessionInput) {
     if (this.sessions[input.run_id]) return this.sessions[input.run_id]!.answer;
@@ -92,6 +115,10 @@ export class ContractTools {
       // Persist the door (see constructor): a restarted process reattaches.
       this.store.set({ key: "business:world", scope: "business", value: { mcp_url: input.world.mcp_url, operator_token: input.world.operator_token }, source: "start_session" });
     }
+    // The market's product id (its own catalog names it; our registry is the
+    // evidence, the market's id is what its CRM tools speak).
+    const product = Array.isArray(input.products) && typeof input.products[0] === "string" ? input.products[0] : undefined;
+    if (product) this.store.set({ key: "business:product_id", scope: "business", value: product, source: "start_session" });
     this.store.set({ key: "business:run", scope: "business", value: { run_id: input.run_id, goal: input.goal, deadline: input.deadline_at, world: input.world?.mcp_url ?? "local" }, source: "start_session" });
     const answer = { accepted: true, message: `run ${input.run_id} opened; goal recorded; world ${this.world ? "attached" : "local (testbed)"}` };
     this.sessions[input.run_id] = { answer };

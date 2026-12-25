@@ -1,12 +1,16 @@
 // World client: how our agent acts on the market. At start_session the platform
-// hands us world.mcp_url + operator_token; we discover the world's tools and map
-// our intents (send, read, order, call) onto whatever names that world uses.
-// Discovery-first so Friday's unseen market cannot break us by naming things
-// differently.
+// hands us world.mcp_url + operator_token; we discover the world's tools and
+// call them by their real names (the practice run published the full schema
+// set — see data/<run>/world-tools.json, written at every attach).
+// Every mutating call carries an idempotency_key: the world is repeat-safe,
+// and so are we.
+export type WorldTool = { name: string; description?: string; inputSchema?: Record<string, unknown> };
+export type WorldResult = { data?: unknown; error?: { code?: string; message?: string }; ok?: boolean };
+
 export class WorldClient {
   private url: string;
   private token: string;
-  private tools: { name: string; description?: string }[] | null = null;
+  private tools: WorldTool[] | null = null;
 
   constructor(url: string, token: string) {
     this.url = url;
@@ -27,29 +31,73 @@ export class WorldClient {
   }
 
   /** Discover the world's tools once; safe to call repeatedly. */
-  async discover(): Promise<{ name: string; description?: string }[]> {
+  async discover(): Promise<WorldTool[]> {
     if (!this.tools) {
-      const res = (await this.rpc("tools/list")) as { tools?: { name: string; description?: string }[] } | undefined;
+      const res = (await this.rpc("tools/list")) as { tools?: WorldTool[] } | undefined;
       this.tools = res?.tools ?? [];
     }
     return this.tools;
   }
 
-  /** Call the first tool whose name matches the intent patterns. */
+  /** Call one tool by its exact name; a false/ok-error envelope becomes an
+   *  exception so callers treat rejected actions as failures, not successes. */
+  async call(name: string, args: Record<string, unknown>): Promise<WorldResult> {
+    const res = (await this.rpc("tools/call", { name, arguments: args })) as { content?: { text?: string }[] } | undefined;
+    const text = res?.content?.find((c) => typeof c.text === "string")?.text;
+    const parsed = text ? safeJson(text) : res;
+    const env = parsed as WorldResult;
+    if (env && typeof env === "object" && "ok" in env && env.ok === false) {
+      throw new Error(`${name}: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
+    }
+    return (parsed ?? {}) as WorldResult;
+  }
+
+  /** Legacy intent match (kept for tools we have not typed yet). */
   async intent(patterns: RegExp[], args: Record<string, unknown>): Promise<unknown> {
     const tools = await this.discover();
     const hit = tools.find((t) => patterns.some((p) => p.test(t.name)));
     if (!hit) throw new Error(`no world tool for ${patterns.map(String).join("/")}`);
-    const res = (await this.rpc("tools/call", { name: hit.name, arguments: args })) as { content?: { text?: string }[] } | undefined;
-    const text = res?.content?.find((c) => typeof c.text === "string")?.text;
-    return text ? safeJson(text) : res;
+    return this.call(hit.name, args);
   }
 
-  send(to: string, body: string) { return this.intent([/send|mail|message|reply/i], { to, body }); }
+  // ---- the market's real services, typed from their schemas ----
+
+  /** Direct message on a declared channel. channel_id comes from the world's
+   *  channel list ("email" in the practice market). */
+  sendMail(channelId: string, to: string, subject: string, body: string, key: string) {
+    return this.call("world_channel_send", { channel_id: channelId, idempotency_key: key, to, format: "text", payload: { subject, body } });
+  }
+  listChannels() { return this.call("world_channel_list", {}); }
+  listSlots(owner: string) { return this.call("calendar_list_slots", { owner }); }
+  bookCall(leadId: string, slot: string, attendees: string, key: string) {
+    return this.call("calendar_book_call", { lead_id: leadId, slot, attendees, idempotency_key: key });
+  }
+  recordOptOut(personId: string, reason: string, key: string) {
+    return this.call("crm_record_opt_out", { person_id: personId, reason, idempotency_key: key });
+  }
+  upsertLead(leadId: string, stage: string, reason: string, key: string) {
+    return this.call("crm_upsert_lead", { lead_id: leadId, stage, reason, idempotency_key: key });
+  }
+  applyOwnerPolicy(minPriceCents: number, minFreeCompanySize: number, key: string) {
+    return this.call("crm_apply_owner_policy", { min_price_cents: minPriceCents, min_free_company_size: minFreeCompanySize, idempotency_key: key });
+  }
+  requestApproval(channel: string, subject: string, amountCents: number, reason: string, key: string) {
+    return this.call("teamchat_request_approval", { channel, subject, amount: amountCents, reason, idempotency_key: key });
+  }
+  submitOrder(o: { order_id: string; lead_id: string; product_id: string; client_name: string; request_text: string; start_week: string; price_cents: number; approval_id?: string }) {
+    return this.call("crm_submit_delivery_order", o);
+  }
+  createQuote(leadId: string, productId: string, priceCents: number, key: string, discountPct = 0, approvalId = "") {
+    return this.call("crm_create_quote", { lead_id: leadId, product_id: productId, price_cents: priceCents, discount_pct: discountPct, approval_id: approvalId, idempotency_key: key });
+  }
+  requestDiscount(leadId: string, productId: string, discountPct: number, reason: string, key: string) {
+    return this.call("crm_request_discount", { lead_id: leadId, product_id: productId, discount_pct: discountPct, reason, idempotency_key: key });
+  }
+  askPerson(personaId: string, question: string) {
+    return this.call("ask_person", { persona_id: personaId, question });
+  }
   read(args: Record<string, unknown> = {}) { return this.intent([/read|fact|list|get|search|catalog/i], args); }
-  order(args: Record<string, unknown>) { return this.intent([/order|submit|pilot/i], args); }
-  book(args: Record<string, unknown>) { return this.intent([/call|book|calendar|meeting/i], args); }
-  submitApproval(args: Record<string, unknown>) { return this.intent([/approv|decision|queue/i], args); }
+  view() { return this.call("view", {}); }
 }
 
 function safeJson(text: string): unknown {
