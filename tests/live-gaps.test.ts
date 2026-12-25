@@ -11,6 +11,8 @@ import { Outbox } from "../src/state/outbox.js";
 import { Store } from "../src/state/store.js";
 import { itemIn } from "../src/relay.js";
 import { badSignature } from "../src/webhook.js";
+import { slotText, virtualMs } from "../src/agents/context.js";
+import { notBefore } from "../src/agents/understand.js";
 import { DAY } from "../market/sim/world.js";
 import { gradedMarket } from "./graded-market.js";
 import { PILOT, ok, refuse, world, lands, decided } from "./stub-world.js";
@@ -204,4 +206,13 @@ test("a public endpoint takes signed calls only: right key, fresh, untouched", (
   assert.match(badSignature(secret, headers, body, now + 301_000) ?? "", /5 minutes/);
   assert.match(badSignature(secret, { ...headers, "webhook-timestamp": "soon" }, body, now) ?? "", /5 minutes/);
   assert.match(badSignature(secret, {}, body, now) ?? "", /unsigned/);
+});
+
+test("the market's clock: text, milliseconds or seconds; a number that is no date is unknown", () => {
+  const t = Date.parse("2027-01-18T09:30:00Z");
+  for (const v of ["2027-01-18T09:30:00Z", t, String(t), t / 1000, String(t / 1000)]) assert.equal(virtualMs(v), t, String(v));
+  for (const v of [undefined, "", "soon", 14, 0]) assert.equal(virtualMs(v), undefined, String(v));
+  assert.equal(slotText("p-d3-1000"), "day 3 at 10:00 (slot p-d3-1000)");
+  assert.equal(slotText("tuesday-am"), "slot tuesday-am");
+  assert.deepEqual(["Could we have a call next week?", "Tomorrow works.", "in two weeks", "this week, please"].map((x) => notBefore(x, 9)), [14, 10, 23, undefined]);
 });

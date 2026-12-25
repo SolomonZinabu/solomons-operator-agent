@@ -5,7 +5,7 @@
 // every event — never before: the event may be the opt-out that forbids an
 // open send — and between events while something is waiting (contract/tools.ts).
 import type { Tier } from "../policy/tiers.js";
-import { fact, leadIdOf, offerFor, optedOut, personOf, slotText, type Ctx, type When } from "./context.js";
+import { fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type When } from "./context.js";
 import { OWED, recordInWorld, sendOnce } from "./executor.js";
 import { noteForOwner } from "./notes.js";
 import { applyApprovalDecision, orderKeyOf } from "./owner-approval.js";
@@ -20,6 +20,12 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     const i = row.intent!;
     if (i.to && optedOut(ctx, i.to)) continue;
     if ((row.attempts ?? 0) - (row.outages ?? 0) >= MAX_ATTEMPTS || (row.outages ?? 0) >= MAX_OUTAGES) { noteForOwner(ctx, `Gave up after ${MAX_ATTEMPTS} tries: ${row.kind.replace("_", " ")} for ${i.to ?? i.thread}.`, true); continue; }
+    if (i.to && await mayNotWrite(ctx, leadIdOf(ctx, i.thread))) {
+      // Written before the owner's size rule, not yet sent when it came.
+      ctx.outbox.complete(row.key, { withheld: "the owner's size rule" });
+      noteForOwner(ctx, `A message to ${i.to} was still waiting to go out when your size rule came. I did not send it; it needs your written approval.`, true);
+      continue;
+    }
     // The row's OWN key, not a rebuilt one: if the lost attempt did land, the
     // world replays it instead of sending a second mail. The price may have
     // moved since the draft (s1), so the text is brought up to date.

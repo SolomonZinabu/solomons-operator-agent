@@ -3,7 +3,7 @@
 // nobody heard that an order was late. The field names are read tolerantly: no
 // recorded run has delivered either kind yet.
 import type { DeliverInput } from "../contract/tools.js";
-import { companyOf, fact, leadIdOf, offerFor, optedOut, personOf, slotText, type Ctx, type EventResult } from "./context.js";
+import { companyOf, fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type EventResult } from "./context.js";
 import { recordStage, sendOnce } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -36,7 +36,7 @@ export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<Even
   const done = (summary: string): EventResult => ({ event_id: event, status: "handled", summary: `call.updated recorded for ${ref}${summary}` });
   if (!lead || !person || optedOut(ctx, person)) return done("");
   const thread = `prospect:${person}`;
-  const write = (draft: string, subject: string): Promise<unknown> => sendOnce(ctx, { kind: "send_reply", to: person, thread, draft, key: `call-update:${ref}:${event}`, tier: "act", subject, event, now });
+  const write = async (draft: string, subject: string): Promise<unknown> => await mayNotWrite(ctx, lead) ? noteForOwner(ctx, `${person} (${lead}) should hear that their call changed (${status || slot}), but your size rule needs your written approval first.`, true) : sendOnce(ctx, { kind: "send_reply", to: person, thread, draft, key: `call-update:${ref}:${event}`, tier: "act", subject, event, now });
   if (/cancel|declin|no.?show|missed/.test(status)) {
     ctx.store.set({ key: `work:call/${lead}`, scope: "work", value: null, source: event });
     const byThem = /customer|prospect|lead|attendee/.test(word(p, "cancelled_by", "by").toLowerCase()) || word(p, "cancelled_by", "by") === person || /no.?show|missed/.test(status);

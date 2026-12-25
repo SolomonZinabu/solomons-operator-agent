@@ -140,3 +140,10 @@ export function notBefore(text: string, today: number): number | undefined {
   const count = { a: 1, one: 1, two: 2, three: 3 }[(n[1] as string).toLowerCase()] ?? Number(n[1]);
   return today + count * ((n[2] as string).toLowerCase() === "week" ? 7 : 1);
 }
+
+/** A short yes and nothing else: "Yes, please." "That works for us, go ahead." */
+export function isYes(text: string): boolean {
+  const t = text.trim();
+  return t.split(/\s+/).length <= 12 && !/\b(?:no|not|don'?t|but|however|unless|maybe)\b|\?/i.test(t)
+    && /^\W*(?:yes|yep|yeah|sure|ok(?:ay)?|agreed|deal|fine|perfect|great|good|alright|all right|sounds good|(?:that|this|it) works|works for (?:us|me)|please do|go ahead|happy to|absolutely|of course)\b/i.test(t);
+}

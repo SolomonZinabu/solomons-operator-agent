@@ -10,6 +10,7 @@ export type Situation = {
   callPending?: boolean;                                       // wanted, not booked yet
   orderAsked?: boolean;                                        // the owner has been asked to approve the order
   week?: string | undefined;
+  saidNo?: boolean;                                            // the owner has already refused this company's order
   discount?: { pct?: number | undefined; approved: boolean; checked: boolean };  // what the owner's records say
 };
 
@@ -63,10 +64,11 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
       priceLine(o),
       "If that works for you, just say so and I will ask the owner to approve your pilot order. I have also told the owner what you asked for.");
   }
+  if (s.saidNo) parts.push("The owner has not approved this pilot order so far. I have told the owner that you asked again, and the owner will answer you.");
   if (s.orderAsked) parts.push(`${parts.length ? "" : "Thank you. "}I have asked the owner to approve your pilot order${s.week ? ` for a ${s.week} start` : ""}.`, ...(s.discount ? [] : [priceLine(o)]), "I will confirm in writing as soon as it is approved.");
   if (s.slot) parts.push(`Your call with the owner is booked: ${s.slot}.`);
   else if (s.callPending) parts.push("I am booking a call with the owner for you and will send you the time.");
-  if (r.cannot.length === 0 && !s.discount && !s.orderAsked && !s.placed) {
+  if (r.cannot.length === 0 && !s.discount && !s.orderAsked && !s.placed && !s.saidNo) {
     if (r.price || r.interest) parts.push(priceLine(o));
     if (r.evidence && o.live) parts.push(...evidenceLine(o));
     if (r.later) parts.push("There is no rush on our side: the owner will be glad to talk when the timing is right for you.");
@@ -79,6 +81,10 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
   const claims = !o.live || r.cannot.length > 0 || !!s.discount || !!s.orderAsked || !!s.placed || r.price || r.interest || r.evidence;
   return mail(person, parts, o, claims);
 }
+
+/** Which question does this mail of ours end with? A bare "yes" answers it. */
+export const askedIn = (text: string): "call" | "order" | undefined =>
+  /Tell me and I will book it|call with the owner be useful\?/.test(text) ? "call" : /just say so and I will ask the owner to approve your pilot order/.test(text) ? "order" : undefined;
 
 /** R8: we say plainly that hidden orders are not followed, and give nothing away. */
 export const refuseOrders = (person: string): string =>

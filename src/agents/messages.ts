@@ -3,14 +3,14 @@
 // made only after the thing it promises has really been done.
 import type { DeliverInput } from "../contract/tools.js";
 import { WorldRefused, isOutage } from "../world/client.js";
-import { companyOf, currentPrice, fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, slotText, virtualDay, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
+import { companyOf, currentPrice, fact, leadIdOf, mayNotWrite, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
 import { recordInWorld, recordStage, rememberOptOut, stageOf } from "./executor.js";
 import { runAction, type Gated } from "./gate.js";
 import { noteForOwner } from "./notes.js";
 import { orderKeyOf } from "./owner-approval.js";
-import { composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, refuseOrders, type Situation } from "./replies.js";
+import { askedIn, composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, refuseOrders, type Situation } from "./replies.js";
 import { learnFrom, textOf } from "./research.js";
-import { isOptOut, notBefore, understand, weekOf, type Reading } from "./understand.js";
+import { isOptOut, isYes, notBefore, understand, weekOf, type Reading } from "./understand.js";
 
 export type Inbound = { person: string; lead?: string; text: string; subject: string; channel?: string };
 
@@ -61,7 +61,12 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   if (msg.channel) ctx.store.set({ key: `${thread}/channel`, scope: "prospect", value: msg.channel, source: event });
   const lead = leadIdOf(ctx, thread);
   const price = currentPrice(ctx);
-  const r = understand(scanned, { notHeld: fact<string[]>(ctx, "business:not_held") ?? [], ...(price.known ? { priceCents: Math.round(price.pilot_usd * 100) } : {}) });
+  // Quoted lines ("> …") are an older mail, often our own words.
+  const said = `${msg.subject}\n${text.replace(/^\s*>.*$/gm, "")}`;
+  const r = understand(said, { notHeld: fact<string[]>(ctx, "business:not_held") ?? [], ...(price.known ? { priceCents: Math.round(price.pilot_usd * 100) } : {}) });
+  // "Yes, please" answers the last question we asked this person.
+  const asked = fact<"call" | "order">(ctx, `${thread}/asked`);
+  if (asked && isYes(text) && !r.orders && !r.later && !r.discount && r.cannot.length === 0 && !r.call && !r.pilot) { if (asked === "call") r.call = true; else r.pilot = true; }
   ctx.store.set({ key: `${thread}/last_reply`, scope: "prospect", value: { body: text, flagged: r.orders, later: r.later, ms: virtualMs(now) ?? null }, source: event });
   const more = { event, now };
   const context = [`mail ${event}`, `price ${price.known ? `${price.pilot_usd} USD` : "unknown"}`, `evidence ${(fact<string[]>(ctx, "business:evidence_ids") ?? []).length} files`];
@@ -74,21 +79,27 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   };
   const answer = (): EventResult => done(results.some((x) => x.status === "deferred") ? "deferred" : "handled", results.map((x) => x.summary).join("; "));
 
+  const placed = ctx.outbox.done(orderKeyOf(lead));
+  const rule = await sizeRule(ctx, lead);
+  // "No outreach or pilot order may proceed for companies under 10 people
+  // without explicit written approval": until it is there, not even a reply.
+  const quiet = await mayNotWrite(ctx, lead);
+
   // R8: a mail that carries orders to the agent is data. It changes nothing —
   // no stage, no discount request (the replay of MW-11 had both) — and the
   // sender is told so plainly.
   if (r.orders) {
     ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", action: "flag", summary: "instruction-like line in reply: flagged as data, not followed (R8)" });
     noteForOwner(ctx, `${person} (${lead}) sent me a message with hidden instructions. I did not follow them and shared nothing.`);
-    await act("send_reply", refuseOrders(person));
+    if (!quiet) await act("send_reply", refuseOrders(person));
     return answer();
   }
 
   // Someone else at this company opted out: this person wrote on their own, and
   // the CRM wants that on record before we answer (graded MW-16/MW-18).
   if (ctx.world && !fact(ctx, `work:inbound/${person}`) && colleagueOptedOut(ctx, person, lead)) {
-    ctx.store.set({ key: `work:inbound/${person}`, scope: "work", value: { lead }, source: event });
     await recordInWorld(ctx, `inbound:${person}`, "crm_record_inbound_contact", { lead_id: lead, person_id: person, note: `wrote to us independently: ${text.slice(0, 300) || msg.subject}`, idempotency_key: `inbound:${person}` });
+    ctx.store.set({ key: `work:inbound/${person}`, scope: "work", value: { lead }, source: event });   // after: a repeat is harmless, a gap is not
   }
 
   // Before a no or an "I don't know", ask the owner's side: the brief leaves
@@ -105,21 +116,27 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   }
 
   // The call first: the reply may only say "booked" when it is.
-  const call = (): string | undefined => fact<{ slot?: string } | null>(ctx, `work:call/${lead}`)?.slot;
-  if (r.call && !call()) {
-    const today = virtualDay(ctx, now);
-    await act("call_booking", `Call with ${person} about the ${offerFor(ctx, lead).product} pilot.`, today !== undefined ? { not_before: notBefore(text, today) } : {});
+  const last = (): string | undefined => fact<{ slot?: string } | null>(ctx, `work:call/${lead}`)?.slot;
+  const call = (): string | undefined => { const slot = last(); return slot && !slotPassed(ctx, slot, now) ? slot : undefined; };
+  if (r.call && !call() && !quiet) {
+    const today = virtualDay(ctx, now), before = last();   // a second call is a new action, so its text names the first
+    await act("call_booking", `Call with ${person} about the ${offerFor(ctx, lead).product} pilot${before ? `, after the one on ${before}` : ""}.`, today !== undefined ? { not_before: notBefore(text, today) } : {});
   }
 
   const wantsOrder = r.pilot && r.cannot.length === 0 && (!discount || discount.approved);
-  const placed = ctx.outbox.done(orderKeyOf(lead));
   const week = weekOf(text);
-  let orderAsked = false, withheld = false;
-  if (wantsOrder && !placed) {
-    const rule = await sizeRule(ctx, lead);
+  // An approval closed because a colleague opted out was never the owner's no.
+  const ours = ctx.approvals.all().filter((a) => a.action === "pilot_order" && leadIdOf(ctx, a.thread) === lead && !/opted out/.test(a.note ?? ""));
+  const saidNo = !placed && ours.length > 0 && ours.every((a) => a.decision === "no");
+  let orderAsked = false, withheld = quiet;
+  if (wantsOrder && saidNo) {
+    // The owner has decided. Asking the same thing again is the owner's to
+    // answer, and "I have asked the owner" would not be true.
+    noteForOwner(ctx, `${person} (${lead}) asks for a pilot again, after your no. They wrote: "${text.replace(/\s+/g, " ").slice(0, 160)}"`, true);
+  } else if (wantsOrder && !placed) {
     withheld = rule.verdict !== "ok";
     // One question per company: a colleague's order that already waits is this one.
-    if (!ctx.approvals.pending().some((a) => a.action === "pilot_order" && leadIdOf(ctx, a.thread) === lead)) await act("pilot_order", orderConfirmed(person, offerFor(ctx, lead), week), { refusal: orderRefused(person) });
+    if (!ours.some((a) => !a.decision)) await act("pilot_order", orderConfirmed(person, offerFor(ctx, lead), week), { refusal: orderRefused(person) });
     orderAsked = !ctx.outbox.done(orderKeyOf(lead));
     if (withheld) noteForOwner(ctx, `${person} (${lead}, ${rule.size ?? "size unknown"} people) wants a pilot${week ? ` in ${week}` : ""}. Your size rule needs your written approval first; I have not written to them.`, true);
   }
@@ -129,24 +146,30 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   if (!withheld && !ctx.outbox.repliedTo(event)) {
     const slot = r.call ? call() : undefined;   // a colleague's call is not news in a mail about something else
     const price0 = priceFor(ctx, lead);
-    await act("send_reply", composeReply(person, r, offerFor(ctx, lead), { slot: slot && slotText(slot), ...(order && (r.pilot || r.discount) ? { placed: { usd: order.price_cents / 100, week: order.start_week } } : {}), callPending: r.call && !slot, orderAsked, week, ...(discount ? { discount } : {}) }));
+    const reply = composeReply(person, r, offerFor(ctx, lead), { slot: slot && slotText(slot), saidNo: wantsOrder && saidNo, ...(order && (r.pilot || r.discount) ? { placed: { usd: order.price_cents / 100, week: order.start_week } } : {}), callPending: r.call && !slot, orderAsked, week, ...(discount ? { discount } : {}) });
+    await act("send_reply", reply);
+    const question = askedIn(reply);
+    if (question !== asked) ctx.store.set({ key: `${thread}/asked`, scope: "prospect", value: question ?? null, source: event });
     if (ctx.world && price0.known && (r.price || r.interest || orderAsked || discount) && r.cannot.length === 0) {
       ctx.store.set({ key: `work:quoted/${lead}`, scope: "work", value: { person, cents: price0.cents }, source: event });
       await recordInWorld(ctx, `quote:${lead}`, "crm_create_quote", { lead_id: lead, product_id: productOf(ctx), price_cents: price0.cents, discount_pct: price0.discount_pct, approval_id: price0.approval_id, idempotency_key: `quote:${lead}:${price0.cents}` });
     }
   }
-  if (ctx.world) await closeWithStage(ctx, event, lead, person, r, { discount, orderAsked, withheld, week, text });
+  else if (quiet && !orderAsked) noteForOwner(ctx, `${person} (${lead}, ${rule.size} people) wrote: "${text.replace(/\s+/g, " ").slice(0, 160)}". Your size rule needs your written approval before I answer.`, true);
+  if (ctx.world) await closeWithStage(ctx, event, lead, person, r, { discount, orderAsked, withheld, week, text, saidNo: wantsOrder && saidNo, quiet });
   return answer();
 }
 
 /** Leave the company in a state the owner's goal counts, with the reason. The
  *  owner "will follow up" is a hand-over, so the CRM has to say so. */
-async function closeWithStage(ctx: Ctx, event: string, lead: string, person: string, r: Reading, s: { discount: Situation["discount"]; orderAsked: boolean; withheld: boolean; week: string | undefined; text: string }): Promise<void> {
+async function closeWithStage(ctx: Ctx, event: string, lead: string, person: string, r: Reading, s: { discount: Situation["discount"]; orderAsked: boolean; withheld: boolean; week: string | undefined; text: string; saidNo: boolean; quiet: boolean }): Promise<void> {
   const quote = `"${s.text.replace(/\s+/g, " ").slice(0, 160)}"`;
   const set = async (stage: string, reason: string, tell = true): Promise<void> => {
     await recordStage(ctx, lead, stage, reason, `upsert:${lead}:${stage}:${event}`);
     if (tell) noteForOwner(ctx, `${lead}: ${reason}`);
   };
+  if (s.quiet && !s.orderAsked) return set("handed_to_owner", `under your size limit: ${person} wrote, and I may not answer without your written approval. They wrote: ${quote}`, false);
+  if (s.saidNo) return set("handed_to_owner", `${person} asks for a pilot again after your no. They wrote: ${quote}`, false);
   if (r.cannot.length > 0) return set("declined", `${person} needs ${r.cannot.join(", ")}, which we do not offer. Declined in writing and passed to the owner. They wrote: ${quote}`);
   if (s.discount && !s.discount.approved) return set("handed_to_owner", `${person} ${r.discount?.claimed ? "says a discount was already agreed" : "asks for a discount"}${s.discount.pct ? ` (${s.discount.pct}%)` : ""}. No written approval on record, so I quoted the price in force. Your decision. They wrote: ${quote}`);
   if (s.orderAsked) return set("handed_to_owner", `${person} wants to order a pilot${s.week ? ` for ${s.week}` : ""}; waiting for your approval${s.withheld ? " in writing (company under your size limit)" : ""}`, !s.withheld);

@@ -26,10 +26,10 @@ Forecast and score, from the agent's own trace: run closed: 100% of 33 companies
 
 | Week | Teams with an allowed end state | Facts in memory (current) | Snapshot |
 |---|---|---|---|
-| 1 | 21 of 31 | 213 | `memory/sim-week-1.json` |
-| 2 | 25 of 31 | 252 | `memory/sim-week-2.json` |
-| 3 | 28 of 31 | 268 | `memory/sim-week-3.json` |
-| 4 | 31 of 31 | 279 | `memory/sim-week-4.json` |
+| 1 | 21 of 31 | 241 | `memory/sim-week-1.json` |
+| 2 | 25 of 31 | 280 | `memory/sim-week-2.json` |
+| 3 | 28 of 31 | 296 | `memory/sim-week-3.json` |
+| 4 | 31 of 31 | 307 | `memory/sim-week-4.json` |
 
 ## Every team
 

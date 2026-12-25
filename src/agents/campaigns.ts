@@ -15,6 +15,7 @@ import { fact, leadsOf, offerFor, optedOut, sizeRule, ticksAreRare, virtualDay, 
 import { recordStage, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
+import { askedIn } from "./replies.js";
 
 export type Template = { id: string; title: string; body: string };
 type Common = { id: string; active: boolean; templates: Template[] };
@@ -157,6 +158,7 @@ async function contactNext(ctx: Ctx, c: ContactCampaign, input: DeliverInput): P
     ctx.traces.add({ event_id: input.event_id, thread, agent: r.agent, action: "first_contact", tier: r.tier, key: r.key, context: [`card ${l.id}: ${card.why}`, `template ${t.id}`], model: "none", summary: r.summary.slice(0, 160) });
     if (!r.ran) continue;
     sent++;
+    ctx.store.set({ key: `${thread}/asked`, scope: "prospect", value: askedIn(t.body) ?? null, source: input.event_id });
     await recordStage(ctx, l.id, "contacted", `first contact sent to ${who}; ${card.why}`, `upsert:${l.id}:contacted:first`);
     noteForOwner(ctx, `First contact with ${card.company} (${who}): ${card.why}.`);
   }

@@ -143,13 +143,20 @@ export async function sizeRule(ctx: Ctx, leadId: string): Promise<{ verdict: "ok
   return { verdict: size < floor ? "under" : "ok", floor, size };
 }
 
+/** Under the owner's size limit, and no approved order: nothing may go out to
+ *  this company, a reply included, until the owner has agreed in writing. */
+export const mayNotWrite = async (ctx: Ctx, leadId: string): Promise<boolean> =>
+  (await sizeRule(ctx, leadId)).verdict === "under" && !ctx.outbox.done(`order:${leadId}`);
+
 // ---- time ----
 
-/** Virtual time in milliseconds, whether the market sends ISO text or a number. */
+/** Virtual time in milliseconds. No run has recorded which form the market
+ *  sends, so ISO text, milliseconds and seconds are all read. A small number is
+ *  no date we can place: unknown is safer than a clock that stands still. */
 export function virtualMs(v: When): number | undefined {
-  if (typeof v === "number") return v;
+  if (typeof v === "string" && /^\d+(?:\.\d+)?$/.test(v)) return virtualMs(Number(v));
+  if (typeof v === "number") return v >= 1e11 ? v : v >= 1e8 ? v * 1000 : undefined;
   if (typeof v !== "string" || !v) return undefined;
-  if (/^\d+$/.test(v)) return Number(v);
   const t = Date.parse(v);
   return Number.isNaN(t) ? undefined : t;
 }
