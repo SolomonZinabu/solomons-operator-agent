@@ -364,7 +364,7 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
               break; // one per tick; ticks spread the rest
             }
           }
-        } catch { /* best effort — never break the tick */ }
+        } catch (e) { ctx.traces.add({ event_id: input.event_id, agent: "outreach-drafter", summary: `followup block error: ${String(e).slice(0, 220)}` }); }
       }
       // A tick is also our heartbeat: poll the world's approval queue for any
       // decision that has not reached us as an event yet (the practice run
