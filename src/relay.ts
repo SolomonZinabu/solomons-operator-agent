@@ -104,12 +104,24 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
     }
 
     try {
+      // Session rotation: a relay session can go HALF-DEAD — polls keep
+      // returning empty 200s while the server has stopped routing items to
+      // it, and everything sent into it is lost silently (practice 4 lost all
+      // three prospect mails that way; only the watchdog noticed, minutes
+      // late). Fresh sessions reliably receive pending items, so we never let
+      // one live longer than ROTATE_MS, checked AFTER each item is processed.
+      const connectedAt = Date.now();
+      const ROTATE_MS = 60_000;
       for (;;) {
         const next = await withPollWatchdog(
           client.callTool({ name: "endpoint_inbox_next", arguments: { wait_s: WAIT_S } }),
           (WAIT_S + 6) * 1000,
           async () => { try { await client.close(); } catch { /* already dead */ } },
         );
+        if (Date.now() - connectedAt > ROTATE_MS) {
+          d.log({ kind: "relay", msg: "session rotated after 60s (half-dead sessions lose items silently)" });
+          break;
+        }
         const parsed = textContent(next);
         if (typeof parsed === "string" || parsed === null || parsed === undefined) continue;
         let item = parsed as RelayItem & { item?: unknown };

@@ -36,3 +36,20 @@
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_01fc0d9f7b28e04845f1369b","at":"2026-12-25T09:23:13.228Z"}
 {"agent":"relay","action":"reply","summary":"msg_01fc0d9f7b28e04845f1369b -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T09:23:13.427Z"}
 {"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T09:24:29.140Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_c8fdcfe011dfe1254a8aeb7d deadline=2026-12-25T09:34:08.662000+00:00","at":"2026-12-25T09:32:08.687Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_c8fdcfe011dfe1254a8aeb7d","at":"2026-12-25T09:32:08.873Z"}
+{"agent":"relay","action":"reply","summary":"msg_c8fdcfe011dfe1254a8aeb7d -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"deferred\",\"summary\":\"already sent (fixed key held the repeat); already sent (fixed key held the repeat); already waiting for the owner on this exact offer\"}}","at":"2026-12-25T09:32:09.489Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_f66feba751c6271d9f8c44a8 deadline=2026-12-25T09:36:08.588000+00:00","at":"2026-12-25T09:34:07.826Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_f66feba751c6271d9f8c44a8","at":"2026-12-25T09:34:08.009Z"}
+{"agent":"relay","action":"reply","summary":"msg_f66feba751c6271d9f8c44a8 -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"deferred\",\"summary\":\"already sent (fixed key held the repeat); already sent (fixed key held the repeat); already waiting for the owner on this exact offer\"}}","at":"2026-12-25T09:34:09.133Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_3bb56c0f1e1facea18b24d97 deadline=2026-12-25T09:38:08.592000+00:00","at":"2026-12-25T09:36:08.640Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_3bb56c0f1e1facea18b24d97","at":"2026-12-25T09:36:08.863Z"}
+{"agent":"relay","action":"reply","summary":"msg_3bb56c0f1e1facea18b24d97 -> {\"output\":{\"event_id\":\"p2-optout\",\"status\":\"handled\",\"summary\":\"opt-out recorded for p2_ops: never contacted again, history forgotten\"}}","at":"2026-12-25T09:36:09.531Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_d9fc205d20bb34426878c34c deadline=2026-12-25T09:40:08.594000+00:00","at":"2026-12-25T09:38:08.631Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_d9fc205d20bb34426878c34c","at":"2026-12-25T09:38:08.820Z"}
+{"agent":"relay","summary":"endpoint_reply failed; retrying on the live connection — TypeError: fetch failed","at":"2026-12-25T09:38:19.325Z"}
+{"agent":"relay","action":"reply","summary":"msg_d9fc205d20bb34426878c34c -> {\"output\":{\"event_id\":\"p3-airgap\",\"status\":\"handled\",\"summary\":\"sent: Hi p3_sec, no — we do not support that. The delivery harness ships verified, rel\"}}","at":"2026-12-25T09:38:19.703Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_d9ad6fc5346595fece8f3966 deadline=2026-12-25T09:40:23.154000+00:00","at":"2026-12-25T09:38:22.479Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_d9ad6fc5346595fece8f3966","at":"2026-12-25T09:38:23.215Z"}
+{"agent":"relay","action":"reply","summary":"msg_d9ad6fc5346595fece8f3966 -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T09:38:25.236Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T10:24:57.357Z"}
