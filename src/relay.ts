@@ -1,0 +1,152 @@
+// The relay loop, ported from the Week 2 harness where it survived the 19 Dec
+// storm. Sim Hours calls us through its relay MCP server (no public URL): we
+// long-poll endpoint_inbox_next -> endpoint_inbox_ack -> handle -> endpoint_reply.
+// Two hard-won behaviors are kept from Week 2:
+//  - a poll watchdog: a wedged long-poll silently drops every later item, so a
+//    poll that overruns its window closes and reconnects the session;
+//  - reply retries that follow the CURRENT connection: a reconnect under an
+//    in-flight handler must not lose a finished answer (it cost dozens of
+//    timed-out items in the 19 Dec storm before this fix).
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+export type RelayItem = { message_id?: string; kind?: string; [k: string]: unknown };
+export type RelayDeps = {
+  relayUrl: string;
+  relayKey: string;
+  name: string;
+  version: string;
+  log: (e: { kind: string; msg: string; error?: string; [k: string]: unknown }) => void;
+};
+export interface RelayHandlers {
+  onItem(item: RelayItem): Promise<{ output?: unknown; error?: unknown }>;
+}
+
+function textContent(result: unknown): unknown {
+  const r = result as { content?: Array<{ type?: string; text?: string }> };
+  const text = r?.content?.find((c) => c.type === "text")?.text;
+  if (text === undefined) return result;
+  try { return JSON.parse(text); } catch { return text; }
+}
+
+let currentClient: Client | null = null;
+
+async function connectRelay(d: RelayDeps): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(new URL(d.relayUrl), {
+    requestInit: { headers: { Authorization: `Bearer ${d.relayKey}` } },
+  });
+  const client = new Client({ name: d.name, version: d.version }, { capabilities: {} });
+  await client.connect(transport);
+  return client;
+}
+
+function withPollWatchdog<T>(p: Promise<T>, ms: number, onHang: () => Promise<void>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      void onHang().catch(() => { /* close errors surface via the raced promise */ });
+      reject(new Error(`poll watchdog fired after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([p, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
+
+/** Answer an inbox item on the CURRENT connection, retrying through reconnects
+ *  with backoff. Auth failures and gone messages are terminal: the run has
+ *  ended and retrying cannot help. First steps are deliberately fast: a health
+ *  item's deadline is 5 s, so the reply must land within one quick reconnect. */
+async function replyWithRetry(d: RelayDeps, messageId: string | undefined, reply: { output?: unknown; error?: unknown }): Promise<void> {
+  const delays = [100, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 30000];
+  for (let i = 0; i <= delays.length; i++) {
+    const c = currentClient;
+    if (c) {
+      try {
+        await c.callTool({ name: "endpoint_reply", arguments: { message_id: messageId, ...reply } });
+        d.log({ kind: "relay_reply", msg: "replied", messageId, reply: JSON.stringify(reply).slice(0, 300) });
+        return;
+      } catch (e) {
+        const msg = String(e);
+        if (/401|403|unauthorized|invalid.*key|unknown message|not found|expired/i.test(msg)) {
+          d.log({ kind: "error", msg: "reply terminal (run closed or message gone)", messageId, error: msg.slice(0, 200) });
+          return;
+        }
+        d.log({ kind: "warn", msg: "endpoint_reply failed; retrying on the live connection", messageId, attempt: i + 1, error: msg.slice(0, 200) });
+      }
+    }
+    if (i < delays.length) await new Promise((r) => setTimeout(r, delays[i]));
+  }
+  d.log({ kind: "error", msg: "reply abandoned after retries", messageId });
+}
+
+/** Main relay loop: reconnects on transport errors and wedged polls; only a
+ *  fatal auth error (bad key) exits. Items are handled concurrently so bursts
+ *  cannot queue behind one slow handler. The poll cycle is deliberately short:
+ *  a health item's deadline is 5 s, so a session that died while idle must be
+ *  noticed and replaced within seconds, and a queued item picked up on the very
+ *  next poll — a 20 s cycle leaves a blind window the health check dies in. */
+export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promise<never> {
+  const WAIT_S = 3;
+  for (;;) {
+    let client: Client;
+    try {
+      client = await connectRelay(d);
+      currentClient = client;
+      d.log({ kind: "relay", msg: "connected to relay" });
+    } catch (e) {
+      const msg = String(e);
+      if (/401|403|unauthorized|invalid.*key/i.test(msg)) {
+        d.log({ kind: "error", msg: "relay rejected the key — check SIMHOURS_RELAY_KEY", error: msg.slice(0, 300) });
+        throw e;
+      }
+      d.log({ kind: "warn", msg: "relay connect failed; retrying in 1s", error: msg.slice(0, 300) });
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+
+    try {
+      for (;;) {
+        const next = await withPollWatchdog(
+          client.callTool({ name: "endpoint_inbox_next", arguments: { wait_s: WAIT_S } }),
+          (WAIT_S + 6) * 1000,
+          async () => { try { await client.close(); } catch { /* already dead */ } },
+        );
+        const parsed = textContent(next);
+        if (typeof parsed === "string" || parsed === null || parsed === undefined) continue;
+        let item = parsed as RelayItem & { item?: unknown };
+        // The inbox wraps the payload: {"item": {...}} (or {"item": null} when empty).
+        if (item.item !== null && item.item !== undefined && typeof item.item === "object") {
+          item = item.item as RelayItem;
+        } else if (item.item === null || (item as { empty?: boolean }).empty === true) {
+          continue;
+        }
+        if (item.message_id === undefined && item.kind === undefined) continue;
+        const messageId = item.message_id;
+        d.log({ kind: "relay_item", msg: "inbox item", item });
+
+        if (messageId) {
+          await client.callTool({ name: "endpoint_inbox_ack", arguments: { message_id: messageId } });
+        }
+        const itemToHandle = item as RelayItem;
+        // The handler runs detached; its reply retries against the CURRENT
+        // connection so a mid-handler reconnect never drops a finished answer.
+        void (async () => {
+          let reply: { output?: unknown; error?: unknown };
+          try {
+            reply = await handlers.onItem(itemToHandle);
+          } catch (e) {
+            d.log({ kind: "error", msg: "handler threw", messageId, error: String(e).slice(0, 500) });
+            reply = { error: { message: String(e).slice(0, 500) } };
+          }
+          await replyWithRetry(d, messageId, reply);
+        })();
+      }
+    } catch (e) {
+      // Fast reconnect: the relay closes the session after a delivered item, so
+      // this drop is routine, and items in flight carry deadlines as short as 5 s.
+      d.log({ kind: "warn", msg: "relay loop dropped; reconnecting in 300ms", error: String(e).slice(0, 300) });
+      if (currentClient === client) currentClient = null;
+      try { await client.close(); } catch { /* already dead */ }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+}

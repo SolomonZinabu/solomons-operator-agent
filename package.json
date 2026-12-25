@@ -4,17 +4,23 @@
   "private": true,
   "description": "TRP2 Week 3: the operator agent — a persistent multi-agent sales system behind the Sim Hours operator contract v1",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "tsx src/server.ts",
+    "relay": "tsx src/relay-worker.ts",
     "supervise": "tsx scripts/supervise.mts",
     "smoke": "tsx scripts/smoke.mts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
   "devDependencies": {
-    "typescript": "^5.7.0",
+    "@types/node": "^22.10.0",
     "tsx": "^4.19.0",
-    "@types/node": "^22.10.0"
+    "typescript": "^5.7.0"
   }
 }

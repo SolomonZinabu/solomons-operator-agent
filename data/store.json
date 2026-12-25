@@ -1,0 +1,65 @@
+[
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "check-run_id",
+      "goal": {
+        "measure": "check-measure",
+        "text": "check-text"
+      },
+      "world": "check-mcp_url"
+    },
+    "source": "start_session",
+    "id": "e1",
+    "at": "2026-12-25T08:23:05.989Z",
+    "replaced_by": "e2"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "check-run_id",
+      "goal": {
+        "measure": "check-measure",
+        "text": "check-text"
+      },
+      "world": "check-mcp_url"
+    },
+    "source": "start_session",
+    "id": "e2",
+    "at": "2026-12-25T08:25:10.191Z",
+    "replaced_by": "e3"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "check-run_id",
+      "goal": {
+        "measure": "check-measure",
+        "text": "check-text"
+      },
+      "world": "check-mcp_url"
+    },
+    "source": "start_session",
+    "id": "e3",
+    "at": "2026-12-25T08:31:18.781Z",
+    "replaced_by": "e4"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "check-run_id",
+      "goal": {
+        "measure": "check-measure",
+        "text": "check-text"
+      },
+      "world": "check-mcp_url"
+    },
+    "source": "start_session",
+    "id": "e4",
+    "at": "2026-12-25T08:34:25.422Z"
+  }
+]

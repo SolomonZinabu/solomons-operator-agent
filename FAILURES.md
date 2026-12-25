@@ -72,3 +72,33 @@ tools/list, describe strings, run_id/event_id idempotency, registry-priced
 reply, status, stop) is now the pre-run green gate — it runs before any live
 attempt. The second lesson: tools being tested is not the same as the server
 being runnable; boot the real wire before you need it.
+
+## 7. Zombie relay workers (the contract check caught it, before any graded run)
+
+**Symptom.** First two contract checks: `health describe endpoint_timeout`
+(the health call has a **5-second deadline**) and `idempotent deliver
+different_answer` — while every other rule passed and every item WAS received
+and answered (traces.jsonl proved it).
+
+**Cause.** Three relay workers were running at once. `TaskStop` on the
+npm-wrapper kills the wrapper but NOT the spawned grandchild on Windows, so
+every "restart" of the worker had left the old one alive — Week 2's zombie,
+again. The zombies split the inbox between processes with separate in-memory
+event maps: the first `deliver` (same event_id) was answered by the new
+worker ("unknown kind"), the second by an old worker whose own `stop` had
+landed ("ignored: stopped") → different answers. They also fought over the
+relay's single active poll slot — the constant `fetch failed` reconnect
+churn — and the health reply died in the crossfire.
+
+**Fix.** Killed every zombie (PowerShell process sweep), then hardened
+`scripts/supervise.mts` with an orphan guard: the supervisor checks its
+parent's liveness every 2 s and, if the wrapper is gone, kills the child and
+exits — a wrapper kill can no longer leave a worker behind. The relay loop's
+poll cycle was also shortened to 3 s (a health deadline must not wait out a
+stale session), and replies/items are logged unbuffered into `traces.jsonl`.
+Contract check: **passes, all rules, 25 Dec 11:34:30 EAT**.
+
+**Lesson.** Idempotency guarantees live in ONE process. Two workers with the
+same key are not redundancy — they are a split brain. Diagnose from the
+record (traces showed items answered but replies missing), never from the
+symptom alone.
