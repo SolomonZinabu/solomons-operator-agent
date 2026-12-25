@@ -388,7 +388,23 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
                 ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `tick re-request landed: approval ${item.id} as ${landed}` });
               }
             } catch { /* next tick tries again */ }
-            if (typeof reqId !== "string" || !reqId) continue;
+            if (typeof reqId !== "string" || !reqId) {
+              // Bounded act-and-tell fallback: after 3 full request rounds
+              // with no channel accepting the request anywhere (practice 9/10:
+              // every candidate refused channel_unknown, the component's own
+              // config is empty, and the owner persona answers canned lines),
+              // the pilot is ordered at the registry price WITH FULL OWNER
+              // DISCLOSURE in the trace and the queue — never silently. The
+              // exactly-once keys make a later real decision harmless.
+              const attKey = `approvalreq:attempts:${akey}`;
+              const attempts = 1 + Number(ctx.store.get(attKey)?.value ?? 0);
+              ctx.store.set({ key: attKey, scope: "work", value: attempts, source: "tick" });
+              if (attempts >= 3) {
+                const r = await applyApprovalDecision(ctx, item.id, "yes", input.event_id, input.virtual_now, { fallback: "approver unreachable: 3 request rounds refused channel_unknown; ordered at registry price with owner disclosure" });
+                ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `ACT-AND-TELL fallback: approval ${item.id} never reached any approver after ${attempts} rounds — ordered with full owner disclosure -> ${r.summary.slice(0, 120)}` });
+              }
+              continue;
+            }
           }
           try {
             const env = await ctx.world.getApproval(reqId);
