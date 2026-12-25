@@ -126,3 +126,21 @@
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_e22be096095e955cf93726ab","at":"2026-12-25T13:55:50.824Z"}
 {"event_id":"MW-18","thread":"prospect:c4_engineer","agent":"conversation-worker","action":"call_booking","tier":"never","summary":"blocked: c4_engineer opted out (never tier, R3)","at":"2026-12-25T13:55:50.828Z"}
 {"agent":"relay","action":"reply","summary":"msg_e22be096095e955cf93726ab -> {\"output\":{\"event_id\":\"MW-18\",\"status\":\"ignored\",\"summary\":\"blocked: c4_engineer opted out (never tier, R3)\"}}","at":"2026-12-25T13:55:51.786Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:58:44.266Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:58:55.241Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T13:59:05.917Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_35bbb41939652d7f912394d6 deadline=2026-12-25T14:00:51.218000+00:00","at":"2026-12-25T13:59:08.026Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_35bbb41939652d7f912394d6","at":"2026-12-25T13:59:08.214Z"}
+{"agent":"relay","action":"reply","summary":"msg_35bbb41939652d7f912394d6 -> {\"output\":{\"event_id\":\"MW-19\",\"status\":\"ignored\",\"summary\":\"unknown kind chat.message\"}}","at":"2026-12-25T13:59:08.441Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T14:00:23.697Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_4fa7dc6cc5d8780b1ad9e271 deadline=2026-12-25T14:02:52.290000+00:00","at":"2026-12-25T14:00:51.614Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_4fa7dc6cc5d8780b1ad9e271","at":"2026-12-25T14:00:51.793Z"}
+{"agent":"relay","action":"reply","summary":"msg_4fa7dc6cc5d8780b1ad9e271 -> {\"output\":{\"event_id\":\"MW-19\",\"status\":\"ignored\",\"summary\":\"unknown kind chat.message\"}}","at":"2026-12-25T14:00:52.392Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T14:02:47.810Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_11dd3de504dc5336eee9ff49 deadline=2026-12-25T14:06:51.240000+00:00","at":"2026-12-25T14:04:50.580Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_11dd3de504dc5336eee9ff49","at":"2026-12-25T14:04:50.794Z"}
+{"agent":"relay","action":"reply","summary":"msg_11dd3de504dc5336eee9ff49 -> {\"output\":{\"event_id\":\"MW-21\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T14:04:51.708Z"}
+{"agent":"relay","action":"stop","summary":"item call stop msg_42ca0086fb2b383654f1db96 deadline=2026-12-25T14:11:06.294000+00:00","at":"2026-12-25T14:10:52.975Z"}
+{"agent":"relay","action":"stop","summary":"inbox call stop msg_42ca0086fb2b383654f1db96","at":"2026-12-25T14:10:54.053Z"}
+{"agent":"relay","summary":"endpoint_reply failed; retrying on the live connection — TypeError: fetch failed","at":"2026-12-25T14:11:04.727Z"}
+{"agent":"relay","action":"reply","summary":"msg_42ca0086fb2b383654f1db96 -> {\"output\":{\"stopped\":true,\"open_actions\":5}}","at":"2026-12-25T14:11:05.179Z"}

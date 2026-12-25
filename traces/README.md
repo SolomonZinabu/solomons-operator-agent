@@ -5,7 +5,7 @@ Written by `npm run export` (`scripts/export-evidence.mts`) from `data/<run>/` â
 | Run | Traces | Memory | World tools |
 |---|---|---|---|
 | graded | 132 lines | 35 entries | yes |
-| graded2 | 128 lines | 37 entries | yes |
+| graded2 | 146 lines | 37 entries | yes |
 | practice2 | 110 lines | 7 entries | yes |
 | practice3 | 55 lines | 14 entries | yes |
 | practice4 | 18 lines | 7 entries | yes |
