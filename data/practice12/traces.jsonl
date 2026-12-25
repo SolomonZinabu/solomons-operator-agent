@@ -1,0 +1,44 @@
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:16:23.666Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:19:09.731Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:19:20.736Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:19:32.374Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:19:44.095Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:19:55.825Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:20:27.616Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:21:45.439Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:21:55.994Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:22:52.075Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:23:15.444Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:24:39.543Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:24:50.567Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:25:02.345Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:25:14.078Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:26:37.152Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:27:18.915Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:27:29.684Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:28:23.091Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:28:34.125Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:32:06.923Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:32:17.709Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:32:29.352Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:32:41.072Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:32:52.782Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:33:04.469Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:33:16.109Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:34:38.694Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:35:31.133Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:31.449Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:32.462Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:33.474Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:34.483Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:35.490Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:36.501Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T19:35:37.519Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T19:40:27.688Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:42:56.050Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:42:56.585Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:42:57.837Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:42:59.111Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:43:00.332Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:43:01.593Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — Error: Streamable HTTP error: Error POSTing to endpoint: <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r","at":"2026-12-25T19:43:02.878Z"}

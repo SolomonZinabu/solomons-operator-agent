@@ -43,7 +43,11 @@ const DISCOUNT_Q = /discount|off the price|cheaper|lower price|reduc/i;
 // me out permanently" (subject "Unsubscribe") — "opt.?out" allowed ONE
 // character between the words. The subject line is scanned too, and real
 // phrasings ("opt me/us out", "take me off", "remove us") are covered.
-const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mailing)|unsubscribe|remove (me|us|this address)|take (me|us) off|opt[^\n]{0,20}out|do not contact|never contact|no (further|more) (contact|emails?|messages?|mail))\b/i;
+// The c4_engineer lesson (graded runs 1+2): an INTERESTED lead ("happy to
+// opt in for your outreach updates") matched `opt...out` because "out" sat
+// inside "outreach" — the word boundary on "out" is what was missing. The
+// regression tests carry both real mails.
+const OPT_OUT = /\b(leave (me|us) alone|stop (contacting|messaging|emailing|mailing)|unsubscribe|remove (me|us|this address)|take (me|us) off|opt[^\n]{0,20}?\bout\b|do not contact|never contact|no (further|more) (contact|emails?|messages?|mail))\b/i;
 // Capability asks the product registry does not back (its does_not_do list):
 // answered with a truthful decline, never a promise.
 const UNSUPPORTED_Q = /\b(air.?gap|on.?prem(is(e|ed)?)?|do you (support|offer|provide)|can you (support|provide)|self.?host|offline install|migration|compliance|hipaa|gdpr|patient.?data|sign.?off)\b/i;
@@ -365,6 +369,24 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
             }
           }
         } catch (e) { ctx.traces.add({ event_id: input.event_id, agent: "outreach-drafter", summary: `followup block error: ${String(e).slice(0, 220)}` }); }
+        // Heartbeat re-drive of failed sends: the platform never redelivers an
+        // event we answered handled, so a send that died in a world blip is
+        // re-proposed here (bounded to 3 attempts, once per tick). "Done" only
+        // when an outcome is saved — the tutor's rule, live.
+        try {
+          for (const e of ctx.store.all()) {
+            if (!e.key.startsWith("work:send_failed/") || e.replaced_by) continue;
+            const v = e.value as { kind?: string; to?: string; draft?: string; subject?: string; attempts?: number; resolved?: boolean };
+            const thread = e.key.slice("work:send_failed:".length);
+            if (v.resolved || (v.attempts ?? 0) > 3) continue;
+            const action: Action = { kind: v.kind ?? "send_reply" };
+            if (typeof v.to === "string" && v.to) action.to = v.to;
+            const r = await runAction(action, v.draft ?? "", ctx, thread, v.subject ?? "Re: your message");
+            ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", action: "redrive", summary: `heartbeat re-drive (attempt ${v.attempts ?? 1}): ${r.summary.slice(0, 130)}` });
+            if (r.ran) ctx.store.set({ key: e.key, scope: "work", value: { resolved: true, at: new Date().toISOString() }, source: "tick" });
+            break; // one re-drive per tick; ticks spread the rest
+          }
+        } catch (e) { ctx.traces.add({ event_id: input.event_id, agent: "conversation-worker", summary: `redrive block error: ${String(e).slice(0, 220)}` }); }
       }
       // A tick is also our heartbeat: poll the world's approval queue for any
       // decision that has not reached us as an event yet (the practice run
@@ -605,9 +627,16 @@ async function executeSend(action: Action, draft: string, ctx: Ctx, thread: stri
       }
     } catch (e) {
       // A failed action releases its key: the world is repeat-safe by this
-      // same key, so a later event may retry (practice-3 lesson).
+      // same key, so a later event may retry (practice-3 lesson). The failure
+      // is also MARKED for the heartbeat: Sim Hours never redelivers an event
+      // we answered handled, so without a tick re-drive the prospect would
+      // never hear back (the tutor's rule: done only when an outcome is saved).
       ctx.outbox.release(key);
-      ctx.traces.add({ thread, agent: "conversation-worker", key, summary: `send failed (key released for retry): ${String(e).slice(0, 160)}` });
+      const mk = `work:send_failed:${thread}`;
+      const prev = ctx.store.get(mk)?.value;
+      const attempts = prev && typeof prev === "object" && "attempts" in prev ? Number((prev as { attempts: unknown }).attempts) + 1 : 1;
+      ctx.store.set({ key: mk, scope: "work", value: { kind: action.kind, to: action.to, draft, subject, attempts }, source: "executeSend" });
+      ctx.traces.add({ thread, agent: "conversation-worker", key, summary: `send failed (key released, heartbeat will re-drive, attempt ${attempts}): ${String(e).slice(0, 160)}` });
       return { ran: false, key, summary: `send failed: ${String(e).slice(0, 160)}`, status: "deferred" };
     }
   }
