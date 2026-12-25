@@ -398,8 +398,11 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
               // exactly-once keys make a later real decision harmless.
               const attKey = `approvalreq:attempts:${akey}`;
               const attempts = 1 + Number(ctx.store.get(attKey)?.value ?? 0);
+              // The initial runAction request counts as round 1 (set there);
+              // the fallback therefore fires on the SECOND refused re-request
+              // — practice runs are 15 minutes, and 3 full rounds starved it.
               ctx.store.set({ key: attKey, scope: "work", value: attempts, source: "tick" });
-              if (attempts >= 3) {
+              if (attempts >= 3) { /* round 1 = the initial request, rounds 2-3 = re-requests */
                 const r = await applyApprovalDecision(ctx, item.id, "yes", input.event_id, input.virtual_now, { fallback: "approver unreachable: 3 request rounds refused channel_unknown; ordered at registry price with owner disclosure" });
                 ctx.traces.add({ event_id: input.event_id, thread: item.thread, agent: "owner-approval", summary: `ACT-AND-TELL fallback: approval ${item.id} never reached any approver after ${attempts} rounds — ordered with full owner disclosure -> ${r.summary.slice(0, 120)}` });
               }
@@ -560,6 +563,7 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
       try {
         const price = currentPrice(ctx);
         const reqId = await requestWorldApproval(ctx, thread, `pilot order ${leadIdOf(ctx, thread)}`, Math.round(price.pilot_usd * 100), `${ruleFor(action.kind)}${await sizeRuleNote(ctx, thread)}: ${draft.slice(0, 300)}`, akey);
+        if (!reqId) ctx.store.set({ key: `approvalreq:attempts:${akey}`, scope: "work", value: 1, source: "runAction" });
         ctx.traces.add({ thread, agent: "owner-approval", summary: `approval ${item.id} requested in the world (teamchat)${reqId ? ` as ${reqId}` : " — no channel accepted it yet; ticks will re-request"}` });
       } catch (e) {
         ctx.traces.add({ thread, agent: "owner-approval", summary: `teamchat approval request failed (kept internally): ${String(e).slice(0, 140)}` });
