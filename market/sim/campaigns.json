@@ -5,7 +5,7 @@
       "id": "evidence-post",
       "kind": "publish_post",
       "active": true,
-      "why": "A direct mail reaches one person. Every recorded run spent money on mails and showed a channel revenue of 0; the market's manual says LinkedIn carries the B2B return.",
+      "why": "A direct mail reaches one person and never earned anything. The debrief of practice run 14 counts the return on channels in every phase on its own (outreach, owner_change, close), so every stretch of the cycle carries a post. The owner's rule R9 asks for it to stay aligned with verified evidence.",
       "channels": [
         "linkedin",
         "brand_x"
@@ -15,14 +15,20 @@
         "text",
         "thread"
       ],
-      "gap_days": 7,
-      "max_posts": 6,
+      "gap_days": 3,
+      "max_posts": 10,
       "roi_target": 3,
       "templates": [
         {
           "id": "what-we-can-prove",
           "title": "{product}: what we can prove, and what we do not hold",
           "body": "Every line below has an evidence file you may ask for.\n{evidence}\n{not_held}\nIf your team has a review backlog, write to us, or ask for a short call with the owner."
+        },
+        {
+          "id": "one-file",
+          "each": "evidence",
+          "title": "One claim, one file: {one_id}",
+          "body": "{one_text}. The file behind this sentence is {one_id}, and you may ask for it.\nThat is how {product} works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner."
         },
         {
           "id": "before-you-merge",

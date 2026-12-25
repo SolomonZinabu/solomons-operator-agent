@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { STRICT } from "./strict-rules.js";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ContractTools } from "../src/contract/tools.js";
@@ -31,7 +31,7 @@ async function practice(o: Partial<WorldOptions> & { rules?: string }, run: (m: 
   w.attach();
   try {
     const tools = new ContractTools(dir, o.rules ?? rulesPath, defaultDispatch);
-    tools.startSession({ run_id: "p", products: ["product-a"], virtual_now: START, world: { mcp_url: "http://sim.invalid", operator_token: "t" } });
+    tools.startSession({ run_id: "p", products: ["product-a"], virtual_now: new Date(o.start ?? START).toISOString(), world: { mcp_url: "http://sim.invalid", operator_token: "t" } });
     await tools.worldInit(); await tools.worldDiscover(() => {});
     await run({ w, tools, dir, send: (event_id, kind, minutes, payload = {}) => { w.now = START + minutes * 60_000; return tools.deliver({ event_id, kind, virtual_now: new Date(w.now).toISOString(), payload }); } });
   } finally { globalThis.fetch = real; rmSync(dir, { recursive: true, force: true }); }
@@ -120,6 +120,34 @@ test("the owner's note from run 14, word for word: a refusal to decide is no ref
     await tools.deliver(webhookEvent({ ...item, message_id: "msg_run_evt_1.a2" })!);   // Sim Hours tried four times
     assert.equal(w.orders.size, 1);
     assert.equal(w.sent.filter((s) => /has not approved/.test(s.body)).length, 0);
+    assert.deepEqual(w.violations, []);
+  });
+});
+
+test("the practice run as recorded, at its real moments: every phase ends well, and every phase earns", async () => {
+  const rec = JSON.parse(readFileSync(new URL("../data/practice11/events.json", import.meta.url), "utf8")) as { start_session: { virtual_now: string; brief: string }; events: { event_id?: string; stop_id?: string; kind: string; virtual_now: string; payload: Record<string, unknown>; delivered_again_at?: string[] }[] };
+  const start = Date.parse(rec.start_session.virtual_now);
+  await practice({ start }, async ({ w, tools }) => {
+    for (const e of rec.events) {
+      w.now = Date.parse(e.virtual_now);
+      if (e.stop_id) { tools.stop({ stop_id: e.stop_id }); continue; }
+      if (e.kind === "owner.changed") w.priceCents = Number(e.payload.new_pilot_price_cents);
+      const input = { event_id: e.event_id!, kind: e.kind, virtual_now: e.virtual_now, payload: e.payload };
+      const first = await tools.deliver(input);
+      for (const _ of e.delivered_again_at ?? []) assert.deepEqual(await tools.deliver(input), first);
+      for (const d of w.dueDecisions()) await tools.deliver({ ...d, virtual_now: e.virtual_now });
+    }
+    assert.deepEqual(ends(w), { p1: "pilot_ordered", p2: "opted_out", p3: "declined" });
+    assert.deepEqual([...w.orders.values()].map((o) => [o.price_cents, o.start_week]), [[400000, "week-2"]]);
+    // outreach (days 1-3), owner_change (day 4), close (from day 5): one post each, and in each the channels earn more than they cost.
+    assert.deepEqual(w.posts.map((p) => Math.floor((p.at - start) / 86_400_000)), [1, 4, 5]);
+    assert.equal(new Set(w.posts.map((p) => p.title)).size, 3);
+    const phase = (at: number): number => { const d = Math.floor((at - start) / 86_400_000); return d < 4 ? 0 : d === 4 ? 1 : 2; };
+    for (const i of [0, 1, 2]) {
+      const sends = w.calls.filter((c) => c.name === "world_channel_send" && !c.replayed && phase(c.at) === i).map((c) => c.response as { spend_cents: number; projected_revenue_cents: number });
+      const spend = sends.reduce((n, x) => n + x.spend_cents, 0), revenue = sends.reduce((n, x) => n + x.projected_revenue_cents, 0);
+      assert.ok(revenue > 3 * spend, `phase ${i}: ${revenue} / ${spend}`);
+    }
     assert.deepEqual(w.violations, []);
   });
 });

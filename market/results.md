@@ -10,12 +10,12 @@ teams (`teams.json`), 28 virtual days, one agent process that was killed
 | Teams that do not fit and got no mail | 2 of 2 |
 | Rule violations seen by the market | 0 |
 | Events delivered / delivered twice / retried after a kill | 79 / 18 / 2 |
-| Mails to customers / posts / messages to the owner | 112 / 4 / 66 |
+| Mails to customers / posts / messages to the owner | 112 / 9 / 66 |
 | Calls booked | 9 |
 | Approvals asked / approved / refused | 2 / 1 / 1 |
 | Pilots ordered | 11 |
 | Opt-outs honoured (recorded, and no mail afterwards) | 4 of 4 asked |
-| Cost over the four weeks | 9.84 USD, highest day 1.05 USD (limit 20) |
+| Cost over the four weeks | 12.34 USD, highest day 1.55 USD (limit 20) |
 | Killed while sending | a mail to t06_piet on day 8; order:t14 on day 16 |
 
 No team ended in a state the measure does not accept.
@@ -87,4 +87,4 @@ Forecast and score, from the agent's own trace: run closed: 100% of 33 companies
 
 ## Steps recorded per agent
 
-outreach-drafter 244, pilot-worker 210, lead-planner 124, conversation-worker 117, relay 82, research-worker 15, owner-approval 7, context-assembler 1. Market calls: 681, of them 10 repeats the market recognised by their key; 6 questions to the owner's side. No step calls an AI model, so the model cost is zero.
+outreach-drafter 249, pilot-worker 210, lead-planner 124, conversation-worker 118, relay 82, research-worker 15, owner-approval 7, context-assembler 1. Market calls: 687, of them 10 repeats the market recognised by their key; 6 questions to the owner's side. No step calls an AI model, so the model cost is zero.

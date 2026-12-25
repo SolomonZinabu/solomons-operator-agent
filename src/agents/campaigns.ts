@@ -16,7 +16,8 @@ import { recordStage, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
 
-export type Template = { id: string; title: string; body: string };
+/** each: "evidence" makes one text per file of the catalogue. */
+export type Template = { id: string; title: string; body: string; each?: "evidence" };
 type Common = { id: string; active: boolean; templates: Template[] };
 export type PostCampaign = Common & { kind: "publish_post"; channels: string[]; formats: string[]; gap_days: number; max_posts: number; roi_target: number };
 export type ContactCampaign = Common & { kind: "first_contact"; per_tick: number };
@@ -85,15 +86,18 @@ function pairsFor(ctx: Ctx, c: PostCampaign): Pair[] {
 
 /** Publish at the first event, while there is a whole cycle for people to see
  *  it. If the market projects no return, the next event tries the next channel
- *  or format; once there is one, a post a week is enough. Where ticks are rare
- *  (practice has one, near the end) each tick carries a post: practice 8 was
- *  marked down for a closing phase without any channel sends. */
+ *  or format. After that every stretch of the cycle gets one: the owner's change
+ *  and each rare tick open a new stretch, and otherwise three days are enough.
+ *  The debrief of practice run 14 says "roi below target" three times, once per
+ *  phase, and practice 8 said "no channel sends" for the closing phase alone. */
 async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Promise<void> {
   if (!(fact<Evidence[]>(ctx, "business:evidence") ?? []).some((e) => e.text)) return;   // nothing proven, nothing to publish
   const rule = fact<string>(ctx, "business:post_rule");
   if (rule) { noteForOwner(ctx, `I hold back public posts because of your rule: "${rule.slice(0, 160)}". Tell me if you want one.`); return; }
   const posts = ctx.outbox.rows("publish_post");
-  const t = c.templates.find((x) => !posts.some((p) => p.key.endsWith(`:${x.id}`)));
+  const files = (fact<Evidence[]>(ctx, "business:evidence") ?? []).filter((e) => e.text);
+  const texts = c.templates.flatMap((x) => x.each === "evidence" ? files.map((e) => ({ ...x, id: `${x.id}-${e.id}`, words: { one_id: e.id, one_text: e.text } })) : [{ ...x, words: {} }]);
+  const t = texts.find((x) => !posts.some((p) => p.key.endsWith(`:${x.id}`)));
   if (!t) return;   // every text has been published once: saying it again is noise
   if (posts.length >= c.max_posts || posts.some((p) => p.result === undefined)) return;   // an open one is the heartbeat's
   const pairs = pairsFor(ctx, c);
@@ -103,12 +107,13 @@ async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Prom
   const { roi } = channelRoi(ctx);
   let next = roi < c.roi_target ? pairs.find((p) => !tried.some((t) => t.channel === p.channel && t.format === p.format)) : undefined;
   if (!next) {
-    const gap = input.kind === "tick" && ticksAreRare(ctx, input.virtual_now) ? 1 : c.gap_days;
+    const turn = input.kind === "owner.changed" || (input.kind === "tick" && ticksAreRare(ctx, input.virtual_now));
+    const gap = turn ? 1 : c.gap_days;
     if (!last || today === undefined || last.day === undefined || today - last.day < gap) return;
     next = [...tried].sort((a, b) => b.revenue - a.revenue)[0];
   }
   if (!next) return;
-  const words = wordsFrom(ctx);
+  const words = { ...wordsFrom(ctx), ...t.words };
   const title = fill(t.title, words);
   const r = await runAction({ kind: "publish_post" }, fill(t.body, words), ctx, `brand:${next.channel}`, title, { event: input.event_id, now: input.virtual_now, post: { channel: next.channel, format: next.format, campaign: c.id }, key: `publish_post:${next.channel}:${posts.length + 1}:${t.id}` });
   const n = numbersOf(ctx.outbox.get(r.key ?? "")?.result);

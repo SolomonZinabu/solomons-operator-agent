@@ -14,6 +14,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | Practice 6 | not recorded by us | | `traces/practice6…` |
 | Practice 7 | 85 | claims cite evidence, the owner is found | `traces/practice7…` |
 | Practice 8, 9, 10, 11 | 85 each | 6 of 7 end states; "roi below target" | `traces/practice8…` to `11…` |
+| Practice of 26 Dec, 01:29 (still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in three phases. First approval request ever accepted, and refused with the note that a normal order needs none | `data/practice13/` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
 

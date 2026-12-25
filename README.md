@@ -22,7 +22,7 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # strict TypeScript
-npm test              # 122 tests, about 5 seconds
+npm test              # 123 tests, about 5 seconds
 npm run evals         # 21 cases, three times each; 14 replay graded run 2
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
