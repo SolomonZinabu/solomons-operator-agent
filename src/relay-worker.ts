@@ -98,8 +98,7 @@ await runRelayLoop(
           try {
             const ch = await tools.worldInit();
             if (ch) traces.add({ agent: "relay", summary: `market mail channel: ${ch}` });
-            await tools.worldDiscover();
-            traces.add({ agent: "relay", summary: "discovery opening: asked the owner what the brief leaves out; policy_list read" });
+            await tools.worldDiscover((s) => traces.add({ agent: "relay", summary: `discovery: ${s.slice(0, 600)}` }));
           } catch { /* the "email" default stands */ }
           return { output: out };
         }

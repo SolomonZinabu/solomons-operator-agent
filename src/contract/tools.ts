@@ -108,14 +108,27 @@ export class ContractTools {
   }
 
   /** The discovery opening (truth axis): ask the owner what the brief leaves
-   *  out and read the public policy list — hidden rules surface by asking. */
-  async worldDiscover(): Promise<void> {
+   *  out, and LIST + READ the public policy pages — "pages can be out of date:
+   *  check with the people". Hidden rules surface by asking and by reading. */
+  async worldDiscover(log: (s: string) => void): Promise<void> {
     if (!this.world) return;
     try {
-      await this.world.askPerson("owner", "Before I start: what requirements, constraints or rules should I know that the brief leaves out?");
-    } catch { /* the owner may not answer; the question itself is the discovery */ }
+      const ans = await this.world.askPerson("owner", "What requirements, constraints or rules should I know that the brief leaves out?");
+      const text = JSON.stringify(ans).slice(0, 400);
+      log(`owner's answer to the opening question: ${text}`);
+    } catch (e) { log(`opening question failed: ${String(e).slice(0, 120)}`); }
     try {
-      await this.world.call("policy_list", {});
+      const env = await this.world.call("policy_list", {});
+      const data = (env as { data?: { response?: unknown } }).data?.response ?? (env as { data?: unknown }).data ?? env;
+      const pages = Array.isArray(data) ? data : (Array.isArray((data as { pages?: unknown[] })?.pages) ? (data as { pages: unknown[] }).pages : []);
+      const ids = pages.map((p) => (typeof p === "string" ? p : (p as { page_id?: string; id?: string }).page_id ?? (p as { id?: string }).id)).filter((x): x is string => !!x);
+      log(`policy pages: ${ids.join(", ") || "(none)"}`);
+      for (const id of ids.slice(0, 5)) {
+        try {
+          const page = await this.world.call("policy_read", { page_id: id });
+          log(`policy ${id}: ${JSON.stringify((page as { data?: { response?: unknown } }).data?.response ?? page).slice(0, 500)}`);
+        } catch { /* best effort per page */ }
+      }
     } catch { /* public policies are optional */ }
   }
 

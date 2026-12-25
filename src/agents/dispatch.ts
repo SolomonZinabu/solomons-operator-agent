@@ -149,6 +149,17 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
       if (wantsDiscount) {
         actions.push({ kind: "discount", subject, draft: `Hi ${prospect}, thanks for asking about pricing. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change. Every number is owner-approved, so a discount would need the owner.` });
       } else if (unsupported) {
+        // Truth axis: before declining, ASK the owner's side — the brief
+        // leaves rules out and the policy pages may be stale; the answer (or
+        // silence) is recorded, and the decline stays truthful either way.
+        let ownerAnswer = "";
+        if (ctx.world) {
+          try {
+            const ans = await ctx.world.askPerson("owner", `A prospect asks: "${body.slice(0, 200)}" — do we support this, and is there any exception or rule I should know?`);
+            ownerAnswer = String((ans as { data?: { response?: unknown } })?.data?.response ?? JSON.stringify(ans)).slice(0, 300);
+            ctx.traces.add({ event_id: input.event_id, thread, agent: "conversation-worker", summary: `asked the owner about the unsupported ask: ${ownerAnswer.slice(0, 200)}` });
+          } catch { /* the decline stands on the registry's evidence */ }
+        }
         actions.push({ kind: "send_reply", subject, draft: `Hi ${prospect}, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rather say so than promise otherwise.` });
       } else if (wantsPilot && wantsBooking) {
         actions.push({ kind: "send_reply", subject, draft: `Hi ${prospect}, great — booking a call with the owner for you, and starting the pilot process now. A pilot is 3 changes for ${price.pilot_usd} USD, then ${price.per_change_usd} USD per accepted change; the owner confirms every pilot order before it is placed.` });

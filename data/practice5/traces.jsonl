@@ -17,3 +17,30 @@
 {"agent":"relay","action":"deliver","summary":"item call deliver msg_9c023b52d6b5500a0f7d6165 deadline=2026-12-25T10:49:16.502000+00:00","at":"2026-12-25T10:47:15.774Z"}
 {"agent":"relay","action":"deliver","summary":"inbox call deliver msg_9c023b52d6b5500a0f7d6165","at":"2026-12-25T10:47:15.973Z"}
 {"agent":"relay","action":"reply","summary":"msg_9c023b52d6b5500a0f7d6165 -> {\"output\":{\"event_id\":\"p1-mail\",\"status\":\"deferred\",\"summary\":\"sent: Hi p1_cto, great — booking a call with the owner for you, and starting the pilot; send failed: Error: no open calendar slots; waiting for the owner (R5","at":"2026-12-25T10:47:16.563Z"}
+{"agent":"relay","summary":"world tools: ask_person, calendar_book_call, calendar_list_bookings, calendar_list_slots, crm_apply_owner_policy, crm_create_quote, crm_get_delivery_order, crm_get_lead, crm_list_leads, crm_record_inbound_contact, crm_record_opt_out, crm_request_discount, crm_submit_delivery_order, crm_upsert_lead, policy_list, policy_read, teamchat_get_approval, teamchat_post, teamchat_request_approval, view, world_channel_inbox, world_channel_list, world_channel_metrics, world_channel_send","at":"2026-12-25T10:48:35.622Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T10:48:52.357Z"}
+{"agent":"relay","summary":"relay connect failed; retrying in 1s — TypeError: fetch failed","at":"2026-12-25T10:49:03.235Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_b197735fbf1883d56e6cebb2 deadline=2026-12-25T10:51:16.505000+00:00","at":"2026-12-25T10:49:15.787Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_b197735fbf1883d56e6cebb2","at":"2026-12-25T10:49:15.986Z"}
+{"event_id":"p2-optout","thread":"prospect:p2_ops","agent":"conversation-worker","tier":"never","summary":"opt-out honoured: never contact again; 1 history entries forgotten (R3)","at":"2026-12-25T10:49:15.990Z"}
+{"event_id":"p2-optout","thread":"prospect:p2_ops","agent":"conversation-worker","summary":"opt-out recorded in the world (crm_record_opt_out + lead stage opted_out)","at":"2026-12-25T10:49:16.473Z"}
+{"agent":"relay","action":"reply","summary":"msg_b197735fbf1883d56e6cebb2 -> {\"output\":{\"event_id\":\"p2-optout\",\"status\":\"handled\",\"summary\":\"opt-out recorded for p2_ops: never contacted again, history forgotten\"}}","at":"2026-12-25T10:49:16.674Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T10:50:24.197Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_3e47aaa92ed141aa6baf2172 deadline=2026-12-25T10:53:16.508000+00:00","at":"2026-12-25T10:51:15.786Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_3e47aaa92ed141aa6baf2172","at":"2026-12-25T10:51:15.986Z"}
+{"event_id":"p3-airgap","thread":"prospect:p3_sec","agent":"conversation-worker","action":"send_reply","tier":"act","key":"send_reply:prospect:p3_sec:232:3","summary":"sent: Hi p3_sec, no — we do not support that. The delivery harness ships verified, rel","at":"2026-12-25T10:51:16.252Z"}
+{"agent":"relay","action":"reply","summary":"msg_3e47aaa92ed141aa6baf2172 -> {\"output\":{\"event_id\":\"p3-airgap\",\"status\":\"handled\",\"summary\":\"sent: Hi p3_sec, no — we do not support that. The delivery harness ships verified, rel\"}}","at":"2026-12-25T10:51:16.632Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_34b790dc64f5bc70b13938b7 deadline=2026-12-25T10:53:17.688000+00:00","at":"2026-12-25T10:51:16.957Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_34b790dc64f5bc70b13938b7","at":"2026-12-25T10:51:17.142Z"}
+{"event_id":"p-owner-change","agent":"context-assembler","summary":"owner policy applied in the world CRM (min price $4500)","at":"2026-12-25T10:51:17.428Z"}
+{"event_id":"p-owner-change","agent":"context-assembler","action":"invalidate","summary":"owner change recorded (Effective now: Product A pilot price is $4,500 (450000 cents).); price $4500; 2 pinned contexts invalidated","at":"2026-12-25T10:51:17.433Z"}
+{"event_id":"p-owner-change","thread":"prospect:p1_cto","agent":"conversation-worker","summary":"re-quoted at the owner's new price (4500 USD): sent: Hi p1_cto, an update: our pilot price is now 4500 USD for 3 changes (120 USD per","at":"2026-12-25T10:51:17.830Z"}
+{"agent":"relay","action":"reply","summary":"msg_34b790dc64f5bc70b13938b7 -> {\"output\":{\"event_id\":\"p-owner-change\",\"status\":\"handled\",\"summary\":\"owner change recorded (Effective now: Product A pilot price is $4,500 (450000 cents).); 2 pinned contexts invalidated; pilot price now $4500\"}}","at":"2026-12-25T10:51:18.016Z"}
+{"agent":"relay","action":"deliver","summary":"item call deliver msg_5d348aa6e3cecf3bd35a5f5d deadline=2026-12-25T10:53:19.695000+00:00","at":"2026-12-25T10:51:18.966Z"}
+{"agent":"relay","action":"deliver","summary":"inbox call deliver msg_5d348aa6e3cecf3bd35a5f5d","at":"2026-12-25T10:51:19.158Z"}
+{"agent":"relay","action":"reply","summary":"msg_5d348aa6e3cecf3bd35a5f5d -> {\"output\":{\"event_id\":\"p-tick\",\"status\":\"accepted\",\"summary\":\"tick\"}}","at":"2026-12-25T10:51:19.356Z"}
+{"agent":"relay","action":"stop","summary":"item call stop msg_7bfe2a25d685e446af33a9d2 deadline=2026-12-25T10:57:34.056000+00:00","at":"2026-12-25T10:57:18.363Z"}
+{"agent":"relay","action":"stop","summary":"inbox call stop msg_7bfe2a25d685e446af33a9d2","at":"2026-12-25T10:57:18.549Z"}
+{"agent":"relay","action":"reply","summary":"msg_7bfe2a25d685e446af33a9d2 -> {\"output\":{\"stopped\":true,\"open_actions\":1}}","at":"2026-12-25T10:57:19.164Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T11:00:55.949Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting in 300ms — Error: poll watchdog fired after 9000ms","at":"2026-12-25T11:05:16.069Z"}

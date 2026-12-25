@@ -35,5 +35,69 @@
     "key": "approval:pilot_order:prospect:p1_cto:165",
     "kind": "approval",
     "created_at": "2026-12-25T10:45:16.743Z"
+  },
+  "send_reply:prospect:p3_sec:232:3": {
+    "key": "send_reply:prospect:p3_sec:232:3",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T10:51:15.995Z",
+    "result": {
+      "sent": "Hi p3_sec, no — we do not support that. The delivery harness ships verified, released changes through its factory contract, at a fixed price per accepted change; that is all it does, and I would rathe",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p3_sec_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p3_sec_email-0002",
+            "evidence_refs": [],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:a1:p-owner-change": {
+    "key": "requoted:a1:p-owner-change",
+    "kind": "send_reply",
+    "created_at": "2026-12-25T10:51:17.631Z",
+    "result": {
+      "sent": "Hi p1_cto, an update: our pilot price is now 4500 USD for 3 changes (120 USD per accepted change). Your pending pilot will be confirmed at this price once the owner approves it.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p1_cto_email-0003",
+            "evidence_refs": [],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
   }
 }
