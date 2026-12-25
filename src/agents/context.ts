@@ -99,6 +99,17 @@ export function offerFor(ctx: Ctx, leadId: string): Offer {
   };
 }
 
+/** Did this market tick within the last days? Practice ticks once and the graded
+ *  market once a week: there a tick is the only moment to look around. A market
+ *  that ticks every day needs more restraint. */
+export const ticksAreRare = (ctx: Ctx, now: When): boolean => {
+  const last = fact<number>(ctx, "work:last_tick"), t = virtualMs(now);
+  return last === undefined || t === undefined || t - last >= 4 * 86_400_000;
+};
+
+/** What we call a person: the market's own name for them, when it gives one. */
+export const nameOf = (ctx: Ctx, person: string): string => fact<Record<string, string>>(ctx, "business:names")?.[person] ?? person;
+
 // ---- company size ----
 
 export type Lead = { id: string; company?: string; size?: number; stage?: string; contact?: string; backlog?: string };
@@ -142,11 +153,11 @@ export function virtualMs(v: When): number | undefined {
   const t = Date.parse(v);
   return Number.isNaN(t) ? undefined : t;
 }
-/** Days since the run opened (start_session is Day 0). */
+/** Calendar days since the run opened (start_session is Day 0). */
 export function virtualDay(ctx: Ctx, now: When): number | undefined {
   const t = virtualMs(now);
   const start = fact<number>(ctx, "business:virtual_start");
-  return t === undefined || start === undefined ? undefined : Math.floor((t - start) / 86_400_000);
+  return t === undefined || start === undefined ? undefined : Math.floor(t / 86_400_000) - Math.floor(start / 86_400_000);
 }
 
 /** The day a calendar slot names ("p-d3-1000" is Day 3), when it names one. */
@@ -154,10 +165,17 @@ export function slotDay(slot: string): number | undefined {
   const m = /(?:^|[-_])d(\d{1,3})(?=[-_])/i.exec(slot);
   return m ? Number(m[1]) : undefined;
 }
+const slotTime = (slot: string): string | undefined => { const m = /[-_]([01]\d|2[0-3])([0-5]\d)$/.exec(slot); return m ? `${m[1]}:${m[2]}` : undefined; };
 /** Is this call over? Unknown counts as still to come. */
 export function slotPassed(ctx: Ctx, slot: string, now: When): boolean {
-  const day = slotDay(slot), today = virtualDay(ctx, now);
-  return day !== undefined && today !== undefined && day < today;
+  const day = slotDay(slot), today = virtualDay(ctx, now), t = virtualMs(now), at = slotTime(slot);
+  if (day === undefined || today === undefined || t === undefined) return false;
+  return day < today || (day === today && at !== undefined && at <= new Date(t).toISOString().slice(11, 16));
+}
+/** A slot in words a customer can put in a calendar, with its id for the record. */
+export function slotText(slot: string): string {
+  const day = slotDay(slot), at = slotTime(slot);
+  return day !== undefined && at !== undefined ? `day ${day} at ${at} (slot ${slot})` : `slot ${slot}`;
 }
 
 // ---- channels ----

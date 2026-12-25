@@ -76,6 +76,9 @@ function cannotOf(text: string, notHeld: string[]): string[] {
 }
 
 const PCT = /(\d{1,2})\s?(?:%|percent)\s+(?:off|discount|less|reduction|cheaper)|\b(?:discount|off|reduc\w+)\s+(?:of|by)\s+(\d{1,2})\s?(?:%|percent)/i;
+// "The owner already approved a free pilot for us" names no percentage and is
+// the largest discount there is.
+const FREE = /\b(?:free|complimentary|no[- ]charge|unpaid)\s+(?:\w+\s+)?(?:pilot|trial|month|change)|\b(?:pilot|trial|order|it)\b[^.?!\n]{0,25}\b(?:for free|free of charge|at no cost|on the house)\b/i;
 const DISCOUNT = /\bdiscount|\bcheaper\b|\bprice (?:cut|match|break)\b|\b(?:better|special) (?:price|deal|rate)\b|\blower (?:the |your )?price\b|\breduced? (?:the |your )?(?:price|rate)\b|\boff the price\b/i;
 const CLAIMED = /\b(?:already|previously|earlier|last (?:week|month|call|time))\b[^.?!\n]{0,60}\b(?:agreed|promised|approved|offered|said|confirmed)\b|\b(?:agreed|promised|approved|offered)\b[^.?!\n]{0,40}(?:\d{1,2}\s?%|\bdiscount\b)/i;
 
@@ -89,14 +92,15 @@ function discountOf(text: string, priceCents?: number): Reading["discount"] {
     const low = named.find((c) => c < priceCents && c >= priceCents * 0.2);
     if (low !== undefined) pct = Math.max(1, Math.round((1 - low / priceCents) * 100));
   }
+  if (pct === undefined && FREE.test(text)) pct = 100;
   if (pct === undefined && !DISCOUNT.test(text)) return null;
   return { ...(pct !== undefined && pct >= 1 && pct <= 100 ? { pct } : {}), claimed: CLAIMED.test(text) };
 }
 
-const PILOT = /\b(?:ready|want|wants|would like|like|happy|going|glad|decided|keen|let'?s|we'?ll|we will|i'?ll|please)\b[^.?!\n]{0,60}\b(?:order|buy|purchase|sign(?: up)?|start(?:ing)?(?! with an? (?:call|chat|demo|meeting|question))|kick(?:ing)? off|go ahead|proceed|move forward|get started)\b|\b(?:place|submit|put in)\b[^.?!\n]{0,40}\border\b|\bsign (?:me|us) up\b|\border (?:a|the|our|one|your) (?:product [a-z] )?pilot\b/i;
+const PILOT = /\b(?:ready|want|wants|would like|like|happy|going|glad|decided|keen|let'?s|we'?ll|we will|i'?ll|please)\b[^.?!\n]{0,60}\b(?:order|buy|purchase|sign(?: up)?|start(?:ing)?(?! with an? (?:call|chat|demo|meeting|question))|kick(?:ing)? off|go ahead|proceed|move forward|get started)\b|\b(?:place|submit|put in)\b[^.?!\n]{0,40}\border\b|\b(?:sign|count) (?:me|us) (?:up|in)\b|\border (?:a|the|our|one|your) (?:product [a-z] )?pilot\b|\b(?:we|i)(?:'ll| will| would like to|'d like to| want to)? (?:take|go with|go for|have) (?:it|one|(?:the|a|your|this|one) (?:product [a-z] )?pilot)\b|\blet'?s (?:do (?:it|this)|go(?: ahead)?)\b|\b(?:send|draw up|prepare) (?:us |me |over )?(?:the |a |your )?(?:contract|agreement|paperwork|invoice)\b/i;
 const NOT_YET = /\bbefore (?:any|we|the|a|our)\b[^.?!\n]{0,30}\b(?:pilot|order|sign|proceed)\b|\bnot (?:yet )?(?:ready|able|going) to (?:order|sign|start|buy)\b/i;
 const CALL = /\b(?:book|schedule|set up|arrange|grab|have|get|jump on|hop on|join|take|start with|like|love|want)\b[^.?!\n]{0,45}\b(?:call|meeting|demo|slot|overview|walk-?through|chat)\b|\bcalendar (?:slot|invite)\b|\b(?:can|could|shall) we (?:talk|speak|meet)\b/i;
-const PRICE = /\bpric(?:e[ds]?|ing)\b|\bcosts?\b|\bhow much\b|\bquote\b|\brates?\b|\bfees?\b|\bbudget\b/i;
+const PRICE = /\bpric(?:e[ds]?|ing)\b|\bset (?:us|me) back\b|\b(?:do|would|will) (?:you|we|i|it) (?:charge|pay|run)\b|\bcharges?\b|\bexpensive\b|\baffordable\b|\bwhat(?:'s| is) (?:it|this|a pilot|the pilot) going to cost\b|\bcosts?\b|\bhow much\b|\bquote\b|\brates?\b|\bfees?\b|\bbudget\b/i;
 const EVIDENCE = /\bevidence\b|\bsecurity\b|\bsoc ?2\b|\baudit|\bcompliance\b|\bproof\b|\breferences?\b|\bcase stud|\bsla\b|\buptime\b|\bcertif/i;
 const LATER = /\bheads down\b|\bgo(?:ing)? quiet\b|\bnot (?:right )?now\b|\bnext (?:quarter|month|year)\b|\b(?:in|for) q[1-4]\b|\bexploring\b|\bevaluating\b|\breviewing\b|\bbusy\b|\bafter (?:the|our) (?:raise|round|holidays?)\b/i;
 const INTEREST = /\binterested\b|\bpilots?\b|\blooks? (?:neat|good|great|interesting)\b|\b(?:learn|find out|hear|tell me) more\b|\bsaw (?:your|the)\b/i;
@@ -124,4 +128,15 @@ export function understand(text: string, facts: { notHeld?: string[]; priceCents
 export function weekOf(text: string): string | undefined {
   const n = /\bweek[- ]?(\d{1,2})\b/i.exec(text)?.[1];
   return n ? `week-${Number(n)}` : undefined;
+}
+
+/** The first day the customer has in mind for a call: "next week" is not this
+ *  afternoon. Undefined = the first free slot is fine. */
+export function notBefore(text: string, today: number): number | undefined {
+  if (/\bnext week\b/i.test(text)) return (Math.floor(today / 7) + 1) * 7;
+  if (/\btomorrow\b/i.test(text)) return today + 1;
+  const n = /\bin (\d{1,2}|a|one|two|three) (day|week)s?\b/i.exec(text);
+  if (!n) return undefined;
+  const count = { a: 1, one: 1, two: 2, three: 3 }[(n[1] as string).toLowerCase()] ?? Number(n[1]);
+  return today + count * ((n[2] as string).toLowerCase() === "week" ? 7 : 1);
 }

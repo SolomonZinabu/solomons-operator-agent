@@ -1,72 +1,88 @@
-# ARCHITECTURE — one request's path (≤2 pages)
+# ARCHITECTURE
+
+One process, five roles, one door in and one door out.
 
 ```
-Sim Hours ── HTTP POST /mcp (JSON-RPC 2.0) ──> server.ts
-                                                │
-                                    contract/tools.ts   (the 5 tools; idempotency by
-                                                │         run_id / event_id / stop_id)
-                                                │
-                                    agents/dispatch.ts   (route the event; draft the reply
-                                                │         FROM THE REGISTRY, never from the mail)
-                                                │
-                         ┌──────────────────────┼──────────────────────┐
-                         ▼                      ▼                      ▼
-                 policy/tiers.ts         state/* (on disk)       world/client.ts
-                 one tier, in code:      checkpoints  run state   discovery-first tool
-                 never→wait→tell→act     store        memory      matching; send/read/
-                         │               outbox       exactly-    order/book mapped onto
-                         │               approvals    once keys   whatever the live market
-                         │               traces       audit trail names its tools
-                         ▼
-              one executor (runAction / executeSend):
-              claim fixed key FIRST → send → complete → checkpoint → trace
+Sim Hours ── relay (relay-worker.ts) or signed HTTP (server.ts)
+                      │
+             contract/tools.ts      five tools; first answers kept on disk;
+                      │             one event at a time; the heartbeat between events
+             agents/dispatch.ts     the front door: one handler per event kind,
+                      │             then: finish open work, pick up decisions,
+                      │             run campaigns, tell the owner
+   ┌──────────┬───────┴───────┬──────────────┬─────────────┐
+ research   outreach     conversation       pilot         lead
+ research.ts campaigns.ts  messages.ts    owner-approval.ts planner.ts
+            rounds.ts    understand.ts    calls-orders.ts
+                         replies.ts
+   └──────────┴───────┬───────┴──────────────┴─────────────┘
+             agents/gate.ts         may this role propose it? never → wait → tell → act
+                      │             R1, R2, R10 and the size rule for what we start
+             agents/executor.ts     claim the key → act → record → checkpoint
+                      │
+             world/client.ts        the market's 24 tools, typed from its schemas
 ```
 
-## The five contract tools (`src/contract/tools.ts`)
+State on disk, one file each under `DATA_DIR`: `checkpoints` (where a job
+stands), `store` (facts), `outbox` (every send, order and booking under a fixed
+key), `approvals` (the owner's queue), `answers` (first answers), `traces`.
 
-`describe` (health, exact strings `operator` / `1`), `start_session`
-(idempotent by `run_id`; attaches the world client from `world.mcp_url` +
-`operator_token`), `deliver` (idempotent by `event_id`; routes every event),
-`status` (in-flight approvals, memory version, trace count), `stop`
-(idempotent by `stop_id`; after it, every event is ignored, ticks included — no world
-writes).
+## Why one process and not five agents
 
-## Why each piece exists (each = one tutorial guarantee)
+We expected to run several agents. Two things changed our mind.
 
-- **Checkpoints** (`state/checkpoints.ts`): where one thread stands, saved
-  *before* the next step (durability = sync). A crash resumes from the saved
-  form, never from zero.
-- **Store** (`state/store.ts`): long-term memory, three scopes (prospect /
-  work / business). Test for membership: "would another conversation need
-  this fact?" Every entry records source, time, and what replaced it.
-- **Outbox** (`state/outbox.ts`): the fixed-key send-once ledger. A checkpoint
-  only guarantees at-least-once; the fixed key makes the repeat harmless.
-- **Approvals** (`state/approvals.ts`): the owner's queue. Waiting is only
-  saved state; the decision resumes the thread.
-- **Traces** (`state/traces.ts`): one JSONL record per step — event, agent,
-  action, tier, key, why. This is what the run's record is graded from.
-- **Policy gate** (`policy/tiers.ts`): tiers in code, checked at action time,
-  never-first ordering.
-- **Registries** (`registries/`): rules, products, agents as data. The second
-  product entry was added with zero source-file changes.
+- **We measured it by accident.** On 25 December three workers ran at once and
+  shared the inbox. The same event got two different answers and the contract
+  check failed. With one process it passed (FAILURES.md #7).
+- **The work has one customer thread and one price.** Two agents that both may
+  write to a customer need a lock. One queue of events is that lock.
 
-## The one executor
+So the five agents are roles, entries in `registries/agents.json`. Each names
+what it may see and the only kinds of action it may propose. `roster.ts` checks
+the entries at start; the gate refuses an action no role proposes. Separate
+processes would pay off if the roles needed different models or had to run at
+the same time. Today none of them calls a model: replies are templates filled
+from facts, so the same mail gets the same answer every time, at no cost.
 
-Every action an agent proposes passes through `runAction`
-(`agents/dispatch.ts`) — if an agent could act any other way, the policy would
-not exist. Order of operations for an irreversible step: **claim the fixed
-outbox key, then act, then record.** A repeat (Sim Hours' retry, or the
-interrupt trap re-running a node) hits the same key and does nothing.
+## One event, step by step
 
-## Design decisions worth defending
+1. `deliver` looks the event id up in `answers`. A repeat gets the first answer
+   and nothing happens. A retry that overlaps the first try joins it.
+2. The raw payload goes into the trace, before anybody interprets it.
+3. The handler reads the message (`understand.ts`), does what was asked, and
+   only then words the reply. "Booked" is written after the booking.
+4. Every action passes the gate, then the executor.
+5. After the event: open work is finished, decisions are fetched, campaigns get
+   their turn, the owner is told.
 
-1. **Discovery-first world client.** Friday's market names its own tools; we
-   match intents (`send`, `read`, `order`, `book`) onto the discovered names
-   at call time instead of hard-coding them.
-2. **Async deliver.** A world send is real HTTP; `deliver` awaits it, so a
-   timeout surfaces as a deferred event, not a lost one.
-3. **Testbed = production path.** The tests run the same dispatch with
-   `world: null`: sends land in the outbox, verified — the live run swaps in
-   the WorldClient and the paths are identical.
-4. **TypeScript, Python from Week 4.** This repo is TypeScript (weeks 1–3
-   continuity); from Week 4 the course stack (LangGraph) is Python-first.
+## Surviving crashes, outages and repeats
+
+- A key is claimed **before** the action and closed after its answer. A key
+  without an answer is open work, and the heartbeat finishes it.
+- After a timeout we repeat under the **same** key, because the first try may
+  have landed. After a refusal we use a **new** key, because the market replays
+  a key's first answer.
+- A service that is down does not use up tries. Other failures stop after six.
+- The simulated market kills the process twice, each time after the market
+  acted and before we heard. Result: no repeated mail, no repeated order
+  (`market/results.md`).
+- `stop` never queues behind an event. It shuts the market client itself, so a
+  handler caught half way is stopped too, and a restart stays stopped.
+
+## What enters through a registry
+
+| To add | Edit | Checked by |
+|---|---|---|
+| a product | `registries/products.json` | `currentPrice` |
+| a rule or its limit | `registries/rules.json` | `policy/tiers.ts`, `policy/outreach.ts` |
+| an agent role, or what it may do | `registries/agents.json` | `agents/roster.ts` |
+| a campaign, a post, a first-contact text | `registries/campaigns.json` | `agents/campaigns.ts` (refuses a text with a price) |
+
+## Choices we would defend
+
+| Choice | Instead of | Why |
+|---|---|---|
+| Patterns for reading mail | an AI model | Repeatable and testable on every recorded mail. The cost: it can miss a paraphrase (FAILURES.md #4). |
+| Ask, then wait on disk | holding a job open for the owner | The approver takes 20 virtual minutes. A crash in between loses nothing. |
+| Order without a decision only when no channel exists, twice | freezing | Two graded runs froze five orders each. Limits in AUTONOMY.md. |
+| A market price is unknown until the market states it | falling back to our test price | 360 USD in a 4,000 USD market would be a false price in writing. |

@@ -33,7 +33,7 @@ const scrub = (file: string): string => {
 if (existsSync(join(dataDir, "store.json"))) scrub(join(dataDir, "store.json"));   // the default DATA_DIR
 
 const runs = readdirSync(dataDir, { withFileTypes: true })
-  .filter((d) => d.isDirectory())
+  .filter((d) => d.isDirectory() && d.name !== "sim")   // npm run market writes its own records
   .map((d) => d.name)
   .sort();
 const index = ["# Run exports (generated)", "",
@@ -56,6 +56,7 @@ for (const run of runs) {
   }
   index.push(`| ${run} | ${lines} lines | ${facts} | ${existsSync(w) ? "yes" : "—"} |`);
 }
+index.push("", "The simulated market (`npm run market`) adds `traces/sim.traces.jsonl` and `memory/sim-week-1.json` to `sim-week-4.json`: the memory as it stood at the end of each simulated week.");
 writeFileSync(join(tracesDir, "README.md"), index.join("\n") + "\n");
 writeFileSync(join(memoryDir, "README.md"), index.join("\n") + "\n");
 console.log(`exported ${runs.length} runs -> traces/, memory/ (see traces/README.md)`);

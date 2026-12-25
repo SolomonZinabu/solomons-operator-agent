@@ -7,7 +7,8 @@ import { readCampaigns, researchCard, useCampaigns, type Campaign } from "../src
 import { proposerOf, readRoster } from "../src/agents/roster.js";
 import { outreachHold, type OutreachFacts } from "../src/policy/outreach.js";
 import { statedPostRule } from "../src/world/brief.js";
-import { gradedMarket } from "./graded-market.js";
+import { DAY } from "../market/sim/world.js";
+import { START, gradedMarket } from "./graded-market.js";
 
 const file = readFileSync(new URL("../src/registries/campaigns.json", import.meta.url), "utf8");
 const own = readCampaigns(file);
@@ -21,8 +22,8 @@ test("no return yet: the next event tries another format; with a return, once a 
   assert.deepEqual(poor.called("world_channel_send").filter((c) => !c.args.to).map((c) => c.args.format), ["document", "text"]);
   const good = await gradedMarket();
   for (const d of [0, 1, 2, 7, 8, 14, 21, 27]) await good.deliver(`d${d}`, "tick", d);
-  assert.equal(good.w.posts.length, 4);
-  assert.equal(new Set(good.w.posts.map((p) => p.title)).size, 4);
+  assert.deepEqual(good.w.posts.map((p) => Math.floor((p.at - START) / DAY)), [0, 7, 14, 21, 27]);
+  assert.equal(new Set(good.w.posts.map((p) => p.title)).size, 5);
   assert.deepEqual(good.w.violations, []);
 });
 
@@ -91,7 +92,7 @@ test("follow-ups: after a call that is over, five days apart, never to someone w
   await m.deliver("t1", "tick", 7); await m.deliver("t2", "tick", 9); await m.deliver("t3", "tick", 13);
   const c1 = m.to("c1_cto").slice(1);
   assert.equal(c1.length, 1);
-  assert.match(c1[0]!, /was planned for slot d3-1000/);
+  assert.match(c1[0]!, /was planned for day 3 at 10:00 \(slot d3-1000\)/);
   assert.equal(m.to("c6_founder").length, 1);                 // only the answer to their own mail
 });
 

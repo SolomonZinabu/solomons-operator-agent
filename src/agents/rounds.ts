@@ -3,7 +3,7 @@
 import type { DeliverInput } from "../contract/tools.js";
 import { WorldRefused } from "../world/client.js";
 import { tellStatus } from "./calls-orders.js";
-import { channelFor, fact, leadIdOf, leadsOf, offerFor, optedOut, personOf, responseOf, slotPassed, virtualMs, type Ctx, type EventResult } from "./context.js";
+import { channelFor, fact, leadIdOf, leadsOf, offerFor, optedOut, personOf, responseOf, slotPassed, slotText, ticksAreRare, virtualMs, type Ctx, type EventResult } from "./context.js";
 import { stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { onMessage, onOptOut, readInbound, wasSeen, type Inbound } from "./messages.js";
@@ -15,6 +15,7 @@ import { isOptOut } from "./understand.js";
 
 const FOLLOWUPS_PER_TICK = 3;
 const QUIET_DAYS = 7;
+const NEWS_DAYS = 3;   // "your next steps" the morning after the confirmation says nothing new
 
 export async function onTick(input: DeliverInput, ctx: Ctx): Promise<EventResult> {
   const { event_id, virtual_now } = input;
@@ -69,7 +70,7 @@ const knownCompany = (ctx: Ctx, msg: Inbound): boolean => {
  *  gate checks R1, R2, R10 and the owner's size rule for each one. */
 async function followUps(input: DeliverInput, ctx: Ctx): Promise<void> {
   const { event_id, virtual_now } = input;
-  const today = virtualMs(virtual_now);
+  const today = virtualMs(virtual_now), rare = ticksAreRare(ctx, virtual_now);
   const waiting = new Set(ctx.approvals.pending().filter((a) => a.action === "pilot_order").map((a) => personOf(a.thread)));
   const plans: { person: string; rank: number; text: string }[] = [];
   for (const e of ctx.store.all()) {
@@ -80,11 +81,15 @@ async function followUps(input: DeliverInput, ctx: Ctx): Promise<void> {
     const call = fact<{ slot?: string; person?: string } | null>(ctx, `work:call/${lead}`);
     const order = fact<{ person?: string; start_week?: string }>(ctx, `work:order/${lead}`);
     const slot = call?.person === person ? call.slot : undefined;
-    const ahead = slot && !slotPassed(ctx, slot, virtual_now) ? slot : undefined;
+    const ahead = slot && !slotPassed(ctx, slot, virtual_now) ? slotText(slot) : undefined;
+    const wrote = virtualMs(ctx.outbox.lastTo(person));
+    const fresh = !rare && today !== undefined && wrote !== undefined && today - wrote < NEWS_DAYS * 86_400_000;
+    const down = fact<{ final: boolean }>(ctx, `work:order_refused/${lead}`);
     const quietDays = today !== undefined && last.ms != null ? (today - last.ms) / 86_400_000 : 0;
-    if (waiting.has(person)) plans.push({ person, rank: 0, text: followUp.waiting(person, { slot: ahead }) });
+    if (waiting.has(person)) { if (!down?.final) plans.push({ person, rank: 0, text: down ? followUp.delayed(person) : followUp.waiting(person, { slot: ahead }) }); }
+    else if (fresh) continue;
     else if (ctx.outbox.done(orderKeyOf(lead)) && order?.person === person) plans.push({ person, rank: 1, text: followUp.ordered(person, { slot: ahead, week: order.start_week }) });
-    else if (slot) plans.push({ person, rank: 2, text: slotPassed(ctx, slot, virtual_now) ? followUp.afterCall(person, { slot }) : followUp.booked(person, { slot }) });
+    else if (slot) plans.push({ person, rank: 2, text: ahead ? followUp.booked(person, { slot: ahead }) : followUp.afterCall(person, { slot: slotText(slot) }) });
     else if (!last.later && !last.flagged && quietDays >= QUIET_DAYS && ["contacted", undefined].includes(stageOf(ctx, lead))) plans.push({ person, rank: 3, text: followUp.quiet(person, offerFor(ctx, lead).product) });
   }
   let sent = 0;

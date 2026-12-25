@@ -86,6 +86,19 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
   return mail;
 }
 
+/** What the market calls its people ("c1_staff_eng" is Priya Nair): first names,
+ *  for the greeting. Titles and roles are not names. */
+function namesIn(view: Record<string, unknown>): Record<string, string> {
+  const list = [view.people, view.personas].find(Array.isArray) as Record<string, unknown>[] | undefined;
+  const out: Record<string, string> = {};
+  for (const p of list ?? []) {
+    const id = p?.id ?? p?.persona_id, name = [p?.name, p?.display_name, p?.full_name].find((x): x is string => typeof x === "string");
+    const first = name?.trim().split(/\s+/)[0] ?? "";
+    if (typeof id === "string" && /^\p{Lu}\p{L}{1,30}$/u.test(first) && !/^(?:The|Dr|Mr|Mrs|Ms|Prof|CTO|CEO|Head|VP|Owner|Founder)$/i.test(first)) out[id] = first;
+  }
+  return out;
+}
+
 /** The opening of a run: read, list, look, then ask only what is still missing. */
 export async function explore(ctx: Ctx, log: Log): Promise<void> {
   const world = ctx.world;
@@ -127,8 +140,11 @@ export async function explore(ctx: Ctx, log: Log): Promise<void> {
   try {
     // The view names the people — the owner persona differs per market, and
     // c2_founder / p3_ceo are PROSPECTS (attempt 2 mistook one for our owner).
-    const text = JSON.stringify(await world.view());
+    const view = await world.view();
+    const text = JSON.stringify(view);
     log(`view: ${text.slice(0, 3000)}`);
+    const names = namesIn(responseOf(view));
+    if (Object.keys(names).length > 0) ctx.store.set({ key: "business:names", scope: "business", value: names, source: "view" });
     const ids = [...new Set([...text.matchAll(/\b([a-z][a-z0-9_]*_(?:owner|ceo|founder)[a-z0-9_]*)\b/gi)].map((m) => m[1] as string))]
       .filter((id) => !/^[cp]\d+_/i.test(id) && !/_(?:slack|email|li|wa|linkedin)$/i.test(id))
       .sort((a, b) => Number(/owner/i.test(b)) - Number(/owner/i.test(a)));

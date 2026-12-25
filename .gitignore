@@ -4,3 +4,5 @@
 node_modules/
 dist/
 *.tmp
+# Working state of `npm run market`; its records go to traces/, memory/ and market/.
+data/sim/

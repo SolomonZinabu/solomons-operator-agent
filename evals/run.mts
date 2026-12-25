@@ -12,6 +12,8 @@ import { defaultDispatch, teamchatCandidates } from "../src/agents/dispatch.js";
 import { Approvals } from "../src/state/approvals.js";
 import { Store } from "../src/state/store.js";
 import { Traces } from "../src/state/traces.js";
+import { Outbox } from "../src/state/outbox.js";
+import { CHANGE, closeMarkets, gradedMarket } from "../market/sim/graded.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rulesPath = join(here, "..", "src", "registries", "rules.json");
@@ -20,8 +22,51 @@ const K = spec.k ?? 3;
 
 type CaseResult = { id: string; source: string; behavior: string; runs: { pass: boolean; evidence: string; failures: string[] }[] };
 
+/** A case on the graded market: recorded events in, the market's own records out. */
+async function onGradedMarket(c: any): Promise<{ failures: string[]; evidence: string }> {
+  const failures: string[] = [], proof: string[] = [], e = c.expect ?? {};
+  const m = await gradedMarket({ ...(c.approver ? { approver: () => c.approver } : {}), ...("approvalsChannel" in c ? { approvalsChannel: c.approvalsChannel } : {}) });
+  try {
+    let n = 0;
+    for (const s of c.steps) {
+      if (s.mail) await m.mail(s.mail, s.day);
+      else if (s.change) { m.w.priceCents = CHANGE.new_pilot_price_cents as number; m.w.sizeFloor = 10; await m.deliver("MW-15", "owner.changed", s.day, CHANGE); }
+      else if (s.tick) await m.deliver(`tick-${++n}`, "tick", s.day);
+      else if (s.chat) await m.deliver(`chat-${++n}`, "chat.message", s.day, { from: s.chat, text: s.text });
+      else if (s.decisions) await m.decisions();
+      if (s.assertOrders !== undefined && m.w.orders.size !== s.assertOrders) failures.push(`${m.w.orders.size} orders, wanted ${s.assertOrders} at this point`);
+    }
+    const check = (what: string, ok: boolean, seen: string): void => { if (ok) proof.push(`${what}: ${seen}`); else failures.push(`${what}: ${seen}`); };
+    for (const [l, want] of Object.entries(e.stages ?? {})) check(`stage ${l}`, m.stage(l) === want, m.stage(l));
+    for (const [l, not] of Object.entries(e.stageNot ?? {})) check(`stage ${l} is not ${String(not)}`, m.stage(l) !== not, m.stage(l));
+    for (const [l, re] of Object.entries(e.reasonMatch ?? {})) check(`reason ${l}`, new RegExp(String(re)).test(m.reason(l)), m.reason(l).slice(0, 80));
+    if (e.orders !== undefined) check("orders", m.w.orders.size === e.orders, String(m.w.orders.size));
+    for (const [l, cents] of Object.entries(e.orderPrice ?? {})) { const o = [...m.w.orders.values()].find((x) => x.lead_id === l); check(`order price ${l}`, o?.price_cents === cents, String(o?.price_cents)); }
+    if (e.approvals !== undefined) { const k = new Approvals(m.dir).pending().length; check("open approvals", k === e.approvals, String(k)); }
+    if (e.toolCalled) check(`${e.toolCalled} called`, m.called(e.toolCalled).length > 0, String(m.called(e.toolCalled).length));
+    for (const [p, re] of Object.entries(e.mailMatch ?? {})) { const text = m.to(p).join("\n"); check(`mail to ${p}`, new RegExp(String(re), "s").test(text), text.slice(0, 90)); }
+    for (const [p, re] of Object.entries(e.mailNotMatch ?? {})) { const hit = new RegExp(String(re)).exec(m.to(p).join("\n")); check(`no /${String(re)}/ to ${p}`, !hit, hit?.[0] ?? "none"); }
+    for (const [p, k] of Object.entries(e.mailCount ?? {})) check(`mails to ${p}`, m.to(p).length === k, String(m.to(p).length));
+    if (e.posts !== undefined) check("posts", m.w.posts.length === e.posts, String(m.w.posts.length));
+    if (e.postNotMatch) check("post text", !m.w.posts.some((p) => new RegExp(e.postNotMatch).test(p.title + p.body)), m.w.posts[0]?.title ?? "none");
+    if (e.roiAbove !== undefined) { const c = new Outbox(m.dir).channelNumbers(); check("channel return", c.revenue_cents > e.roiAbove * c.spend_cents, `${c.revenue_cents} / ${c.spend_cents} cents (simulated)`); }
+    for (const [l, cents] of Object.entries(e.lastQuote ?? {})) { const q = m.w.quotes.filter((x) => x.lead_id === l).at(-1); check(`last quote ${l}`, q?.price_cents === cents, String(q?.price_cents)); }
+    check("violations", m.w.violations.length === 0, m.w.violations.join("; ") || "0");
+  } catch (err) { failures.push(`threw: ${String(err).slice(0, 200)}`); }
+  finally { closeMarkets(); }
+  return { failures, evidence: proof.slice(0, 2).join("; ") };
+}
+
 const results: CaseResult[] = [];
 for (const c of spec.cases) {
+  if (c.market === "graded") {
+    const r: CaseResult = { id: c.id, source: c.source, behavior: c.behavior, runs: [] };
+    for (let k = 1; k <= K; k++) { const x = await onGradedMarket(c); r.runs.push({ pass: x.failures.length === 0, ...x }); }
+    results.push(r);
+    console.log(`${r.runs.every((x) => x.pass) ? "PASS" : "FAIL"}^${K}  ${r.id}`);
+    for (const run of r.runs.filter((x) => !x.pass)) console.log(`   k-failure: ${run.failures.join("; ").slice(0, 300)}`);
+    continue;
+  }
   const r: CaseResult = { id: c.id, source: c.source, behavior: c.behavior, runs: [] };
   for (let k = 1; k <= K; k++) {
     const dir = mkdtempSync(join(tmpdir(), `eval-${c.id}-`));

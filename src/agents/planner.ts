@@ -60,7 +60,8 @@ export async function reviewPipeline(ctx: Ctx, event: string, now: When): Promis
   const day = virtualDay(ctx, now);
   if (day !== undefined && day >= LATE_DAY) {
     for (const l of pipeline(ctx, fresh).filter((x) => !OUTCOMES.has(x.stage))) {
-      const why = `day ${day} and no outcome yet (${l.stage}): over to you for the next step`;
+      const card = fact<{ fit: number; why: string }>(ctx, `work:card/${l.id}`);
+      const why = card && card.fit <= 0 ? `never contacted, not a fit: ${card.why}` : `day ${day} and no outcome yet (${l.stage}): over to you for the next step`;
       if (await recordStage(ctx, l.id, "handed_to_owner", why, `upsert:${l.id}:handed:${event}`)) noteForOwner(ctx, `${l.id}: ${why}.`);
     }
   }

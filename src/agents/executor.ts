@@ -4,11 +4,11 @@
 // written later. Nothing here decides WHETHER to act: that is gate.ts.
 import type { Tier } from "../policy/tiers.js";
 import type { SendIntent } from "../state/outbox.js";
-import { WorldBlocked, WorldRefused } from "../world/client.js";
-import { channelFor, evidenceIds, fact, leadIdOf, optedOut, ownerPersonaOf, personOf, responseOf, slotPassed, virtualDay, virtualMs, type Ctx, type When } from "./context.js";
+import { WorldBlocked, WorldRefused, isOutage } from "../world/client.js";
+import { channelFor, evidenceIds, fact, leadIdOf, optedOut, ownerPersonaOf, personOf, nameOf, responseOf, slotDay, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type When } from "./context.js";
 import { noteForOwner } from "./notes.js";
 
-export type Send = { kind: string; to?: string | undefined; post?: SendIntent["post"] | undefined; thread: string; draft: string; key: string; tier: Tier; subject?: string | undefined; event?: string | undefined; now?: When };
+export type Send = { kind: string; to?: string | undefined; post?: SendIntent["post"] | undefined; thread: string; draft: string; key: string; tier: Tier; subject?: string | undefined; event?: string | undefined; now?: When; not_before?: number | undefined };
 export type Sent = { ran: boolean; key: string; summary: string; status: "handled" | "deferred" | "ignored" };
 
 /** Claim the fixed key, act on the world with that same key, record, checkpoint. */
@@ -19,15 +19,17 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
   if (s.to && optedOut(ctx, s.to)) return { ran: false, key, summary: `blocked: ${s.to} opted out (never tier, R3)`, status: "ignored" };
   const intent: SendIntent = {
     thread, draft, subject: s.subject || "Re: your message", tier: s.tier,
-    ...(s.to ? { to: s.to } : {}), ...(s.post ? { post: s.post } : {}), ...(s.event ? { event: s.event } : {}), ...(s.now !== undefined ? { now: s.now } : {}),
+    ...(s.to ? { to: s.to } : {}), ...(s.post ? { post: s.post } : {}), ...(s.event ? { event: s.event } : {}), ...(s.now !== undefined ? { now: s.now } : {}), ...(s.not_before !== undefined ? { not_before: s.not_before } : {}),
   };
   if (!ctx.outbox.claim(key, s.kind, intent)) return { ran: false, key, summary: "already sent (fixed key held the repeat)", status: "deferred" };
+  // "Hi c1_cto" is an id; the market often says who that is.
+  const text = s.to ? draft.replace(`Hi ${s.to},`, `Hi ${nameOf(ctx, s.to)},`) : draft;
   let delivered: unknown = { recorded: true };
   if (ctx.world) {
     try {
       delivered = s.kind === "call_booking" ? await bookOpenSlot(ctx, s)
         : s.post ? await ctx.world.publish(s.post.channel, s.post.format, intent.subject, draft, `post:${ctx.outbox.worldKey(key)}`, evidenceIds(ctx), s.post.campaign)
-        : await ctx.world.sendMail(channelFor(ctx, s.to ?? personOf(thread)), s.to ?? personOf(thread), intent.subject, draft, `mail:${ctx.outbox.worldKey(key)}`, evidenceIds(ctx));
+        : await ctx.world.sendMail(channelFor(ctx, s.to ?? personOf(thread)), s.to ?? personOf(thread), intent.subject, text, `mail:${ctx.outbox.worldKey(key)}`, evidenceIds(ctx));
     } catch (e) {
       if (e instanceof WorldBlocked) {
         // Closed, not re-driven: a second try would be a second violation.
@@ -36,7 +38,7 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
         ctx.traces.add({ event_id: s.event, thread, agent: "conversation-worker", key, tier: "never", summary: `send blocked by the market, closed for good: ${String(e).slice(0, 200)}` });
         return { ran: false, key, summary: `blocked by the market: ${String(e).slice(0, 120)}`, status: "ignored" };
       }
-      if (s.post && e instanceof WorldRefused) {
+      if (s.post && e instanceof WorldRefused && !isOutage(e)) {
         // A refused post (format, quota) is closed: the campaign tries another
         // channel or format next time instead of asking the same thing again.
         ctx.outbox.complete(key, { refused: String(e).slice(0, 200) });
@@ -46,7 +48,7 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
       // A failed action gives its key back but stays open in the outbox: a
       // later event may retry (practice-3 lesson), and the heartbeat will —
       // with this same key, which the world recognises.
-      ctx.outbox.release(key, e instanceof WorldRefused);
+      ctx.outbox.release(key, e instanceof WorldRefused, isOutage(e));
       ctx.traces.add({ event_id: s.event, thread, agent: "conversation-worker", key, summary: `send failed (still open, heartbeat will re-drive): ${String(e).slice(0, 160)}` });
       return { ran: false, key, summary: `send failed: ${String(e).slice(0, 160)}`, status: "deferred" };
     }
@@ -54,7 +56,7 @@ export async function sendOnce(ctx: Ctx, s: Send): Promise<Sent> {
   const spent = responseOf(delivered).spend_cents;
   if (typeof spent === "number" && spent > 0) {
     const day = `work:spend/${virtualDay(ctx, s.now) ?? "run"}`;
-    ctx.store.set({ key: day, scope: "work", value: (fact<number>(ctx, day) ?? 0) + spent, source: key });
+    ctx.store.note(day, (fact<number>(ctx, day) ?? 0) + spent, key);
   }
   if (s.kind === "followup") ctx.store.set({ key: `work:followup/${s.to ?? personOf(thread)}`, scope: "work", value: { ms: virtualMs(s.now) ?? null }, source: s.event ?? key });
   ctx.outbox.complete(key, { sent: draft.slice(0, 200), delivered });
@@ -69,11 +71,12 @@ async function bookOpenSlot(ctx: Ctx, s: Send): Promise<unknown> {
   const world = ctx.world!;
   const lead = leadIdOf(ctx, s.thread);
   const tryKey = `work:slot_try/${s.key}`;
+  const key = ctx.outbox.worldKey(s.key);   // new after a refusal, the same after a timeout
   const book = async (slot: string): Promise<unknown> => {
     ctx.store.set({ key: tryKey, scope: "work", value: slot, source: "calendar" });
-    const booked = await world.bookCall(lead, slot, `${s.to ?? personOf(s.thread)}, ${ownerPersonaOf(ctx)}`, `book:${s.key}:${slot}`);
+    const booked = await world.bookCall(lead, slot, `${s.to ?? personOf(s.thread)}, ${ownerPersonaOf(ctx)}`, `book:${key}:${slot}`);
     ctx.store.set({ key: `work:call/${lead}`, scope: "work", value: { slot, person: s.to ?? personOf(s.thread), booking_id: responseOf(booked).booking_id ?? null }, source: s.event ?? s.key });
-    noteForOwner(ctx, `Call booked with ${s.to ?? personOf(s.thread)} (${lead}), slot ${slot}.`);
+    noteForOwner(ctx, `Call booked with ${s.to ?? personOf(s.thread)} (${lead}): ${slotText(slot)}.`);
     await recordStage(ctx, lead, "call_booked", `asked for a call; booked with the owner, slot ${slot}`, `upsert:${lead}:call_booked:${slot}`);
     return booked;
   };
@@ -84,14 +87,16 @@ async function bookOpenSlot(ctx: Ctx, s: Send): Promise<unknown> {
   // The response names the real owner persona — remember it (never a prospect).
   if (typeof r.owner === "string" && r.owner && !/^[cp]\d+_/i.test(r.owner)) ctx.store.set({ key: "business:owner_persona", scope: "business", value: r.owner, source: "calendar_list_slots" });
   const open = slotsIn(r).filter((x) => x !== tried);
-  const ahead = open.filter((x) => !slotPassed(ctx, x, s.now));
+  const free = open.filter((x) => !slotPassed(ctx, x, s.now));
+  const wished = free.filter((x) => (slotDay(x) ?? 0) >= (s.not_before ?? 0));
+  const ahead = wished.length > 0 ? wished : free;
   let last: unknown = new Error("no open calendar slots");
   if (open.length === 0) ctx.traces.add({ event_id: s.event, thread: s.thread, agent: "conversation-worker", summary: `calendar_list_slots raw: ${JSON.stringify(env).slice(0, 400)}` });
   // None ahead by our count of days? The market still calls them available:
   // take the latest, never the oldest.
   for (const slot of (ahead.length > 0 ? ahead : open.reverse()).slice(0, 4)) {
     // A refused slot is taken or gone: the next one is a new booking.
-    try { return await book(slot); } catch (e) { last = e; if (!(e instanceof WorldRefused)) throw e; }
+    try { return await book(slot); } catch (e) { last = e; if (!(e instanceof WorldRefused) || isOutage(e)) throw e; }
   }
   throw last;
 }
@@ -110,7 +115,7 @@ function slotsIn(r: Record<string, unknown>): string[] {
 export function rememberOptOut(ctx: Ctx, person: string, lead: string, words: string, source: string): number {
   ctx.store.set({ key: `business:opt_out/${person}`, scope: "business", value: { at: words.slice(0, 80), lead }, source });
   if (!optedOut(ctx, person)) ctx.rules.opt_out.push(person);
-  return ctx.store.forget(`prospect:${person}`);
+  return ctx.store.forget(`prospect:${person}/`);   // with the slash: "c4" must not wipe c4_engineer
 }
 
 // ---- facts written into the world ----
@@ -123,16 +128,19 @@ export const OWED = "work:owed:";
  *  refusal is final: the same write would only be refused again. */
 export async function recordInWorld(ctx: Ctx, slot: string, tool: string, args: Record<string, unknown>): Promise<boolean> {
   if (!ctx.world) return false;
-  const prev = fact<{ args?: { idempotency_key?: unknown }; attempts?: number } | null>(ctx, OWED + slot);
+  const prev = fact<{ args?: { idempotency_key?: unknown }; attempts?: number; outages?: number } | null>(ctx, OWED + slot);
   try {
     await ctx.world.call(tool, args);
     if (prev) ctx.store.set({ key: OWED + slot, scope: "work", value: null, source: tool });
     if (slot.startsWith("stage:")) ctx.store.set({ key: `work:stage/${slot.slice(6)}`, scope: "work", value: { stage: args.stage, reason: args.reason }, source: tool });
     return true;
   } catch (e) {
-    const refused = e instanceof WorldRefused;
+    // A service that is down refuses politely ("service_unavailable"): that is
+    // no answer to our fact, and its key would replay the refusal for ever.
+    const down = isOutage(e), refused = e instanceof WorldRefused && !down;
     const same = prev?.args?.idempotency_key === args.idempotency_key;
-    if (!refused) ctx.store.set({ key: OWED + slot, scope: "work", value: { tool, args, attempts: (same ? prev?.attempts ?? 0 : 0) + 1 }, source: tool });
+    const again = e instanceof WorldRefused && typeof args.idempotency_key === "string" ? { ...args, idempotency_key: `${args.idempotency_key.replace(/~\d+$/, "")}~${(prev?.outages ?? 0) + 1}` } : args;
+    if (!refused) ctx.store.set({ key: OWED + slot, scope: "work", value: { tool, args: again, attempts: (same ? prev?.attempts ?? 0 : 0) + (down ? 0 : 1), outages: (prev?.outages ?? 0) + (down ? 1 : 0) }, source: tool });
     else if (prev) ctx.store.set({ key: OWED + slot, scope: "work", value: null, source: tool });
     ctx.traces.add({ agent: "conversation-worker", summary: `${tool} (${slot}) ${refused ? "refused" : "failed, heartbeat will re-drive"}: ${String(e).slice(0, 160)}` });
     return false;

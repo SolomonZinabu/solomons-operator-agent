@@ -2,7 +2,7 @@
   "name": "operator-agent",
   "version": "1.0.0",
   "private": true,
-  "description": "TRP2 Week 3: the operator agent — a persistent multi-agent sales system behind the Sim Hours operator contract v1",
+  "description": "TRP2 Week 3: the operator agent \u2014 a persistent multi-agent sales system behind the Sim Hours operator contract v1",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "evals": "node --import tsx evals/run.mts",
-    "export": "node --import tsx scripts/export-evidence.mts"
+    "export": "node --import tsx scripts/export-evidence.mts",
+    "market": "tsx market/sim/run.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3"

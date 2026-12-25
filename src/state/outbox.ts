@@ -8,7 +8,7 @@
 import { loadJson, saveJson } from "./file.js";
 
 /** Everything needed to make the same send again after a crash. */
-export type SendIntent = { thread: string; to?: string; draft: string; subject: string; tier: string; event?: string; now?: string | number; post?: { channel: string; format: string; campaign: string } };
+export type SendIntent = { thread: string; to?: string; draft: string; subject: string; tier: string; event?: string; now?: string | number; post?: { channel: string; format: string; campaign: string }; not_before?: number };
 
 export type OutboxRow = {
   key: string;             // e.g. "send:prospect:quill:followup:2026-12-25"
@@ -17,6 +17,7 @@ export type OutboxRow = {
   result?: unknown;        // what happened when it ran; absent = still open
   intent?: SendIntent;     // what the heartbeat needs to finish an open send
   attempts?: number;
+  outages?: number;        // attempts that met a service that was down: they do not count as tries
   refusals?: number;       // definite noes: the world caches each one under its key
 };
 
@@ -48,10 +49,12 @@ export class Outbox {
   /** Give a key back after a FAILED action, so it can be retried (practice 3:
    *  a key held by a failed booking blocked every retry forever). The row
    *  stays, open, so the heartbeat can find the work. */
-  release(key: string, refused = false): void {
+  release(key: string, refused = false, outage = false): void {
     const all = this.load();
     const row = all[key];
-    if (row && refused) { row.refusals = (row.refusals ?? 0) + 1; this.save(all); }
+    if (row && refused) row.refusals = (row.refusals ?? 0) + 1;
+    if (row && outage) row.outages = (row.outages ?? 0) + 1;
+    if (row && (refused || outage)) this.save(all);
     this.inFlight.delete(key);
   }
   /** The idempotency key to show the world. After a timeout it must be the SAME
@@ -81,6 +84,10 @@ export class Outbox {
       sum.sends++; sum.spend_cents += n("spend_cents"); sum.revenue_cents += n("projected_revenue_cents"); sum.conversions += n("projected_conversions"); sum.reach += n("projected_reach");
     }
     return sum;
+  }
+  /** When did we last write to this person (virtual time, as the event had it)? */
+  lastTo(person: string): string | number | undefined {
+    return Object.values(this.load()).filter((r) => r.intent?.to === person && r.kind !== "call_booking" && (r.result as { sent?: unknown } | undefined)?.sent !== undefined).at(-1)?.intent?.now;
   }
   /** Has this event already written to this person? */
   wroteTo(person: string, event: string): boolean {

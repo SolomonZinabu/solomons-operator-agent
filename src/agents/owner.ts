@@ -73,6 +73,7 @@ async function tellNewPrice(ctx: Ctx, event: string, now: DeliverInput["virtual_
     }
     const offer = offerFor(ctx, lead);
     const ordered = ctx.outbox.done(orderKeyOf(lead));
+    if (ordered && /deliver|complet/.test(fact<{ status?: string }>(ctx, `work:order/${lead}`)?.status ?? "")) continue;   // theirs is finished
     if (!ordered && offer.usd !== undefined) await recordInWorld(ctx, `quote:${lead}`, "crm_create_quote", { lead_id: lead, product_id: productOf(ctx), price_cents: Math.round(offer.usd * 100), discount_pct: 0, approval_id: "", idempotency_key: `quote:${lead}:${event}` });
     const r = await sendOnce(ctx, { kind: "send_reply", to: person, thread, draft: newPrice(person, offer, ordered ? "ordered" : waiting.has(person) ? "waiting" : "quoted"), key: `requoted:${waiting.get(person) ?? person}:${event}`, tier: "act", subject: "Price update", event, now });
     ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `re-quoted at the owner's new price (${offer.usd} USD): ${r.summary.slice(0, 100)}` });

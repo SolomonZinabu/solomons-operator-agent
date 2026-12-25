@@ -1,7 +1,7 @@
 // The owner's yes: ask for it in the market's team chat, find out when it is
 // given, and carry it out exactly once. Two graded runs froze here (five
 // approvals each) behind a channel name nobody had told us we already knew.
-import { WorldRefused } from "../world/client.js";
+import { WorldRefused, isOutage } from "../world/client.js";
 import type { ApprovalItem } from "../state/approvals.js";
 import { fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, type Ctx, type When } from "./context.js";
 import { recordStage, sendOnce } from "./executor.js";
@@ -106,6 +106,9 @@ export async function requestWorldApproval(ctx: Ctx, item: ApprovalItem): Promis
   const r = responseOf(env);
   const id = [r.approval_id, r.request_id, r.id].find((x): x is string => typeof x === "string" && x !== "");
   if (id) ctx.store.set({ key: reqKey, scope: "work", value: id, source: "teamchat" });
+  // Any other refusal (the chat is down) sits under this key for good: the
+  // next try needs a key of its own.
+  else if (r.error && r.error !== "channel_unknown") ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, "teamchat");
   return { reqId: id ?? null, stuck: r.error === "channel_unknown" };
 }
 
@@ -197,7 +200,7 @@ export function itemFor(ctx: Ctx, refs: string[]): ApprovalItem | undefined {
 
 type Refused = { sig: string; n: number; final: boolean; why: string };
 const MAX_ORDER_TRIES = 6;
-const TRANSIENT = /unavailable|outage|timeout|rate|busy|try again|temporar/i;
+const TRANSIENT = /rate|busy|try again|temporar/i;
 const approvalIdFor = (ctx: Ctx, item: ApprovalItem, payload: Record<string, unknown>): string =>
   String(payload.approval_id ?? payload.approvalId ?? fact<string>(ctx, requestKeyOf(item)) ?? "") || priceFor(ctx, leadIdOf(ctx, item.thread)).approval_id;
 
@@ -273,7 +276,7 @@ async function carryOut(ctx: Ctx, item: ApprovalItem, decision: "yes" | "no", ev
         // timeout the decision stands and the heartbeat submits again under
         // the same key — practice may have no tick left.
         const refused = e instanceof WorldRefused, why = String(e).slice(0, 160);
-        ctx.outbox.release(orderId, refused);
+        ctx.outbox.release(orderId, refused, isOutage(e));
         if (refused) await onRefusal(ctx, item, lead, `${approvalId}:${price.cents}`, why, event);
         ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `order submission failed (customer not told confirmed; approval ${id} ${refused ? "reopened" : "stands, heartbeat will re-submit"}): ${why}` });
         return { status: "deferred", summary: `approval ${id}: yes, but the order failed: ${why.slice(0, 120)}` };
@@ -299,12 +302,13 @@ async function carryOut(ctx: Ctx, item: ApprovalItem, decision: "yes" | "no", ev
 async function onRefusal(ctx: Ctx, item: ApprovalItem, lead: string, sig: string, why: string, event: string): Promise<void> {
   ctx.approvals.reopen(item.id);
   const before = fact<Refused>(ctx, `work:order_refused/${lead}`);
-  const stale = /approval|stale|expired/i.test(why) && !sig.startsWith(":") && !fact(ctx, freshKeyOf(item));
-  const final = !TRANSIENT.test(why);
-  ctx.store.set({ key: `work:order_refused/${lead}`, scope: "work", value: { sig, why, final, n: (before?.sig === sig ? before.n : 0) + 1 } satisfies Refused, source: event });
+  const stale = /approval|stale|expired/i.test(why) && !sig.startsWith(":") && !fact(ctx, `work:asked_afresh/${item.id}`);
+  const down = isOutage(why), final = !down && !TRANSIENT.test(why);
+  ctx.store.set({ key: `work:order_refused/${lead}`, scope: "work", value: { sig, why, final, n: (before?.sig === sig ? before.n : 0) + (down ? 0 : 1) } satisfies Refused, source: event });
   if (!final) return;
   if (stale) {
-    ctx.store.set({ key: freshKeyOf(item), scope: "work", value: 1, source: event });
+    ctx.store.set({ key: `work:asked_afresh/${item.id}`, scope: "work", value: true, source: event });
+    ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event);
     ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });   // the next beat asks again
     return;
   }

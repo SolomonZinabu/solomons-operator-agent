@@ -28,7 +28,7 @@ zero source files.
 ## Pricing rules in the market
 
 - Every number the agent quotes comes from the registry or an `owner.changed`
-  event — nothing else (R4, `src/agents/dispatch.ts: currentPrice`).
+  event — nothing else (R4, `src/agents/context.ts: currentPrice`).
 - A discount is a *new* price, so it always waits for the owner's approval
   (`src/policy/tiers.ts: decideTier`, kind `discount` → wait).
 - An `owner.changed` price update unpins every cached context; the next reply

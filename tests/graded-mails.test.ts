@@ -35,7 +35,7 @@ test("MW-02: 'confirm your evidence' books the call and starts no order", async 
   await m.mail("MW-02", 1);
   assert.equal(new Approvals(m.dir).pending().length, 0);
   assert.equal(m.stage("c1"), "call_booked");
-  assert.match(m.to("c1_cto")[0]!, /booked: slot d3-1000/);
+  assert.match(m.to("c1_cto")[0]!, /booked: day 3 at 10:00 \(slot d3-1000\)/);
   assert.match(m.to("c1_cto")[0]!, /ev-ci-gate/);
 });
 

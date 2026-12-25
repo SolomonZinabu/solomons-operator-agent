@@ -3,7 +3,7 @@
 // so the testbed paths and the live paths are ONE code path. The crash
 // supervisor spawns this file for the graded run:
 //   SUPERVISE_TARGET=src/relay-worker.ts npm run supervise
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { ContractTools } from "./contract/tools.js";
@@ -29,22 +29,15 @@ const rulesPath = join(here, "registries", "rules.json");
 const tools = new ContractTools(dataDir, rulesPath, defaultDispatch);
 const traces = new Traces(dataDir);
 
-// Discovery logging: the world's own tool names, on every boot, so the run's
-// record shows which services this market actually exposes (the intent
-// patterns are checked against reality, not assumption).
-try {
-  const wt = await tools.worldTools();
-  if (wt && wt.length > 0) {
-    traces.add({ agent: "relay", summary: `world tools: ${wt.map((t) => t.name).join(", ")}` });
-    // Full schemas to a file: the run's record of what this market exposes.
-    try { writeFileSync(join(dataDir, "world-tools.json"), JSON.stringify(wt, null, 2)); } catch { /* best effort */ }
-    console.log(`[world] ${wt.length} tools: ${wt.map((t) => t.name).join(", ")}`);
-  } else if (wt) {
-    traces.add({ agent: "relay", summary: "world attached but exposes no tools" });
-  }
-} catch (e) {
-  traces.add({ agent: "relay", summary: `world discovery failed: ${String(e).slice(0, 200)}` });
-}
+// Reattached to a run that was open when the last process died: note which
+// tools its market has. Beside the relay loop, never before it: a market that
+// is down would hold every message, and every 5-second health check, for 20 s.
+void (async () => {
+  try {
+    const wt = await tools.worldTools();
+    if (wt) traces.add({ agent: "relay", summary: `reattached to the open run; world tools: ${wt.map((t) => t.name).join(", ") || "none"}` });
+  } catch (e) { traces.add({ agent: "relay", summary: `reattached, but the market does not answer yet: ${String(e).slice(0, 200)}` }); }
+})();
 
 // Relay items are tolerant of shape: the tool may sit in .tool/.name/.method,
 // its arguments in .arguments/.params/.input/.args.
@@ -85,32 +78,7 @@ await runRelayLoop(
       traces.add({ agent: "relay", action: name ?? item.kind, summary: `inbox ${item.kind ?? "?"} ${name ?? ""} ${item.message_id ?? ""}`.trim() });
       try {
         if (name === "describe" || item.kind === "health") return { output: tools.describe() };
-        if (name === "start_session") {
-          const repeat = tools.hasSession(args.run_id);
-          const out = tools.startSession(args as never);
-          if (repeat) return { output: out };   // a retry gets the first answer, zero new actions
-          // Discovery at attach: the world's real tools and the market's mail
-          // channel, recorded the moment we get a door.
-          try {
-            const wt = await tools.worldTools();
-            if (wt && wt.length > 0) {
-              traces.add({ agent: "relay", summary: `world tools: ${wt.map((t) => t.name).join(", ")}` });
-              try { writeFileSync(join(dataDir, "world-tools.json"), JSON.stringify(wt, null, 2)); } catch { /* best effort */ }
-            }
-          } catch { /* discovery must never break the session answer */ }
-          const discovery = (async () => {
-            // 4000, not 600: the short cut ended the owner brief mid-sentence
-            // and we took the pages for "read, no channel named" (they weren't).
-            const log = (s: string): void => traces.add({ agent: "research-worker", action: "discovery", summary: `discovery: ${s.slice(0, 4000)}` });
-            const ch = await tools.worldInit(log);
-            if (ch) log(`market mail channel: ${ch}`);
-            await tools.worldDiscover(log);
-          })().catch(() => { /* the "email" default stands */ });
-          // start_session must be accepted within 60 s, and one slow persona
-          // can take 45 of them: answer at 40 s, discovery finishes behind it.
-          await Promise.race([discovery, new Promise((r) => setTimeout(r, 40_000))]);
-          return { output: out };
-        }
+        if (name === "start_session") return { output: await tools.openSession(args as never) };
         if (name === "deliver") return { output: await tools.deliver(args as never) };
         if (name === "status") return { output: tools.status() };
         if (name === "stop") return { output: tools.stop(args as never) };

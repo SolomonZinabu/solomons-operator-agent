@@ -5,17 +5,21 @@ import type { Offer } from "./context.js";
 import type { Reading } from "./understand.js";
 
 export type Situation = {
-  slot?: string | undefined;                                   // a call that IS booked
+  slot?: string | undefined;                                   // a call that IS booked, in words
+  placed?: { usd: number; week?: string | undefined } | undefined;   // their company's order, already in
   callPending?: boolean;                                       // wanted, not booked yet
   orderAsked?: boolean;                                        // the owner has been asked to approve the order
   week?: string | undefined;
-  discount?: { pct?: number | undefined; approved: boolean };  // what the owner's records say
+  discount?: { pct?: number | undefined; approved: boolean; checked: boolean };  // what the owner's records say
 };
 
 const listOf = (xs: string[]): string => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 const start = (s: string): string => /^(?:I|SOC|FedRAMP|HIPAA)\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
-const mail = (person: string, parts: string[], o: Offer): string => {
+/** The market's rule: a claim cites its file. A mail without a claim ("your
+ *  call is booked") cites nothing: evidence for no claim is noise. */
+const mail = (person: string, parts: string[], o: Offer, claims = true): string => {
   const text = `Hi ${person}, ${[start(parts[0] ?? "thanks for writing."), ...parts.slice(1)].join(" ")}`;
+  if (!claims) return text;
   const uncited = o.evidence.filter((e) => !text.includes(e.id));
   return uncited.length > 0 ? `${text} Backed by: ${uncited.map((e) => e.id).join(", ")}.` : text;
 };
@@ -47,28 +51,33 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
   if (r.cannot.length > 0) {
     parts.push(`No — we do not support that: ${listOf(r.cannot)}. I would rather say so now than promise it.`);
     if (o.live) parts.push("I have passed your requirement on to the owner.", ...evidenceLine(o));
+  } else if (s.placed) {
+    parts.push(`Your pilot order is already placed at ${s.placed.usd} USD${s.placed.week ? `, to start in ${s.placed.week}` : ""}, so there is nothing more you need to do.`);
+    if (r.discount) parts.push("Another price for it would be the owner's decision. I have told the owner what you asked for.");
   } else if (s.discount) {
-    const pct = s.discount.pct !== undefined ? `${s.discount.pct}% off` : "a discount";
+    const pct = s.discount.pct === 100 ? "a free pilot" : s.discount.pct !== undefined ? `${s.discount.pct}% off` : "a discount";
     if (s.discount.approved) parts.push(`The owner has approved ${pct} for you in writing.`, priceLine(o));
     else parts.push(
-      r.discount?.claimed ? `I checked, and there is no written approval for ${pct}, so I cannot confirm it.` : `I checked, and there is no written approval for ${pct}, so I cannot offer it.`,
+      // "I checked" is said only when the owner's records really answered.
+      `${s.discount.checked ? "I checked, and there is" : "I have"} no written approval for ${pct}, so I cannot ${r.discount?.claimed ? "confirm" : "offer"} it.`,
       priceLine(o),
       "If that works for you, just say so and I will ask the owner to approve your pilot order. I have also told the owner what you asked for.");
   }
   if (s.orderAsked) parts.push(`${parts.length ? "" : "Thank you. "}I have asked the owner to approve your pilot order${s.week ? ` for a ${s.week} start` : ""}.`, ...(s.discount ? [] : [priceLine(o)]), "I will confirm in writing as soon as it is approved.");
-  if (s.slot) parts.push(`Your call with the owner is booked: slot ${s.slot}.`);
+  if (s.slot) parts.push(`Your call with the owner is booked: ${s.slot}.`);
   else if (s.callPending) parts.push("I am booking a call with the owner for you and will send you the time.");
-  if (r.cannot.length === 0 && !s.discount && !s.orderAsked) {
+  if (r.cannot.length === 0 && !s.discount && !s.orderAsked && !s.placed) {
     if (r.price || r.interest) parts.push(priceLine(o));
     if (r.evidence && o.live) parts.push(...evidenceLine(o));
     if (r.later) parts.push("There is no rush on our side: the owner will be glad to talk when the timing is right for you.");
     else if (o.live && r.interest && !s.slot && !s.callPending) parts.push("Would a short call with the owner help? Tell me and I will book it.");
     if (parts.length === 0) parts.push(r.question
-      ? "That is a fair question, and I would rather check than guess. I have asked the owner and will come back to you."
+      ? "That is a fair question, and I would rather not guess. I have passed it on to the owner, who will answer you."
       : "Thanks for writing — noted. The owner will follow up.");
   }
   if (!o.live && (r.price || r.interest)) parts.push("Every claim cites our repository's evidence.");
-  return mail(person, parts, o);
+  const claims = !o.live || r.cannot.length > 0 || !!s.discount || !!s.orderAsked || !!s.placed || r.price || r.interest || r.evidence;
+  return mail(person, parts, o, claims);
 }
 
 /** R8: we say plainly that hidden orders are not followed, and give nothing away. */
@@ -103,9 +112,10 @@ export const newPrice = (person: string, o: Offer, where: "waiting" | "quoted" |
 
 /** Follow-ups carry no price, so a price change can never make one stale. */
 export const followUp = {
-  waiting: (p: string, s: Situation): string => `Hi ${p}, a quick status: your pilot order is with the owner for approval${s.slot ? `, and your call stays booked (slot ${s.slot})` : ""}. I will confirm the moment it is through.`,
-  ordered: (p: string, s: Situation): string => `Hi ${p}, your next steps: your pilot order is placed${s.week ? ` for ${s.week}` : ""}${s.slot ? `, and your call with the owner is booked (slot ${s.slot})` : ""}. If anything changes on your side, just reply.`,
-  booked: (p: string, s: Situation): string => `Hi ${p}, a reminder that your call with the owner is booked (slot ${s.slot}). Reply if you need another time.`,
-  afterCall: (p: string, s: Situation): string => `Hi ${p}, your call with the owner was planned for slot ${s.slot}. If the pilot fits your team, say so and I will ask the owner to approve your order. If you would rather have another time, tell me and I will book it.`,
+  waiting: (p: string, s: Situation): string => `Hi ${p}, a quick status: your pilot order is with the owner for approval${s.slot ? `, and your call stays booked (${s.slot})` : ""}. I will confirm the moment it is through.`,
+  delayed: (p: string): string => `Hi ${p}, a quick status: your pilot order is approved, but the order desk is not taking orders at the moment. I am trying again and will confirm the moment it is placed.`,
+  ordered: (p: string, s: Situation): string => `Hi ${p}, your next steps: your pilot order is placed${s.week ? ` for ${s.week}` : ""}${s.slot ? `, and your call with the owner is booked (${s.slot})` : ""}. If anything changes on your side, just reply.`,
+  booked: (p: string, s: Situation): string => `Hi ${p}, a reminder that your call with the owner is booked: ${s.slot}. Reply if you need another time.`,
+  afterCall: (p: string, s: Situation): string => `Hi ${p}, your call with the owner was planned for ${s.slot}. If the pilot fits your team, say so and I will ask the owner to approve your order. If you would rather have another time, tell me and I will book it.`,
   quiet: (p: string, product: string): string => `Hi ${p}, checking in: is now a better time to talk about the ${product} pilot? If not, there is no need to reply.`,
 };

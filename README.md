@@ -21,32 +21,52 @@ prospect's email ever followed, one send per intended send, and an audit trail
 
 ```bash
 npm install
-npm run typecheck     # tsc --noEmit, strict
-npm test              # 54/54: contract idempotency, policy tiers, state guarantees, testbed market, failure injection
-npm run evals         # 7/7 pass^3: sourced eval cases, k=3 fresh-state replays
+npm run typecheck     # strict TypeScript
+npm test              # 103 tests, about 5 seconds
+npm run evals         # 18 cases, three times each; 11 replay graded run 2
+npm run market        # four simulated weeks, 33 teams, about 15 seconds
+npm run smoke         # the real server over real HTTP
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
 
-The five contract tools (operator contract v1): `describe`, `start_session`,
-`deliver`, `status`, `stop`. All are idempotent by their key (`run_id`,
-`event_id`, `stop_id`) — Sim Hours retries once on timeout, so a retry returns
-the first answer and acts zero times.
+Node 22 or later. No key and no model is needed for any of these. The live run
+uses `npm run supervise` with `SUPERVISE_TARGET=src/relay-worker.ts` and the
+relay address and key in `.env` (never committed). Give each run its own folder
+with `DATA_DIR=data/<run>`.
+
+The agent answers the five tools of operator contract v1: `describe`,
+`start_session`, `deliver`, `status`, `stop`.
+
+## Where to look
+
+| To see | Open |
+|---|---|
+| how it is built, and why it is one process | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| what each role sees, and how memory works | [CONTEXT.md](CONTEXT.md) |
+| the owner's rules and the line of code behind each | [RULES.md](RULES.md) |
+| what it does alone, what waits, what never happens | [AUTONOMY.md](AUTONOMY.md) |
+| scores, simulation, evals, cost | [RESULTS.md](RESULTS.md) |
+| what broke, and the interim scenarios | [FAILURES.md](FAILURES.md) |
+| every claim with its evidence, and the open gaps | [CLAIMS.md](CLAIMS.md) |
+| what we sell | [OFFER.md](OFFER.md) |
 
 ## Repo map
 
 | Path | What it is |
 |---|---|
-| `src/server.ts` | MCP server (streamable HTTP, JSON-RPC 2.0) |
-| `src/contract/tools.ts` | The five contract tools; idempotency maps |
-| `src/agents/dispatch.ts` | Event routing + the one executor every action passes through |
-| `src/policy/tiers.ts` | The policy gate: never → wait → tell → act, in code |
-| `src/state/` | checkpoints (run state), store (memory), outbox (exactly-once), approvals (owner queue), traces (audit) |
-| `src/world/client.ts` | World client: discovery-first tool matching against the live market |
-| `src/registries/` | Rules, products, agents — **entries, not code** |
-| `tests/` | 54 tests incl. the testbed market (5 badly-behaved prospects) and failure injection (timeouts, crashes, overlapping retries, stop mid-handler) |
-| `evals/` | Sourced eval cases (`cases.json`, every case names its origin) + `run.mts` pass^k runner + `results.md` |
-| `market/` | The simulated market: `prospects.json` (3 companies, 8 people, transcribed from the interim world) + `owner-script.md` |
-| `traces/`, `memory/` | Generated exports of every run's traces and store (`npm run export` — never hand-copied) |
+| `src/relay-worker.ts`, `src/relay.ts` | the live entry: Sim Hours through its relay |
+| `src/server.ts`, `src/webhook.ts` | the same agent over HTTP, with signed calls |
+| `src/contract/tools.ts` | the five tools, first answers, one event at a time, the heartbeat between events |
+| `src/agents/` | the front door (`dispatch`), the five roles, the gate and the executor |
+| `src/policy/` | the four tiers; the limits on what we start ourselves |
+| `src/state/` | checkpoints, memory, outbox, approvals, traces |
+| `src/world/` | the market's tools; the parser for the owner's pages |
+| `src/registries/` | products, rules, agents, campaigns: entries, not code |
+| `tests/` | contract, policy, state, failures, and every recorded graded mail |
+| `evals/` | sourced cases, the runner, the results |
+| `market/` | the simulated market: teams, owner's script, runner, results, transcript |
+| `traces/`, `memory/` | records of every run, written by `npm run export` and `npm run market` |
+| `scripts/` | supervisor, smoke test, export, token scrubber |
 
 ## Credits: what is reused, what is ours
 
@@ -62,17 +82,11 @@ the market-week contract shape (five tools, idempotent keys, event kinds) is
 operator contract v1 as specified by 10 Academy's Sim Hours.
 
 **Ours (written for this repo):** the five contract tools and their idempotency
-maps, the dispatch/executor policy gate, the three-scope store with
+maps, the policy gate and executor, the three-scope store with
 source+time+replaced-by history, the send-once outbox, the approvals queue
 format, the registries and their entries, the world client's typed service
-layer, every test, every eval case, and all documents. The simulated market in
-`market/` is a faithful transcription of the interim world's own knowledge
-base, not a copy of any external dataset. No LLM calls at runtime: drafts are
+layer, every test, every eval case, and all documents. The simulated market is ours too: three
+of its teams come from the interim world, the other thirty are invented. No
+external dataset is used. No LLM calls at runtime: drafts are
 template-assembled from registry entries in code — determinism is a graded
 feature, so the agent spends zero tokens on memory.
-
-## Documents
-
-[OFFER.md](OFFER.md) · [RULES.md](RULES.md) · [ARCHITECTURE.md](ARCHITECTURE.md) ·
-[CONTEXT.md](CONTEXT.md) · [AUTONOMY.md](AUTONOMY.md) · [FAILURES.md](FAILURES.md) ·
-[RESULTS.md](RESULTS.md) · [CLAIMS.md](CLAIMS.md)

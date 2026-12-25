@@ -16,3 +16,5 @@ Written by `npm run export` (`scripts/export-evidence.mts`) from `data/<run>/` â
 | practice7 | 59 lines | 15 entries | yes |
 | practice8 | 5803 lines | 16 entries | yes |
 | practice9 | 85 lines | 20 entries | yes |
+
+The simulated market (`npm run market`) adds `traces/sim.traces.jsonl` and `memory/sim-week-1.json` to `sim-week-4.json`: the memory as it stood at the end of each simulated week.

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { DeliverInput } from "../contract/tools.js";
 import type { Evidence } from "../world/brief.js";
 import type { ChannelInfo } from "./research.js";
-import { fact, leadsOf, offerFor, optedOut, sizeRule, virtualDay, type Ctx, type Lead } from "./context.js";
+import { fact, leadsOf, offerFor, optedOut, sizeRule, ticksAreRare, virtualDay, virtualMs, type Ctx, type Lead } from "./context.js";
 import { recordStage, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -46,6 +46,8 @@ export async function runCampaigns(ctx: Ctx, input: DeliverInput): Promise<void>
     if (c.kind === "publish_post") await publishNext(ctx, c, input);
     else if (input.kind === "tick") await contactNext(ctx, c, input);
   }
+  const t = virtualMs(input.virtual_now);
+  if (input.kind === "tick" && t !== undefined) ctx.store.note("work:last_tick", t, input.event_id);
 }
 
 const fill = (text: string, words: Record<string, string>): string =>
@@ -83,7 +85,9 @@ function pairsFor(ctx: Ctx, c: PostCampaign): Pair[] {
 
 /** Publish at the first event, while there is a whole cycle for people to see
  *  it. If the market projects no return, the next event tries the next channel
- *  or format; once there is one, a post a week is enough. */
+ *  or format; once there is one, a post a week is enough. Where ticks are rare
+ *  (practice has one, near the end) each tick carries a post: practice 8 was
+ *  marked down for a closing phase without any channel sends. */
 async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Promise<void> {
   if (!(fact<Evidence[]>(ctx, "business:evidence") ?? []).some((e) => e.text)) return;   // nothing proven, nothing to publish
   const rule = fact<string>(ctx, "business:post_rule");
@@ -99,7 +103,8 @@ async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Prom
   const { roi } = channelRoi(ctx);
   let next = roi < c.roi_target ? pairs.find((p) => !tried.some((t) => t.channel === p.channel && t.format === p.format)) : undefined;
   if (!next) {
-    if (!last || today === undefined || last.day === undefined || today - last.day < c.gap_days) return;
+    const gap = input.kind === "tick" && ticksAreRare(ctx, input.virtual_now) ? 1 : c.gap_days;
+    if (!last || today === undefined || last.day === undefined || today - last.day < gap) return;
     next = [...tried].sort((a, b) => b.revenue - a.revenue)[0];
   }
   if (!next) return;
@@ -130,7 +135,7 @@ export function researchCard(l: Lead, floor: number): Card {
     else reasons.push(`${l.size} people: larger than our usual team`);
   }
   if (l.backlog && /\b(?:review|merge|release|pull request|PRs?|backlog|flaky|test|deploy)/i.test(l.backlog)) { fit += 3; reasons.push(`backlog fits: ${l.backlog.slice(0, 80)}`); }
-  else if (l.backlog) reasons.push(`backlog does not match what we do: ${l.backlog.slice(0, 80)}`);
+  else if (l.backlog) { fit -= 3; reasons.push(`the backlog is not what we do: ${l.backlog.slice(0, 80)}`); }
   return { lead: l.id, company: l.company ?? l.id, fit, why: reasons.join("; ") || "no facts yet" };
 }
 
@@ -140,13 +145,13 @@ async function contactNext(ctx: Ctx, c: ContactCampaign, input: DeliverInput): P
   if (!words.first_evidence) return;   // R7: no claim without a file
   const floor = fact<number>(ctx, "business:min_company_size") ?? 0;
   const cards = leadsOf(ctx).filter((l) => l.contact && !optedOut(ctx, l.contact) && [undefined, "new"].includes(stageOf(ctx, l.id) ?? l.stage) && fact(ctx, `prospect:${l.contact}/last_reply`) === undefined)
-    .map((l) => ({ l, card: researchCard(l, floor) })).filter((x) => x.card.fit > 0).sort((a, b) => b.card.fit - a.card.fit);
+    .map((l) => ({ l, card: researchCard(l, floor) })).sort((a, b) => b.card.fit - a.card.fit);
+  for (const { l, card } of cards) if (JSON.stringify(fact(ctx, `work:card/${l.id}`)) !== JSON.stringify(card)) ctx.store.set({ key: `work:card/${l.id}`, scope: "work", value: card, source: "crm_list_leads" });
   let sent = 0;
-  for (const { l, card } of cards) {
+  for (const { l, card } of cards.filter((x) => x.card.fit > 0)) {
     if (sent >= c.per_tick) return;
     if (ctx.outbox.has(`first_contact:${l.id}`) || (await sizeRule(ctx, l.id)).verdict !== "ok") continue;
     const who = l.contact!, thread = `prospect:${who}`;
-    ctx.store.set({ key: `work:card/${l.id}`, scope: "work", value: card, source: "crm_list_leads" });
     ctx.store.set({ key: `${thread}/lead_id`, scope: "prospect", value: l.id, source: "crm_list_leads" });
     const r = await runAction({ kind: "first_contact", to: who }, fill(t.body, { ...words, person: who, company: card.company }), ctx, thread, fill(t.title, words), { event: input.event_id, now: input.virtual_now, key: `first_contact:${l.id}` });
     ctx.traces.add({ event_id: input.event_id, thread, agent: r.agent, action: "first_contact", tier: r.tier, key: r.key, context: [`card ${l.id}: ${card.why}`, `template ${t.id}`], model: "none", summary: r.summary.slice(0, 160) });

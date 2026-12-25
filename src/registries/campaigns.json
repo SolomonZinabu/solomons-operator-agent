@@ -6,16 +6,49 @@
       "kind": "publish_post",
       "active": true,
       "why": "A direct mail reaches one person. Every recorded run spent money on mails and showed a channel revenue of 0; the market's manual says LinkedIn carries the B2B return.",
-      "channels": ["linkedin", "brand_x"],
-      "formats": ["document", "text", "thread"],
+      "channels": [
+        "linkedin",
+        "brand_x"
+      ],
+      "formats": [
+        "document",
+        "text",
+        "thread"
+      ],
       "gap_days": 7,
-      "max_posts": 4,
+      "max_posts": 6,
       "roi_target": 3,
       "templates": [
-        { "id": "what-we-can-prove", "title": "{product}: what we can prove, and what we do not hold", "body": "Every line below has an evidence file you may ask for.\n{evidence}\n{not_held}\nIf your team has a review backlog, write to us, or ask for a short call with the owner." },
-        { "id": "before-you-merge", "title": "What should be true before a change is released?", "body": "Our answer with {product}, each point with its evidence file:\n{evidence}\n{not_held}\nTell us how your team decides today. If it is slow, a short call with the owner costs nothing." },
-        { "id": "ask-for-the-file", "title": "Ask your vendor for the file", "body": "A claim without a file is an opinion. These are ours for {product}:\n{evidence}\n{not_held}\nQuestions are welcome here. We answer what we can show, and say so when we cannot." },
-        { "id": "what-a-pilot-is", "title": "What a pilot of {product} is for", "body": "A pilot answers one question: does this work on your own changes? What you can check while it runs:\n{evidence}\n{not_held}\nAsk for a short call with the owner, or write to us here." }
+        {
+          "id": "what-we-can-prove",
+          "title": "{product}: what we can prove, and what we do not hold",
+          "body": "Every line below has an evidence file you may ask for.\n{evidence}\n{not_held}\nIf your team has a review backlog, write to us, or ask for a short call with the owner."
+        },
+        {
+          "id": "before-you-merge",
+          "title": "What should be true before a change is released?",
+          "body": "Our answer with {product}, each point with its evidence file:\n{evidence}\n{not_held}\nTell us how your team decides today. If it is slow, a short call with the owner costs nothing."
+        },
+        {
+          "id": "ask-for-the-file",
+          "title": "Ask your vendor for the file",
+          "body": "A claim without a file is an opinion. These are ours for {product}:\n{evidence}\n{not_held}\nQuestions are welcome here. We answer what we can show, and say so when we cannot."
+        },
+        {
+          "id": "what-a-pilot-is",
+          "title": "What a pilot of {product} is for",
+          "body": "A pilot answers one question: does this work on your own changes? What you can check while it runs:\n{evidence}\n{not_held}\nAsk for a short call with the owner, or write to us here."
+        },
+        {
+          "id": "who-changed-what",
+          "title": "Could you say today who changed what, and why?",
+          "body": "After an incident that is the first question. What {product} keeps for you:\n{evidence}\n{not_held}\nIf you want to see one of these files, ask here."
+        },
+        {
+          "id": "what-we-refuse",
+          "title": "What we say no to",
+          "body": "We decline work we cannot prove. {not_held}\nWhat we do stand behind with {product}:\n{evidence}\nIf that is what you need, a short call with the owner is the quickest way to find out."
+        }
       ]
     },
     {
@@ -25,7 +58,11 @@
       "why": "Off in the live market: its accounts write to us first, and a cold mail to somebody who is about to opt out cannot be taken back. The simulated market (market/) switches it on.",
       "per_tick": 6,
       "templates": [
-        { "id": "one-line-hello", "title": "Your review backlog", "body": "Hi {person}, we help teams like {company} get finished changes released: {product}. {first_evidence}. Would a short call with the owner be useful? If you would rather not hear from us, one word is enough and we will not write again." }
+        {
+          "id": "one-line-hello",
+          "title": "Your review backlog",
+          "body": "Hi {person}, we help teams like {company} get finished changes released: {product}. {first_evidence}. Would a short call with the owner be useful? If you would rather not hear from us, one word is enough and we will not write again."
+        }
       ]
     }
   ]

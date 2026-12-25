@@ -1,76 +1,69 @@
-# CONTEXT — what the agents see, and what happens when facts change
+# CONTEXT: what each role sees, and where facts live
 
-Run state and long-term memory are separate (the tutorial's core distinction):
-**checkpoints** say where one job stands; the **store** holds facts that other
-conversations need. One thread = one job, with a stable id: `prospect:<id>`,
-`pilot:<id>`.
+No role gets "everything". Each one is built from named facts, read at the
+moment they are needed, and each fact has one place it is read from.
 
-## Context recipes (entries, not code)
+## Per role
 
-Each agent entry in `src/registries/agents.json` fixes what enters its
-context, the size budget, what it may write, and what is kept **out**:
+| Role | Enters | From | Size | May write | Kept out |
+|---|---|---|---|---|---|
+| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages, 3 questions of up to 500 characters | shared facts: price, size rule, approval channel, evidence, names | customers' mails |
+| outreach-drafter | one campaign entry, the evidence catalogue, one research card, who is waiting or quiet | `campaigns.json`, `store` | one template, one card | posts, first contact, follow-ups | every price; the text of customers' mails |
+| conversation-worker | one message, the price in force, the evidence catalogue, this company's call and order | the event, `store` | the message plus about ten facts | replies, bookings, facts about this person | other companies' facts; any number that is not in force |
+| pilot-worker | the approved item, the price in force, the start week the customer named | `approvals`, `store` | one item | orders, order status | the rest of the customer's mail |
+| lead-planner | the goal, every company's stage, waiting notes | `store`, the CRM list | one line per company, 15 notes, 1,900 characters per message | reports, hand-offs | what customers wrote, except the quote in a hand-off |
 
-| Agent | Enters | Kept out |
+The conversation-worker does see the price, and must: customers ask for it.
+What keeps it honest is that there is one reader (`currentPrice` in
+`src/agents/context.ts`) and one sentence for it (`priceLine` in
+`src/agents/replies.ts`). A message that carries orders for the agent is
+answered from a fixed text with no facts in it at all.
+
+## Shared facts have one source
+
+| Fact | Kept as | Read by |
 |---|---|---|
-| lead-planner | goal + measure, pipeline summary | anything from individual prospects |
-| research-worker | market facts, product registry | individual people |
-| outreach-drafter | offer, one research card | prices it may not quote |
-| conversation-worker | offer for the product in question, one prospect's full history, contact and tone rules | prices, discounts, promises beyond the evidence |
-| pilot-worker | signed team's summary, product delivery channel | prices |
+| Pilot price | `business:owner_price/pilot_usd` | `currentPrice`, `priceFor` |
+| Size rule | `business:min_company_size` | `sizeRule` |
+| Approval channel | `business:teamchat_stated`, `business:teamchat_channel` | `teamchatCandidates` |
+| Evidence, and what we do not hold | `business:evidence`, `business:not_held` | `offerFor` |
+| A company's call, order, stage | `work:call/…`, `work:order/…`, `work:stage/…` | `stageOf`, the handlers |
 
-The kept-out column is the real defense: the conversation-worker cannot quote
-a price the registry doesn't hold, because prices never enter its context.
+A page never overwrites the owner's own word: pages go stale, the owner's last
+message does not. Two different prices in one text count as no price.
 
-## What gets pinned, and what unpins it
+## When a fact changes
 
-A conversation pins the facts it drafted from (registry price, the prospect's
-history) into its checkpoint form. That's fast — and dangerous if a shared
-fact changes underneath it. The Week 3 interim's s1 failure was exactly this:
-a price change that never reached the contexts that had pinned the old price.
+The interim scenario s1 was a price that changed while conversations still held
+the old one. Here `owner.changed`, or the owner's words in the chat, does five
+things in one step: record the fact, clear every checkpoint, update the CRM's
+policy, tell everybody who was quoted the old price, and ask again for approvals
+that were asked at the old price. Texts waiting to be sent get the new number at
+the moment they leave (`atPrice`).
 
-So `owner.changed` does two things, in code
-(`src/agents/dispatch.ts`, case `owner.changed`):
+## Memory
 
-1. Records the change as a business fact (e.g.
-   `business:products/delivery-harness/price`, newest entry wins, older kept
-   in history).
-2. **Unpins every checkpoint** — each thread's form is cleared, so the next
-   build re-reads all facts from their sources, not from stale pins.
+Three scopes: **prospect** (one person), **work** (calls, orders, spend, what we
+owe), **business** (goal, price, rules, evidence, opt-outs).
 
-Tested: `tests/market.test.ts` test 6 — after an owner price change, the next
-reply quotes the new number and the audit trail shows the invalidation.
+- **Entry:** key, value, source event, time.
+- **Replacing:** a newer fact marks the older one replaced and keeps it, so the
+  record shows what we believed and when.
+- **Bookkeeping** (a clock, a counter) is overwritten. Its history is evidence
+  of nothing.
+- **Forgetting:** an opt-out erases the person's values, older versions
+  included. That something was there, and when it went, stays. The opt-out
+  itself stays for good, or we would write to them again. The trace keeps what
+  was delivered, because it is the audit record.
+- **Between runs:** another run is another market. The old state is moved to
+  `runs/<id>/`; only the approval channel that worked comes along.
 
-## Compaction keeps commitments
+`memory/sim-week-1.json` to `sim-week-4.json` show the memory at the end of each
+simulated week, the other files at the end of each live run.
 
-A conversation window is disposable here by design: when one is compacted —
-summarized, truncated, or lost to a crash — nothing the business promised can
-disappear with it, because **commitments were never stored in the window**:
+## Nothing lives in a conversation window
 
-- A promise lives in the **store** as a fact another conversation can need
-  (a booked call, a quoted price, a prospect's opt-out) — disk, not tokens.
-- A half-finished decision lives in the **approvals queue** with its full
-  evidence draft (`what · evidence · tier · rule · on_yes · on_no`), so the
-  owner approves the *original* wording, not a summary of it.
-- A job's position lives in its **checkpoint form** (stable thread id
-  `prospect:<id>`), and any draft is re-materialized from the registry + rules,
-  never from the transcript.
-- The guarantee compaction cannot break is exactly-once: sends claim an
-  **outbox fixed key** before the irreversible step, so a replay after
-  compaction (or restart) returns the first answer and acts zero times.
-
-The cost model mirrors the memory scopes: the expensive design re-reads a
-growing transcript every step; ours reads bounded, named facts. The tutorial's
-distinction — run state vs long-term memory — is what makes the window safe to
-lose. (Verified: `tests/state.test.ts` crash-resume; `tests/market.test.ts`
-restart-survives-opt-out.)
-
-## Memory scopes (three, per the brief)
-
-- **prospect** — one prospect's history (and it is *forgotten*, marked not
-  deleted, on opt-out: R3).
-- **work** — order and delivery records (`call.updated`, `delivery.updated`).
-- **business** — the run, the goal, prices, owner changes, opt-outs.
-
-Membership test applied throughout: a fact enters the store only if another
-conversation would need it. Everything else stays inside one checkpoint's
-form and dies with the job.
+There is no transcript to compact, so no promise can be lost in one. A promise
+is a row: an open send in the outbox, a question in the approvals queue, a call
+or an order in the store. After a crash those rows are read again
+(`tests/failure-paths.test.ts`).

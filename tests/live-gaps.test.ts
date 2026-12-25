@@ -3,12 +3,14 @@
 // a run.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Approvals } from "../src/state/approvals.js";
 import { Outbox } from "../src/state/outbox.js";
 import { Store } from "../src/state/store.js";
 import { itemIn } from "../src/relay.js";
+import { badSignature } from "../src/webhook.js";
 import { DAY } from "../market/sim/world.js";
 import { gradedMarket } from "./graded-market.js";
 import { PILOT, ok, refuse, world, lands, decided } from "./stub-world.js";
@@ -110,7 +112,7 @@ test("a cancelled call gets a new time; a customer who cancels is asked, not reb
   await m.mail("MW-02", 1);
   const id = [...m.w.bookings.values()][0]!.id;
   await m.deliver("cu", "call.updated", 2, { booking_id: id, status: "cancelled", cancelled_by: "owner" });
-  assert.match(m.to("c1_cto").at(-1)!, /new time with the owner is booked: slot d5-1500/);
+  assert.match(m.to("c1_cto").at(-1)!, /new time with the owner is booked: day 5 at 15:00 \(slot d5-1500\)/);
   assert.equal(m.stage("c1"), "call_booked");
   await m.deliver("cu2", "call.updated", 3, { lead_id: "c1", person_id: "c1_cto", status: "cancelled", cancelled_by: "customer" });
   assert.match(m.to("c1_cto").at(-1)!, /reply with "book a call"/);
@@ -140,11 +142,25 @@ test("a calendar outage: the booking comes later, and then the customer hears th
   assert.equal(m.stage("c1"), "call_booked");
 });
 
-test("events are handled one at a time: a mail and a price change cannot cross", async () => {
-  const order: string[] = [];
-  const w = world(async (name, a) => { if (name === "world_channel_send") { order.push(String((a.payload as { body: string }).body).match(/\d+ USD/)?.[0] ?? "-"); } await new Promise((r) => setTimeout(r, 3)); return undefined; });
-  await Promise.all([w.mail("m1", "p1_cto", "p1", PRICE), w.tools.deliver({ event_id: "oc", kind: "owner.changed", payload: { new_pilot_price_cents: 450000 } }), w.mail("m2", "p3_sec", "p3", PRICE)]);
-  assert.deepEqual(order.filter((x) => x !== "-"), ["4000 USD", "4500 USD", "4500 USD"]);
+test("events are handled one at a time: two colleagues who ask at once get one call, and prices cannot cross", async () => {
+  const slow = async (name: string) => { await new Promise((r) => setTimeout(r, name.startsWith("calendar_") ? 25 : 2)); return name === "calendar_list_slots" ? ok({ slots: ["d9-1000", "d9-1500"] }) : undefined; };
+  const w = world(slow);
+  await Promise.all([w.mail("m1", "c1_cto", "c1", "Can we book a call?"), w.mail("m2", "c1_staff_eng", "c1", "Can we book a call?")]);
+  assert.equal(w.calls.filter((c) => c.name === "calendar_book_call").length, 1);
+  await Promise.all([w.mail("m3", "p1_cto", "p1", PRICE), w.tools.deliver({ event_id: "oc", kind: "owner.changed", payload: { new_pilot_price_cents: 450000 } }), w.mail("m4", "p3_sec", "p3", PRICE)]);
+  assert.deepEqual(bodies(w).map((b) => /\d+ USD/.exec(b)?.[0]).filter(Boolean), ["4000 USD", "4500 USD", "4500 USD"]);
+});
+
+test("forgetting erases the words, older versions too, and only that person's", async () => {
+  const w = world(() => undefined);
+  await w.mail("m1", "c4_head_product", "c4", "Our secret project is called Bluebird. What does a pilot cost?");
+  await w.mail("m2", "c4_head_product", "c4", "Bluebird again: any news on the price?");
+  await w.mail("m3", "c4_engineer", "c4", "Is Kestrel covered? What does a pilot cost?");
+  await w.mail("m4", "c4_head_product", "c4", "Please opt me out permanently.");
+  const kept = readFileSync(join(w.dir, "store.json"), "utf8");
+  assert.doesNotMatch(kept, /bluebird/i);
+  assert.match(kept, /Kestrel/);
+  assert.ok(new Store(w.dir).get("business:opt_out/c4_head_product"));
 });
 
 test("everything delivered is on record, and no token is", async () => {
@@ -176,4 +192,16 @@ test("the relay's poll: an item is an item, whatever wraps it", () => {
   assert.deepEqual(itemIn({ item: { message_id: "m", kind: "call" } }), { message_id: "m", kind: "call" });
   assert.deepEqual(itemIn({ message_id: "m" }), { message_id: "m" });
   for (const empty of [{ item: null }, { empty: true }, null, undefined, "timeout", {}]) assert.equal(itemIn(empty), null);
+});
+
+test("a public endpoint takes signed calls only: right key, fresh, untouched", () => {
+  const secret = `whsec_${Buffer.from("a test secret, thirty-two bytes!").toString("base64")}`, now = 1_800_000_000_000, body = '{"method":"ping"}';
+  const sign = (id: string, ts: string, text: string) => createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(`${id}.${ts}.${text}`).digest("base64");
+  const ts = String(now / 1000);
+  const headers = { "webhook-id": "w1", "webhook-timestamp": ts, "webhook-signature": `v1,AAAA v1,${sign("w1", ts, body)}` };
+  assert.equal(badSignature(secret, headers, body, now), null);
+  assert.match(badSignature(secret, headers, `${body} `, now) ?? "", /does not match/);
+  assert.match(badSignature(secret, headers, body, now + 301_000) ?? "", /5 minutes/);
+  assert.match(badSignature(secret, { ...headers, "webhook-timestamp": "soon" }, body, now) ?? "", /5 minutes/);
+  assert.match(badSignature(secret, {}, body, now) ?? "", /unsigned/);
 });

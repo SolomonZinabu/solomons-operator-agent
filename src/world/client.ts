@@ -17,6 +17,11 @@ export class WorldRefused extends Error {}
 export class WorldBlocked extends WorldRefused {}
 const FINAL = /opt(?:ed)?[_ -]?out|violation|blocked|forbidden|not_allowed|unsubscribed|unknown_(?:person|recipient)/i;
 
+/** The service is down, or did not answer in time: nothing is wrong with what
+ *  we asked. Six events during one calendar outage used to use up all six tries
+ *  of a booking (found by the simulated market), so these do not count. */
+export const isOutage = (e: unknown): boolean => !(e instanceof WorldBlocked) && /service_unavailable|unavailable|outage|timeout|timed out|aborted|fetch failed|socket|ECONN|HTTP 5\d\d/i.test(String(e));
+
 export class WorldClient {
   /** The kill switch, at the last door: stop() sets it, and from then on not
    *  even a handler already half-way through can reach the world. */
@@ -135,7 +140,7 @@ export class WorldClient {
       const parsed = (text ? safeJson(text) : env) as WorldResult;
       onTry?.(ch, JSON.stringify(parsed).slice(0, 220));
       const err = parsed?.data && typeof parsed.data === "object" ? (parsed.data as { response?: { error?: string } }).response?.error : undefined;
-      if (err !== "channel_unknown") { remember(ch); return parsed as WorldResult; }
+      if (err !== "channel_unknown") { if (!err) remember(ch); return parsed as WorldResult; }   // "service_unavailable" says nothing about the name
       last = parsed as WorldResult;
     }
     return last;

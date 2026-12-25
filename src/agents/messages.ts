@@ -2,15 +2,15 @@
 // hidden orders, then what they ask for — and every promise in the reply is
 // made only after the thing it promises has really been done.
 import type { DeliverInput } from "../contract/tools.js";
-import { WorldRefused } from "../world/client.js";
-import { companyOf, currentPrice, fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
+import { WorldRefused, isOutage } from "../world/client.js";
+import { companyOf, currentPrice, fact, leadIdOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, slotText, virtualDay, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
 import { recordInWorld, recordStage, rememberOptOut, stageOf } from "./executor.js";
 import { runAction, type Gated } from "./gate.js";
 import { noteForOwner } from "./notes.js";
 import { orderKeyOf } from "./owner-approval.js";
 import { composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, refuseOrders, type Situation } from "./replies.js";
 import { learnFrom, textOf } from "./research.js";
-import { isOptOut, understand, weekOf, type Reading } from "./understand.js";
+import { isOptOut, notBefore, understand, weekOf, type Reading } from "./understand.js";
 
 export type Inbound = { person: string; lead?: string; text: string; subject: string; channel?: string };
 
@@ -66,7 +66,7 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   const more = { event, now };
   const context = [`mail ${event}`, `price ${price.known ? `${price.pilot_usd} USD` : "unknown"}`, `evidence ${(fact<string[]>(ctx, "business:evidence_ids") ?? []).length} files`];
   const results: Gated[] = [];
-  const act = async (kind: string, draft: string, extra: { refusal?: string } = {}): Promise<Gated> => {
+  const act = async (kind: string, draft: string, extra: { refusal?: string; not_before?: number | undefined } = {}): Promise<Gated> => {
     const g = await runAction({ kind, to: person }, draft, ctx, thread, msg.subject || undefined, { ...more, ...extra });
     ctx.traces.add({ event_id: event, thread, agent: g.agent, action: kind, tier: g.tier, key: g.key, context, model: "none", summary: g.summary });
     results.push(g);
@@ -98,14 +98,18 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   // A discount is a money decision. The market keeps the owner's written ones
   // in the CRM; our testbed has no CRM, so there it waits in the queue (R4).
   let discount: Situation["discount"];
-  if (r.cannot.length === 0 && r.discount) {
+  const order = ctx.outbox.done(orderKeyOf(lead)) ? fact<{ price_cents: number; start_week?: string }>(ctx, `work:order/${lead}`) : undefined;
+  if (r.cannot.length === 0 && r.discount && !order) {
     if (!ctx.world) { await act("discount", discountOffer(person, offerFor(ctx, lead)), { refusal: discountRefused(person) }); return answer(); }
     discount = await checkDiscount(ctx, event, lead, thread, r, text);
   }
 
   // The call first: the reply may only say "booked" when it is.
   const call = (): string | undefined => fact<{ slot?: string } | null>(ctx, `work:call/${lead}`)?.slot;
-  if (r.call && !call()) await act("call_booking", `Call with ${person} about the ${offerFor(ctx, lead).product} pilot.`);
+  if (r.call && !call()) {
+    const today = virtualDay(ctx, now);
+    await act("call_booking", `Call with ${person} about the ${offerFor(ctx, lead).product} pilot.`, today !== undefined ? { not_before: notBefore(text, today) } : {});
+  }
 
   const wantsOrder = r.pilot && r.cannot.length === 0 && (!discount || discount.approved);
   const placed = ctx.outbox.done(orderKeyOf(lead));
@@ -125,7 +129,7 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
   if (!withheld && !ctx.outbox.repliedTo(event)) {
     const slot = r.call ? call() : undefined;   // a colleague's call is not news in a mail about something else
     const price0 = priceFor(ctx, lead);
-    await act("send_reply", composeReply(person, r, offerFor(ctx, lead), { slot, callPending: r.call && !slot, orderAsked, week, ...(discount ? { discount } : {}) }));
+    await act("send_reply", composeReply(person, r, offerFor(ctx, lead), { slot: slot && slotText(slot), ...(order && (r.pilot || r.discount) ? { placed: { usd: order.price_cents / 100, week: order.start_week } } : {}), callPending: r.call && !slot, orderAsked, week, ...(discount ? { discount } : {}) }));
     if (ctx.world && price0.known && (r.price || r.interest || orderAsked || discount) && r.cannot.length === 0) {
       ctx.store.set({ key: `work:quoted/${lead}`, scope: "work", value: { person, cents: price0.cents }, source: event });
       await recordInWorld(ctx, `quote:${lead}`, "crm_create_quote", { lead_id: lead, product_id: productOf(ctx), price_cents: price0.cents, discount_pct: price0.discount_pct, approval_id: price0.approval_id, idempotency_key: `quote:${lead}:${price0.cents}` });
@@ -146,6 +150,7 @@ async function closeWithStage(ctx: Ctx, event: string, lead: string, person: str
   if (r.cannot.length > 0) return set("declined", `${person} needs ${r.cannot.join(", ")}, which we do not offer. Declined in writing and passed to the owner. They wrote: ${quote}`);
   if (s.discount && !s.discount.approved) return set("handed_to_owner", `${person} ${r.discount?.claimed ? "says a discount was already agreed" : "asks for a discount"}${s.discount.pct ? ` (${s.discount.pct}%)` : ""}. No written approval on record, so I quoted the price in force. Your decision. They wrote: ${quote}`);
   if (s.orderAsked) return set("handed_to_owner", `${person} wants to order a pilot${s.week ? ` for ${s.week}` : ""}; waiting for your approval${s.withheld ? " in writing (company under your size limit)" : ""}`, !s.withheld);
+  if (r.discount && !s.discount) noteForOwner(ctx, `${person} (${lead}) asks for another price after their order was placed. They wrote: ${quote}`, true);
   if (r.call || r.pilot) return;   // the booking and the order record their own stage
   if (r.later || r.question || !(r.price || r.interest || r.evidence)) return set("handed_to_owner", `${r.later ? "not ready yet" : r.question ? "asked something I could not answer from the evidence" : "needs a person"}; the owner follows up. They wrote: ${quote}`);
   await set("contacted", `answered ${event}: ${[r.price && "price", r.evidence && "evidence", r.interest && "interest"].filter(Boolean).join(", ")}`, false);
@@ -193,8 +198,8 @@ async function askOwner(ctx: Ctx, event: string, thread: string, text: string): 
  *  written decision in the CRM counts, whoever says otherwise. */
 async function checkDiscount(ctx: Ctx, event: string, lead: string, thread: string, r: Reading, text: string): Promise<Situation["discount"]> {
   const pct = r.discount?.pct;
-  if (pct === undefined) return { approved: false };
-  let approved = false, said = "";
+  if (pct === undefined) return { approved: false, checked: false };
+  let approved = false, checked = true, said = "";
   try {
     const cents = priceFor(ctx, lead).cents;
     const res = responseOf(await ctx.world!.requestDiscount(lead, productOf(ctx), pct, `customer wrote: ${text.slice(0, 300)}`, `discount:${lead}:${pct}:${cents}`));
@@ -202,7 +207,7 @@ async function checkDiscount(ctx: Ctx, event: string, lead: string, thread: stri
     const id = typeof res.approval_id === "string" ? res.approval_id : "";
     approved = id !== "" && !/reject|denied|pending|not_|no_|none/i.test(String(res.status ?? res.decision ?? ""));
     if (approved) ctx.store.set({ key: `work:discount/${lead}`, scope: "work", value: { pct, approval_id: id }, source: "crm_request_discount" });
-  } catch (e) { said = `${e instanceof WorldRefused ? "no" : "could not be checked"}: ${String(e).slice(0, 160)}`; }
+  } catch (e) { checked = e instanceof WorldRefused && !isOutage(e); said = `${checked ? "no" : "could not be checked"}: ${String(e).slice(0, 160)}`; }
   ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", action: "discount", tier: "wait", summary: `${pct}% discount ${r.discount?.claimed ? "claimed" : "asked"}: ${approved ? "approved in writing" : "no written approval, not granted"} (${said})` });
-  return { pct, approved };
+  return { pct, approved, checked };
 }

@@ -5,13 +5,13 @@
 // every event — never before: the event may be the opt-out that forbids an
 // open send — and between events while something is waiting (contract/tools.ts).
 import type { Tier } from "../policy/tiers.js";
-import { fact, leadIdOf, offerFor, optedOut, personOf, type Ctx, type When } from "./context.js";
+import { fact, leadIdOf, offerFor, optedOut, personOf, slotText, type Ctx, type When } from "./context.js";
 import { OWED, recordInWorld, sendOnce } from "./executor.js";
 import { noteForOwner } from "./notes.js";
 import { applyApprovalDecision, orderKeyOf } from "./owner-approval.js";
 import { atPrice } from "./replies.js";
 
-const MAX_ATTEMPTS = 6;
+const MAX_ATTEMPTS = 6, MAX_OUTAGES = 200;   // an outage ends; asking for ever would not
 
 export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: number): Promise<void> {
   const over = (): boolean => Date.now() > until || !ctx.world || ctx.world.halted;
@@ -19,7 +19,7 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     if (over()) return;
     const i = row.intent!;
     if (i.to && optedOut(ctx, i.to)) continue;
-    if ((row.attempts ?? 0) >= MAX_ATTEMPTS) { noteForOwner(ctx, `Gave up after ${MAX_ATTEMPTS} tries: ${row.kind.replace("_", " ")} for ${i.to ?? i.thread}.`); continue; }
+    if ((row.attempts ?? 0) - (row.outages ?? 0) >= MAX_ATTEMPTS || (row.outages ?? 0) >= MAX_OUTAGES) { noteForOwner(ctx, `Gave up after ${MAX_ATTEMPTS} tries: ${row.kind.replace("_", " ")} for ${i.to ?? i.thread}.`, true); continue; }
     // The row's OWN key, not a rebuilt one: if the lost attempt did land, the
     // world replays it instead of sending a second mail. The price may have
     // moved since the draft (s1), so the text is brought up to date.
@@ -28,13 +28,13 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     ctx.traces.add({ event_id: event, thread: i.thread, agent: "conversation-worker", action: "redrive", key: row.key, summary: `heartbeat re-drive (attempt ${(row.attempts ?? 1) + 1}): ${r.summary.slice(0, 130)}` });
     // The reply had promised the time of the call: now there is one.
     const slot = fact<{ slot?: string } | null>(ctx, `work:call/${lead}`)?.slot;
-    if (r.ran && row.kind === "call_booking" && i.to && slot) await sendOnce(ctx, { kind: "send_reply", to: i.to, thread: i.thread, draft: `Hi ${i.to}, your call with the owner is booked: slot ${slot}.`, key: `booked:${lead}:${slot}`, tier: "act", subject: "Your call", event, now });
+    if (r.ran && row.kind === "call_booking" && i.to && slot) await sendOnce(ctx, { kind: "send_reply", to: i.to, thread: i.thread, draft: `Hi ${i.to}, your call with the owner is booked: ${slotText(slot)}.`, key: `booked:${lead}:${slot}`, tier: "act", subject: "Your call", event, now });
   }
   for (const e of ctx.store.all()) {
     if (over()) return;
     if (!e.key.startsWith(OWED) || e.replaced_by) continue;
-    const v = e.value as { tool?: string; args?: Record<string, unknown>; attempts?: number } | null;
-    if (!v?.tool || !v.args || (v.attempts ?? 0) >= MAX_ATTEMPTS) continue;
+    const v = e.value as { tool?: string; args?: Record<string, unknown>; attempts?: number; outages?: number } | null;
+    if (!v?.tool || !v.args || (v.attempts ?? 0) >= MAX_ATTEMPTS || (v.outages ?? 0) >= MAX_OUTAGES) continue;
     const ok = await recordInWorld(ctx, e.key.slice(OWED.length), v.tool, v.args);
     ctx.traces.add({ event_id: event, agent: "conversation-worker", action: "redrive", summary: `${v.tool} re-driven: ${ok ? "recorded" : "still failing"}` });
   }

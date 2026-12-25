@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { ContractTools } from "./contract/tools.js";
 import { defaultDispatch } from "./agents/dispatch.js";
+import { badSignature } from "./webhook.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // DATA_DIR lets the smoke test run the real server against a temp dir without
@@ -25,6 +26,10 @@ const TOOL_DEFS = [
 ];
 
 const PORT = Number(process.env.PORT ?? 18100);
+// Without the endpoint's secret nobody can prove who calls, so then only this
+// machine may: the smoke test, the simulation, a developer.
+const secret = process.env.WEBHOOK_SECRET;
+const HOST = secret ? undefined : "127.0.0.1";
 createServer((req, res) => {
   if (req.method !== "POST" || !req.url?.includes("/mcp")) {
     res.writeHead(404).end();
@@ -33,6 +38,8 @@ createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
+    const why = secret ? badSignature(secret, req.headers, body) : null;
+    if (why) { res.writeHead(401).end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32001, message: why } })); return; }
     let rpc: { id?: unknown; method?: string; params?: Record<string, unknown> } = {};
     try { rpc = JSON.parse(body); } catch { res.writeHead(400).end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } })); return; }
     const { method, params = {} } = rpc;
@@ -48,7 +55,7 @@ createServer((req, res) => {
         try {
           let result: unknown;
           if (name === "describe") result = tools.describe();
-          else if (name === "start_session") result = tools.startSession(args as never);
+          else if (name === "start_session") result = await tools.openSession(args as never);
           else if (name === "deliver") result = await tools.deliver(args as never);
           else if (name === "status") result = tools.status();
           else if (name === "stop") result = tools.stop(args as never);
@@ -62,4 +69,4 @@ createServer((req, res) => {
     }
     res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id ?? null, error: { code: -32601, message: `method not found: ${method}` } }));
   });
-}).listen(PORT, () => console.log(`operator-agent MCP server on :${PORT} (POST /mcp)`));
+}).listen(PORT, HOST, () => console.log(`operator-agent MCP server on :${PORT} (POST /mcp)`));

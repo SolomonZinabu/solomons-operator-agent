@@ -43,6 +43,7 @@ export class SimWorld {
   readonly sent: { to: string; body: string; subject: string; channel: string; at: number; evidence: string[] }[] = [];
   readonly posts: { channel: string; title: string; body: string; at: number }[] = [];
   readonly team: { channel: string; text: string }[] = [];
+  readonly heard: { at: number; who: string; text: string }[] = [];   // filled by the runner
   readonly orders = new Map<string, Args & { at: number; status: string }>();
   readonly bookings = new Map<string, { lead: string; attendees: string; id: string }>();
   readonly stages = new Map<string, { stage: string; reason: string }>();

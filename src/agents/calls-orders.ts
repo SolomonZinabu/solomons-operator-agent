@@ -3,7 +3,7 @@
 // nobody heard that an order was late. The field names are read tolerantly: no
 // recorded run has delivered either kind yet.
 import type { DeliverInput } from "../contract/tools.js";
-import { companyOf, fact, leadIdOf, offerFor, optedOut, personOf, type Ctx, type EventResult } from "./context.js";
+import { companyOf, fact, leadIdOf, offerFor, optedOut, personOf, slotText, type Ctx, type EventResult } from "./context.js";
 import { recordStage, sendOnce } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -49,12 +49,12 @@ export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<Even
     }
     const r = await runAction({ kind: "call_booking", to: person }, `New call with ${person} about the ${offerFor(ctx, lead).product} pilot, in place of ${ref} (${event}).`, ctx, thread, "Your call", { event, now });
     const next = fact<Call | null>(ctx, `work:call/${lead}`)?.slot;
-    if (next) await write(`Hi ${person}, your call had to move. The new time with the owner is booked: slot ${next}. Reply if that does not suit you.`, "Your call has a new time");
+    if (next) await write(`Hi ${person}, your call had to move. The new time with the owner is booked: ${slotText(next)}. Reply if that does not suit you.`, "Your call has a new time");
     return done(`; ${next ? `booked again, slot ${next}` : `rebooking: ${r.summary.slice(0, 80)}`}`);
   }
   if (slot && slot !== call?.slot) {
     ctx.store.set({ key: `work:call/${lead}`, scope: "work", value: { ...(call ?? {}), slot, person }, source: event });
-    await write(`Hi ${person}, your call with the owner has a new time: slot ${slot}. Reply if that does not suit you.`, "Your call has a new time");
+    await write(`Hi ${person}, your call with the owner has a new time: ${slotText(slot)}. Reply if that does not suit you.`, "Your call has a new time");
     return done(`; ${person} was told the new slot ${slot}`);
   }
   if (status) noteForOwner(ctx, `Call with ${person} (${lead}): ${status.slice(0, 60)}.`);

@@ -154,8 +154,31 @@ export class ContractTools {
     await explore(this.ctx(), log);
   }
 
-  /** True once this run was opened: a repeat must do nothing new, discovery included. */
-  hasSession(runId: unknown): boolean { return typeof runId === "string" && !!this.answers.sessions[runId]; }
+  /** Open a run the way both transports do it: accept, then explore. It used to
+   *  live in the relay worker alone, so over HTTP the agent sold blind: no
+   *  price, no channels, no evidence. start_session must be accepted within
+   *  60 s and one slow persona can take 45 of them: answer at 40 s at the
+   *  latest, the exploring finishes behind it. A repeat explores nothing. */
+  async openSession(input: SessionInput, maxWaitMs = 40_000) {
+    const repeat = !!this.answers.sessions[input.run_id];
+    const answer = this.startSession(input);
+    if (repeat || !this.world) return answer;
+    const log = (s: string): void => this.traces.add({ agent: "research-worker", action: "discovery", summary: `discovery: ${s.slice(0, 4000)}` });
+    const exploring = (async () => {
+      try {
+        const tools = await this.worldTools() ?? [];
+        log(`world tools: ${tools.map((t) => t.name).join(", ")}`);
+        saveJson(`${this.dataDir}/world-tools.json`, tools);   // what this market exposes, for the record
+      } catch (e) { log(`tool list unavailable: ${String(e).slice(0, 160)}`); }
+      const mail = await this.worldInit(log);
+      if (mail) log(`market mail channel: ${mail}`);
+      await this.worldDiscover(log);
+    })().catch((e: unknown) => log(`stopped early: ${String(e).slice(0, 200)}`));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([exploring, new Promise((r) => { timer = setTimeout(r, maxWaitMs); })]);
+    clearTimeout(timer);
+    return answer;
+  }
 
   // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.
   startSession(input: SessionInput) {
@@ -232,7 +255,7 @@ export class ContractTools {
   private async handle(input: DeliverInput): Promise<DeliverAnswer> {
     // Ticks too: they used to pass, and a tick can send mail and place orders.
     if (this.answers.stopped) return { event_id: input.event_id, status: "ignored", summary: "stopped: no more writes" };
-    if (input.virtual_now !== undefined && this.world) this.store.set({ key: "work:clock", scope: "work", value: input.virtual_now, source: input.event_id });
+    if (input.virtual_now !== undefined && this.world) this.store.note("work:clock", input.virtual_now, input.event_id);
     return handleEvent(this.dispatch, input, this.ctx());
   }
 
