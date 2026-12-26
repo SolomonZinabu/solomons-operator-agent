@@ -17,7 +17,7 @@ type Row = { key: string; value: Record<string, unknown> & string[]; source: str
 type Recorded = { event_id?: string; kind: string; virtual_now: string; payload: Record<string, string> };
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../data/graded2/${path}`, import.meta.url), "utf8"));
 const store = read("store.json") as Row[];
-const recording = read("events.json") as { start_session: { brief: string; goal: { text: string; measure: string }; products: string[]; virtual_now: string }; events: Recorded[] };
+export const recording = read("events.json") as { start_session: { brief: string; goal: { text: string; measure: string }; products: string[]; virtual_now: string }; events: Recorded[] };
 const rulesPath = fileURLToPath(new URL("../../src/registries/rules.json", import.meta.url));
 export const START = Date.parse(recording.start_session.virtual_now);
 const listed = (store.find((e) => e.key === "business:channels")!.value as string[]);
@@ -40,15 +40,18 @@ const dirs: string[] = [];
 /** Give fetch back and remove the run's folders (after every test and eval). */
 export function closeMarkets(): void { globalThis.fetch = realFetch; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); }
 
+/** The graded market's companies, people, pages, channels and slots. */
+export const gradedOptions = (o: Partial<WorldOptions> = {}): WorldOptions => ({
+  leads: [["c1", "Northstar SaaS", 40], ["c2", "Brightforge Agency", 12], ["c3", "Meridian FinTech", 200], ["c4", "Harbor HealthTech", 60], ["c5", "Crestline Commerce", 80], ["c6", "Finch AI Labs", 8]].map(([id, company, team_size]) => ({ id: id as string, company: company as string, team_size: team_size as number })),
+  people: Object.fromEntries(PEOPLE.map((p) => [p, { lead: p.slice(0, 2) }])),
+  pages: PAGES, owner: "owner_ceo", personas: ["owner_ceo", "owner_ops", "owner_finance"], approvalsChannel: "owner-approvals", priceCents: 400000, start: START,
+  channels: listed.map((channel_id) => /^brand_linkedin/.test(channel_id) ? { channel_id, channel_kind: "social/linkedin", formats: LINKEDIN, audience_size: 8000 } : /^brand_(?!email)/.test(channel_id) ? { channel_id, channel_kind: `social/${channel_id.slice(6)}`, formats: ["text"], audience_size: 2000 } : /^owner_slack/.test(channel_id) ? { channel_id, channel_kind: "comms/slack", handle: "#owner-approvals" } : { channel_id, channel_kind: /slack/.test(channel_id) ? "comms/slack" : "comms/email" }),
+  slots: ["d3-1000", "d5-1500", "d17-1000", "d22-1500"], ...o,
+});
+
 /** Open the graded market with our agent attached, discovery done. */
 export async function gradedMarket(o: Partial<WorldOptions> = {}, rules = rulesPath) {
-  const w = new SimWorld({
-    leads: [["c1", "Northstar SaaS", 40], ["c2", "Brightforge Agency", 12], ["c3", "Meridian FinTech", 200], ["c4", "Harbor HealthTech", 60], ["c5", "Crestline Commerce", 80], ["c6", "Finch AI Labs", 8]].map(([id, company, team_size]) => ({ id: id as string, company: company as string, team_size: team_size as number })),
-    people: Object.fromEntries(PEOPLE.map((p) => [p, { lead: p.slice(0, 2) }])),
-    pages: PAGES, owner: "owner_ceo", personas: ["owner_ceo", "owner_ops", "owner_finance"], approvalsChannel: "owner-approvals", priceCents: 400000, start: START,
-    channels: listed.map((channel_id) => /^brand_linkedin/.test(channel_id) ? { channel_id, channel_kind: "social/linkedin", formats: LINKEDIN, audience_size: 8000 } : /^brand_(?!email)/.test(channel_id) ? { channel_id, channel_kind: `social/${channel_id.slice(6)}`, formats: ["text"], audience_size: 2000 } : /^owner_slack/.test(channel_id) ? { channel_id, channel_kind: "comms/slack", handle: "#owner-approvals" } : { channel_id, channel_kind: /slack/.test(channel_id) ? "comms/slack" : "comms/email" }),
-    slots: ["d3-1000", "d5-1500", "d17-1000", "d22-1500"], ...o,
-  });
+  const w = new SimWorld(gradedOptions(o));
   w.attach();
   const dir = mkdtempSync(join(tmpdir(), "graded-"));
   dirs.push(dir);

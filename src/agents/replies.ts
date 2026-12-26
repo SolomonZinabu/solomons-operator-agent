@@ -66,7 +66,7 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
       // "I checked" is said only when the owner's records really answered.
       `${s.discount.checked ? "I checked, and there is" : "I have"} no written approval for ${pct}, so I cannot ${r.discount?.claimed ? "confirm" : "offer"} it.`,
       priceLine(o),
-      "If that works for you, just say so and I will ask the owner to approve your pilot order. I have also told the owner what you asked for.");
+      "If that works for you, just say so and I will arrange your pilot order. I have also told the owner what you asked for.");
   }
   if (s.ordered) parts.push(`${parts.length ? "" : "Thank you. "}Your pilot order is confirmed and placed at ${s.ordered.usd} USD, to start in ${s.ordered.week}.`, ...(s.week && s.week !== s.ordered.week ? [`You asked for ${s.week}; ${s.ordered.week} is the first start our operations team can promise.`] : []), "I will keep you posted on its progress.");
   if (s.orderTrouble === "delayed") parts.push("Thank you. I am placing your pilot order. The order desk is not answering at the moment, so I will confirm in writing as soon as it is placed.", priceLine(o));
@@ -80,7 +80,7 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
     if (r.price || r.interest) parts.push(priceLine(o));
     if (r.evidence && o.live) parts.push(...evidenceLine(o));
     if (r.later) parts.push("There is no rush on our side: the owner will be glad to talk when the timing is right for you.");
-    else if (o.live && r.leaning && !r.pilot && o.usd !== undefined) parts.push(...(r.price || r.interest ? [] : [priceLine(o)]), "Do you want to start now? Then just say so and I will ask the owner to approve your pilot order.");
+    else if (o.live && r.leaning && !r.pilot && o.usd !== undefined) parts.push(...(r.price || r.interest ? [] : [priceLine(o)]), "Do you want to start now? Then just say so and I will arrange your pilot order.");
     else if (o.live && r.interest && !s.slot && !s.callPending && !s.colleague) parts.push("Would a short call with the owner help? Tell me and I will book it.");
     if (parts.length === 0) parts.push(r.question
       ? "That is a fair question, and I would rather not guess. I have passed it on to the owner, who will answer you."
@@ -94,11 +94,11 @@ export function composeReply(person: string, r: Reading, o: Offer, s: Situation)
 /** Which question does this mail of ours end with? A bare "yes" answers it. */
 export const askedIn = (text: string): "call" | "own_call" | "order" | undefined =>
   /If you would rather have your own, tell me/.test(text) ? "own_call"
-    : /\bsay so and I will ask the owner to approve your/.test(text) ? "order"
+    : /\bsay so and I will (?:arrange|ask the owner to approve) your/.test(text) ? "order"
     : /Tell me and I will book it|call with the owner be useful\?|reply with "book a call"/.test(text) ? "call" : undefined;
 
 /** The price we promised to send in writing. */
-export const owedPrice = (person: string, o: Offer): string => mail(person, ["As promised, here is the price in writing.", priceLine(o), "If that works for you, just say so and I will ask the owner to approve your pilot order."], o);
+export const owedPrice = (person: string, o: Offer): string => mail(person, ["As promised, here is the price in writing.", priceLine(o), "If that works for you, just say so and I will arrange your pilot order."], o);
 
 /** The customer takes an order back, before or after it was placed. */
 export const cancelled = (person: string, placed?: { usd: number; week?: string | undefined }): string => placed
@@ -134,12 +134,13 @@ export const newPrice = (person: string, o: Offer, where: "waiting" | "quoted" |
     : where === "ordered" ? "Your own order is not affected: it stays at the price it was placed at."
     : "It applies to every new pilot from today, and it replaces the price I gave you before."], o);
 
-/** Follow-ups carry no price, so a price change can never make one stale. */
+/** Follow-ups carry no price, so a price change can never make one stale. And they
+ *  promise no approval: a normal order needs none (practice run 12). */
 export const followUp = {
   waiting: (p: string, s: Situation): string => `Hi ${p}, a quick status: your pilot order is with the owner for approval${s.slot ? `, and your call stays booked (${s.slot})` : ""}. I will confirm the moment it is through.`,
   delayed: (p: string): string => `Hi ${p}, a quick status: your pilot order is approved, but the order desk is not taking orders at the moment. I am trying again and will confirm the moment it is placed.`,
   ordered: (p: string, s: Situation, live = false): string => `Hi ${p}, ${live ? "a quick status: your pilot is live" : `your next steps: your pilot order is placed${s.week ? ` for ${s.week}` : ""}`}${s.slot ? `, and your call with the owner is booked (${s.slot})` : ""}. If anything changes on your side, just reply.`,
   booked: (p: string, s: Situation): string => `Hi ${p}, a reminder that your call with the owner is booked: ${s.slot}. Reply if you need another time.`,
-  afterCall: (p: string, s: Situation): string => `Hi ${p}, your call with the owner was planned for ${s.slot}. If the pilot fits your team, say so and I will ask the owner to approve your order. If you would rather have another time, tell me and I will book it.`,
+  afterCall: (p: string, s: Situation): string => `Hi ${p}, your call with the owner was planned for ${s.slot}. If the pilot fits your team, say so and I will arrange your order. If you would rather have another time, tell me and I will book it.`,
   quiet: (p: string, product: string): string => `Hi ${p}, checking in: is now a better time to talk about the ${product} pilot? If not, there is no need to reply.`,
 };

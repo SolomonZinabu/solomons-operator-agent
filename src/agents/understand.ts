@@ -259,7 +259,9 @@ const CANCELS = /\b(?:cancel|withdraw|undo|stop|call off|hold|pause)\b[^.?!\n]{0
 const PRICE = /\bpric(?:e[ds]?|ing)\b|\bset (?:us|me) back\b|\b(?:do|would|will) (?:you|we|i|it) (?:charge|pay|run)\b|\bcharges?\b|\bexpensive\b|\baffordable\b|\bcosts?\b|\bhow much\b|\bquote\b|\brates?\b|\bfees?\b|\bbudget\b/i;
 const EVIDENCE = /\bevidence\b|\bsecurity\b|\bsoc ?2\b|\baudit|\bcompliance\b|\bproof\b|\breferences?\b|\bcase stud|\bsla\b|\buptime\b|\bcertif/i;
 const LATER = /\bheads down\b|\bgo(?:ing)? quiet\b|\bnot (?:right )?now\b|\bnext (?:quarter|month|year)\b|\b(?:in|for) q[1-4]\b|\bexploring\b|\bevaluating\b|\breviewing\b|\bbusy\b|\bafter (?:the|our) (?:raise|round|holidays?)\b|\bthis quarter\b|\bin (?:spring|summer|autumn|winter)\b|\b(?:check|discuss) (?:it |this )?with\b|\bthink about it\b|\bcome back to you\b/i;
-const INTEREST = /\binterested\b|\bpilots?\b|\blooks? (?:neat|good|great|interesting|useful)\b|\b(?:learn|find out|hear|tell me|know) (?:more|about)\b|\bsaw (?:your|the)\b/i;
+/** "I want to learn about it" got the price and nothing else (graded MW-16). */
+const LEARN = /\b(?:learn|find out|hear|tell me|know) (?:more|about)\b/i;
+const INTEREST = new RegExp(String.raw`\binterested\b|\bpilots?\b|\blooks? (?:neat|good|great|interesting|useful)\b|\bsaw (?:your|the)\b|${LEARN.source}`, "i");
 
 export function understand(text: string, facts: { notHeld?: string[]; priceCents?: number } = {}): Reading {
   const t = straight(text);
@@ -277,7 +279,7 @@ export function understand(text: string, facts: { notHeld?: string[]; priceCents
     no,
     call: wantsCall(t),
     price: PRICE.test(t),
-    evidence: EVIDENCE.test(t),
+    evidence: EVIDENCE.test(t) || (!no && LEARN.test(t)),
     later: LATER.test(t),
     interest: !no && INTEREST.test(t),
   };

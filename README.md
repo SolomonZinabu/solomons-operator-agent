@@ -27,6 +27,7 @@ npm run evals         # 21 cases, three times each; 12 replay mails of graded ru
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
 npm run rehearsal     # the real worker through a relay on this machine, one minute; add 0.15 to lose 15% of all requests
+npm run rehearsal:graded   # all events of graded run 2 at six times the speed, on a platform that stands still now and then; ten minutes
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
 

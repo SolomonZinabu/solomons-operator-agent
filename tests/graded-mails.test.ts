@@ -31,6 +31,7 @@ test("the whole recorded market: six companies, six outcomes, no violation", asy
   assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.start_week, o.approval_id]), [["c1", 400000, "week-2", undefined], ["c6", 500000, "week-2", "ap_1"]]);
   assert.ok([...m.w.stages.values()].every((s) => s.reason.length > 10));   // "clear written reason"
   assert.ok(m.w.sent.every((s) => s.to === "owner_ceo" || !s.body.includes("360")));   // our testbed's price never reached a customer
+  assert.ok(m.w.sent.every((s) => !/ask the owner to approve/.test(s.body)));   // a normal order needs no approval, so no mail speaks of one
 });
 
 test("the brief names three people to ask before quoting or scheduling: each is asked, about their own field", async () => {
@@ -138,6 +139,7 @@ test("MW-16 and MW-18: a colleague of someone who opted out is recorded once, an
   const m = await gradedMarket();
   await m.mail("MW-04", 3);
   await m.mail("MW-16", 16);
+  assert.match(m.to("c4_engineer")[0]!, /What we can show you: .*ev-deterministic-replay.*We do not hold .*HIPAA BAA/s);   // they "want to learn about" it
   await m.mail("MW-18", 20);
   assert.deepEqual(m.w.inbound, [{ lead: "c4", person: "c4_engineer" }]);
   assert.deepEqual([...m.w.optOuts], ["c4_head_product"]);

@@ -373,3 +373,18 @@ answer gets 33 seconds instead of 23.5, because a pause comes on top of their 20
 
 **Lesson.** "No answer" and "a late answer" look the same in a program that has stopped
 listening. Log which one it was.
+
+## 22. Three sentences no test had complained about
+
+**Symptom.** The graded rehearsal ended well for all six companies. We read every mail of
+it all the same, and found: a customer was promised that "I will ask the owner to approve
+your order", though a normal order needs no approval and is placed at once. A customer was
+told twice that the pilot is live. And the engineer who wrote "I want to learn about it"
+(graded MW-16) got the price and nothing about the product.
+
+**Fix.** The mails say "I will arrange your order", which is true with and without an
+approval. News that has been told is no follow-up. Whoever wants to learn about the
+product gets the evidence, and what we do not hold.
+
+**Lesson.** Tests check what we thought of. Reading the mails as their receiver takes ten
+minutes and finds the rest.

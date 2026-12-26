@@ -17,7 +17,8 @@
     "evals": "node --import tsx evals/run.mts",
     "export": "node --import tsx scripts/export-evidence.mts",
     "market": "tsx market/sim/run.mts",
-    "rehearsal": "tsx scripts/rehearsal.mts"
+    "rehearsal": "tsx scripts/rehearsal.mts",
+    "rehearsal:graded": "tsx scripts/rehearsal-graded.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

@@ -95,6 +95,8 @@ async function followUps(input: DeliverInput, ctx: Ctx): Promise<void> {
     const quietDays = today !== undefined && last.ms != null ? (today - last.ms) / 86_400_000 : 0;
     if (waiting.has(person)) { if (!down?.final) plans.push({ person, rank: 0, text: down ? followUp.delayed(person) : followUp.waiting(person, { slot: ahead }) }); }
     else if (fresh) continue;
+    // "It is live" is told as soon as the market says so. The same news again is no follow-up.
+    else if (ctx.outbox.done(orderKeyOf(lead)) && order?.person === person && fact(ctx, `work:order_told/${lead}`) === "live" && !state?.bad) { if (ahead) plans.push({ person, rank: 2, text: followUp.booked(person, { slot: ahead }) }); }
     else if (ctx.outbox.done(orderKeyOf(lead)) && order?.person === person) { if (!state?.bad && state?.says !== "delivered") plans.push({ person, rank: 1, text: followUp.ordered(person, { slot: ahead, week: order.start_week }, state?.says === "live") }); }   // in trouble: the owner has it; delivered: we have asked how it went
     else if (slot) plans.push({ person, rank: 2, text: ahead ? followUp.booked(person, { slot: ahead }) : followUp.afterCall(person, { slot: slotText(slot) }) });
     else if (!last.later && !last.flagged && quietDays >= QUIET_DAYS && ["contacted", undefined].includes(stageOf(ctx, lead))) plans.push({ person, rank: 3, text: followUp.quiet(person, offerFor(ctx, lead).product) });

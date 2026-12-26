@@ -156,7 +156,8 @@ test("news of an order, as the market wrote it in run 14: the pilot goes live, a
     assert.equal(mails().length, 2);
     assert.match(mails()[1]!, /an update on your pilot order: it is live\./);
     await send("p-tick", "tick", 7);
-    assert.match(mails()[2]!, /your pilot is live, and your call with the owner is booked/);   // run 14 wrote "is placed for week-2"
+    assert.match(mails()[2]!, /a reminder that your call with the owner is booked/);   // run 14 wrote "your order is placed" about a live pilot
+    assert.equal(mails().filter((t) => /\blive\b/.test(t)).length, 1);   // and told once is told
     assert.equal((chat().match(/Order order:p1 is live\./g) ?? []).length, 1);
     await news(6, "delayed");
     assert.match(mails()[3]!, /it is delayed\. The owner has been told/);
