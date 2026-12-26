@@ -26,6 +26,7 @@ npm test              # 157 tests, about 10 seconds
 npm run evals         # 21 cases, three times each; 12 replay mails of graded run 2
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
+npm run rehearsal     # the real worker through a relay on this machine, one minute; add 0.15 to lose 15% of all requests
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
 
@@ -66,7 +67,7 @@ The agent answers the five tools of operator contract v1: `describe`,
 | `evals/` | sourced cases, the runner, the results |
 | `market/` | the simulated market: teams, owner's script, runner, results, transcript |
 | `traces/`, `memory/` | records of every run, written by `npm run export` and `npm run market` |
-| `scripts/` | supervisor, smoke test, export, token scrubber |
+| `scripts/` | supervisor, smoke test, rehearsal of a practice run, export, token scrubber |
 
 ## Credits: what is reused, what is ours
 

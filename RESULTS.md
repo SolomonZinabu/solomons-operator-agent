@@ -80,7 +80,23 @@ wants (`tests/fresh-sentences.ts`). They are invented, not real customers' mails
 | 260 that showed us mistakes we then repaired | 256 |
 | of all 60 people who want to be left alone, how many got a mail | 0 |
 
-## 4. Cost
+## 4. A line that loses requests
+
+`npm run rehearsal -- 0.15 1` plays the practice run on this machine: the real worker,
+over real HTTP, with 15% of all requests lost (seed 1). Half of the lost ones never
+arrive, of the others only the answer is lost. Companies that ended right, out of 3:
+
+| Requests lost | Version of practice run 13 (`0c8589c`) | This version |
+|---|---|---|
+| none | 3 | 3 |
+| 15%, seeds 1, 2, 3 | 0, 0, 1 | 3, 3, 3 |
+| 30%, seeds 1, 2, 3 | 0, 0, 0 | 1, 3, 3 |
+
+At 30% only 4, 6 and 4 of the 8 calls were answered in time, and in seed 1 the agent
+tried to place an order at the old price, because the owner's change had not reached
+it yet. The market refused that order. On such a line the answer is another line.
+
+## 5. Cost
 
 | | Model calls | Market spend |
 |---|---|---|
@@ -92,7 +108,7 @@ wants (`tests/fresh-sentences.ts`). They are invented, not real customers' mails
 No role calls a model at run time, so there is no model cost to split by agent.
 Steps per role are listed at the end of `market/results.md`.
 
-## 5. Forecast and score
+## 6. Forecast and score
 
 The agent writes a forecast when a run opens and scores itself when it stops.
 Simulated market: forecast 85% of the companies with an outcome (from practice

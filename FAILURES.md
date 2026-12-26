@@ -297,3 +297,8 @@ wait 2, 3, 5 and 9 seconds. The relay gives up a silent connect after 4.5 second
 and the old connection stays open until the new one works. A finished answer leaves on
 the next connection that works, until its deadline
 (`tests/practice-run-13.test.ts`).
+
+**Measured** with `npm run rehearsal`, which plays the practice run over a line that
+loses requests at random. With 15% lost, the version of practice run 13 brought 0, 0
+and 1 of 3 companies to the right end; today's version brings 3 of 3 in each of the
+three tries. With 30% lost it still fails sometimes (RESULTS.md, section 4).
