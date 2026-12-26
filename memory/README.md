@@ -9,7 +9,7 @@ Written by `npm run export` (`scripts/export-evidence.mts`) from `data/<run>/` �
 | graded3 | 253 lines | 199 entries | yes |
 | graded4 | 363 lines | 223 entries | yes |
 | graded5 | 378 lines | 223 entries | yes |
-| graded6 | 362 lines | 223 entries | yes |
+| graded6 | 1731 lines | 223 entries | yes |
 | practice10 | 93 lines | 19 entries | yes |
 | practice11 | 1814 lines | 20 entries | yes |
 | practice12 | 867 lines | — | — |
