@@ -105,10 +105,11 @@ export class ContractTools {
   }
 
   /** The heart beats between events too, but only while something waits: an
-   *  owner's decision, an open send, a note not yet told. Off unless
-   *  HEARTBEAT_S says so: every event is followed by the same duties, and a
-   *  platform that replays a run may not expect calls between its events
-   *  (CHANNEL-HANDOFF.md warns that such calls can void a run; not tested). */
+   *  owner's decision, an open send, an order the CRM could not take, a note not
+   *  yet told. Off unless HEARTBEAT_S says so; the relay worker does. We feared
+   *  that calls between events void a run. They do not: practice runs 14 and 15
+   *  asked their questions there and scored 100. And in graded run 3 the CRM went
+   *  down with the first order, with nothing to try it again for nine minutes. */
   private startBeat(): void {
     const seconds = Number(process.env.HEARTBEAT_S ?? 0);
     if (this.beat || !(seconds > 0)) return;

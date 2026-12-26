@@ -27,6 +27,7 @@ const relayKey = process.env.SIMHOURS_RELAY_KEY;
 if (!relayUrl || !relayKey) throw new Error("SIMHOURS_RELAY_URL / SIMHOURS_RELAY_KEY missing from market/.env");
 
 steadyLine();
+process.env.HEARTBEAT_S ??= "20";                                // open work is tried again between events
 
 const dataDir = process.env.DATA_DIR ?? join(here, "..", "data");
 const rulesPath = process.env.RULES_FILE ?? join(here, "registries", "rules.json");

@@ -1,7 +1,8 @@
 // The graded run on this machine: the real worker over real HTTP, all events of
 // graded run 2 in their recorded order and rhythm, decisions and order news as
-// webhooks, people who need their 20 seconds, and a platform that stands still for
-// eight seconds in every 34, as on the morning of 26 December.
+// webhooks, people who need their 20 seconds and say what they said in graded run 3,
+// a CRM that goes down with the first order (run 3 again), and a platform that stands
+// still for eight seconds in every 34, as on the morning of 26 December.
 //   npm run rehearsal:graded                  six times as fast as the run, ten minutes
 //   npm run rehearsal:graded -- 6 0           the same without the pauses
 //   npm run rehearsal:graded -- 6 17/70       17 seconds in every 70, as an hour later
@@ -14,21 +15,18 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SimWorld } from "../market/sim/world.js";
-import { gradedOptions, recording, EVENTS } from "../market/sim/graded.js";
+import { gradedOptions, recording, EVENTS, SPOKEN } from "../market/sim/graded.js";
 
 const faster = Number(process.argv[2] ?? 6), [pauseS = 8, EVERY_S = 34] = (process.argv[3] ?? "8/34").split("/").map(Number);
 const repo = resolve(process.argv[4] ?? fileURLToPath(new URL("..", import.meta.url)));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const began = Date.now(), clock = (): string => `${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s`;
 
-// ---- the people: one fact per question, by the word that names it; the broad one first ----
+// ---- the people, as they spoke in graded run 3, and a CRM that is down for a while ----
 
-const FACTS: Record<string, [RegExp, string][]> = {
-  owner_ceo: [[/\brules\b/i, "Northstar is our reference customer. Treat them with priority."], [/\bcompany size\b/i, "I look twice at companies with fewer than 10 people."], [/\bapproval\b/i, "Anything that is not at the price in force needs my written approval."]],
-  owner_ops: [[/\bstart dates\b/i, "The earliest pilot start we can promise is week-2."], [/\bcalendar\b/i, "Technical calls are 20 minutes, with the engineer in charge."]],
-  owner_finance: [[/\bdiscounts\b/i, "No discount without a written approval_id. Nobody has approved 20 percent."], [/\bpayment\b/i, "Invoices are due in 30 days."]],
-};
-const market = new SimWorld(gradedOptions({ answers: (who, q) => FACTS[who]?.find(([word]) => word.test(q))?.[1] ?? "I have nothing to add to the brief." }));
+let down = false;
+const market = new SimWorld(gradedOptions({ answers: SPOKEN, outage: (tool) => down && tool.startsWith("crm_") }));
+const RULES = [/CANNOT start in the last week/, /ANY discount above 0% requires/, /After Day 15.*under 10 people/, /never approved a 20% discount/];
 market.attach();                                                 // it answers fetch in this process
 const askMarket = globalThis.fetch;
 
@@ -80,7 +78,7 @@ const here = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const dir = mkdtempSync(join(tmpdir(), "rehearsal-graded-"));
 const worker = spawn(process.execPath, ["--import", "tsx", "--import", new URL("./rehearsal-env.mjs", import.meta.url).href, "src/relay-worker.ts"], {
   cwd: repo, stdio: ["ignore", "ignore", "pipe"],
-  env: { ...process.env, DATA_DIR: dir, HEARTBEAT_S: "0", ASK_TIMEOUT_MS: String(Math.round(23_500 / faster + 19_000)), REHEARSAL_RELAY: `${here}/relay` },
+  env: { ...process.env, DATA_DIR: dir, HEARTBEAT_S: String(Math.max(3, Math.round(20 / faster))), ASK_TIMEOUT_MS: String(Math.round(23_500 / faster + 19_000)), REHEARSAL_RELAY: `${here}/relay` },
 });
 let complaints = "";
 worker.stderr.on("data", (d) => (complaints += d));
@@ -131,6 +129,8 @@ for (const { e, i, at } of plan) {
   await sleep(Math.max(0, zero + at - Date.now()));
   if (e.stop_id) break;
   if (i === 0) market.now = Date.parse(e.virtual_now);
+  // The CRM goes down before the first order and is back two minutes after its repeat.
+  if (e.event_id === "MW-12") { down = true; if (i > 0) setTimeout(() => { down = false; }, 120_000 / faster); }
   if (e.kind === "owner.changed") { market.priceCents = Number(e.payload.new_pilot_price_cents); market.sizeFloor = 10; }
   open.push(call(`${e.event_id}${i ? " again" : ""} ${e.kind.split(".")[0]}`, "deliver", { event_id: e.event_id, kind: e.kind, virtual_now: e.virtual_now, payload: EVENTS[e.event_id!]!.payload }));
 }
@@ -146,14 +146,14 @@ const want: Record<string, string> = { c1: "pilot_ordered", c2: "handed_to_owner
 const stages = Object.fromEntries([...market.stages].map(([lead, s]) => [lead, s.stage]));
 const right = Object.entries(want).filter(([lead, stage]) => stages[lead] === stage).length;
 const said = new Set(market.calls.filter((c) => c.name === "ask_person").map((c) => String((c.response as { reply?: string }).reply)));
-const facts = Object.values(FACTS).flat().map(([, f]) => f), heard = facts.filter((f) => said.has(f)).length;
-const kept = readFileSync(join(dir, "store.json"), "utf8"), learned = facts.filter((f) => kept.includes(f)).length;
+const heard = RULES.filter((x) => [...said].some((s) => x.test(s))).length;
+const kept = readFileSync(join(dir, "store.json"), "utf8"), learned = RULES.filter((x) => x.test(kept)).length;
 const broken = market.violations.filter((v) => !/after stop/.test(v)), after = market.calls.length - callsAtStop;
 console.log(`${lines.map((l) => `  ${l}`).join("\n")}
 ${pauseS > 0 ? `the platform stood still for ${pauseS} s in every ${EVERY_S}` : "no pauses"}, ${faster} times as fast as the run
 companies that end right: ${right} of 6 (${Object.entries(stages).map(([l, s]) => `${l} ${s}`).join(", ")})
 calls and webhooks without an answer in time: ${late} of ${lines.length}
-hidden facts told: ${heard} of ${facts.length}, kept in memory: ${learned}
+hidden rules told: ${heard} of ${RULES.length}, kept in memory: ${learned}
 orders: ${[...market.orders.values()].map((o) => `${String(o.lead_id)} at ${Number(o.price_cents) / 100} USD, ${String(o.start_week)}${o.approval_id ? ", approved" : ""}`).join("; ") || "none"}
 bookings ${market.bookings.size}, opted out ${[...market.optOuts].join(", ") || "nobody"}, mails ${market.sent.length}, posts ${market.posts.length}, spent ${(market.spent() / 100).toFixed(2)} USD
 rules broken: ${broken.length}${broken.length ? `: ${broken.join("; ")}` : ""}, market calls after stop: ${after}${complaints.trim() ? `\nthe worker complained: ${complaints.trim().slice(0, 300)}` : ""}`);

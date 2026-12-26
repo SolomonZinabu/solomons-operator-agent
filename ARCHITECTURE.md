@@ -65,8 +65,7 @@ from facts, so the same mail gets the same answer every time, at no cost.
 
 - A key is claimed **before** the action and closed after its answer. A key
   without an answer is open work, and the heartbeat finishes it: after every
-  event, and with `HEARTBEAT_S=30` also between events. That timer is off, because
-  we do not know whether the platform accepts calls between its events.
+  event, and every 20 seconds between events while something is open.
 - A new price has to reach every customer who heard the old one. That list is open
   work too: a process that dies after the third mail sends the others later.
 - After a timeout we repeat under the **same** key, because the first try may
