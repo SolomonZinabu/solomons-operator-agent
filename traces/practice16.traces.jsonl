@@ -719,3 +719,17 @@
 {"agent":"relay","action":"stop","summary":"inbox call stop msg_a644bc27fe269e89f9123ee4","at":"2026-12-26T09:00:37.670Z"}
 {"agent":"lead-planner","action":"score","summary":"run closed: 100% of 3 companies have an outcome; forecast was 85%, squared error 0.0225 (p1 pilot_ordered, p2 opted_out, p3 declined)","at":"2026-12-26T09:00:37.682Z"}
 {"agent":"relay","action":"reply","summary":"msg_a644bc27fe269e89f9123ee4 -> {\"output\":{\"stopped\":true,\"open_actions\":0}}","at":"2026-12-26T09:00:38.078Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:02:17.047Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T09:02:20.562Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:10:27.744Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:12:44.378Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — TypeError: fetch failed","at":"2026-12-26T09:19:53.219Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:20:14.560Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:20:46.392Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:21:40.110Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T09:21:43.622Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T09:21:47.127Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:27:00.655Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T09:31:13.446Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T09:31:16.952Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — TypeError: fetch failed","at":"2026-12-26T09:40:17.650Z"}
