@@ -22,7 +22,7 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # strict TypeScript
-npm test              # 160 tests, about 10 seconds
+npm test              # 163 tests, about 10 seconds
 npm run evals         # 21 cases, three times each; 12 replay mails of graded run 2
 npm run market        # four simulated weeks, 33 teams, about 15 seconds
 npm run smoke         # the real server over real HTTP
@@ -55,7 +55,7 @@ The agent answers the five tools of operator contract v1: `describe`,
 
 | Path | What it is |
 |---|---|
-| `src/relay-worker.ts`, `src/relay.ts`, `src/relay-item.ts` | the live entry: Sim Hours through its relay, calls and webhooks |
+| `src/relay-worker.ts`, `src/relay.ts`, `src/relay-item.ts`, `src/net.ts` | the live entry: Sim Hours through its relay, calls and webhooks, and the connections underneath |
 | `src/server.ts`, `src/webhook.ts` | the same agent over HTTP, with signed calls |
 | `src/contract/tools.ts` | the five tools, first answers, one event at a time |
 | `src/agents/` | the front door (`dispatch`), the five roles, the gate and the executor |
@@ -73,7 +73,8 @@ The agent answers the five tools of operator contract v1: `describe`,
 
 **Reused, with thanks:** the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 (`@modelcontextprotocol/sdk`) for the streamable-HTTP client/server and the
-relay transport; `tsx` and `node:test` as the toolchain; the relay
+relay transport; `undici`, Node's own HTTP client, for the settings of its connections;
+`tsx` and `node:test` as the toolchain; the relay
 long-poll/reply/retry loop is ported from **our own Week 2 delivery harness**
 (hardened in its 19 Dec storm — poll watchdog, session rotation,
 current-connection reply retries); the run-state vs long-term-memory

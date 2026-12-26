@@ -7,6 +7,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WorldClient } from "../src/world/client.js";
 import { runRelayLoop, type RelayItem } from "../src/relay.js";
+import { insisting } from "../src/net.js";
 import { Store } from "../src/state/store.js";
 import { gradedMarket } from "./graded-market.js";
 import { ok, world } from "./stub-world.js";
@@ -84,19 +85,22 @@ test("an answer the line swallowed is asked for again at once, with the same key
 const servers: Server[] = [];
 afterEach(() => { for (const s of servers.splice(0)) { s.closeAllConnections(); s.close(); } });
 
-/** A relay of our own. `drop` decides which requests get no answer at all. */
-async function relay(items: RelayItem[], drop: (method: string, n: number) => boolean): Promise<{ url: string; replies: string[]; asked: string[] }> {
+/** A relay of our own. `drop` decides which requests get no answer at all (true) or
+ *  hang on their way for so many milliseconds. One that hung finds `behind` there. */
+async function relay(items: RelayItem[], drop: (method: string, n: number) => boolean | number, behind: RelayItem[] = []): Promise<{ url: string; replies: string[]; asked: string[] }> {
   const replies: string[] = [], asked: string[] = [];
   let n = 0;
   const s = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => { body += c; });
-    req.on("end", () => {
+    req.on("end", async () => {
       if (req.method !== "POST") { res.writeHead(405).end(); return; }
       const rpc = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; protocolVersion?: string; arguments?: { message_id?: string } } };
       const what = rpc.params?.name ?? rpc.method;
       asked.push(what);
-      if (drop(what, ++n)) return;                               // swallowed: the socket stays open and silent
+      const fate = drop(what, ++n);
+      if (fate === true) return;                                 // swallowed: the socket stays open and silent
+      if (fate !== false) { await new Promise((r) => setTimeout(r, fate)); items.unshift(...behind.splice(0)); }
       const send = (result: unknown): void => { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result })); };
       if (rpc.id === undefined) { res.writeHead(202).end(); return; }
       if (rpc.method === "initialize") return send({ protocolVersion: rpc.params!.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "stub", version: "0" } });
@@ -122,4 +126,34 @@ test("the relay on a bad line: a connect without an answer is given up, and a fi
   assert.deepEqual(r.replies, ["m1"]);
   assert.ok(initialized >= 2);
   await loop;
+});
+
+// The relay hands an item out once. One new connection in ten hung for 15 seconds on
+// 26 December: a poll on it reaches the relay long after we have stopped waiting for it,
+// takes the next item along, and brings it to nobody.
+for (const [what, swallowed] of [["in the same session", 0], ["after the session was given up", 2]] as const) test(`an item in a late answer is handled, ${what}`, { timeout: 20_000 }, async () => {
+  let polls = 0, opened = 0;
+  const handled: string[] = [];
+  const r = await relay([], (name) => { if (name === "initialize") opened++; if (name !== "endpoint_inbox_next") return false; polls++; return polls === 1 ? 1_100 : polls <= 1 + swallowed; },
+    [{ message_id: "m1", kind: "call", tool: "deliver", deadline: new Date(Date.now() + 60_000).toISOString() }]);
+  const over = new AbortController();
+  const loop = runRelayLoop({ relayUrl: r.url, relayKey: "k", name: "t", version: "0", log: () => {}, signal: over.signal, limits: { connectMs: 400, callMs: 300, pollExtraMs: 200, pollWaitS: 0.1 } }, { onItem: async (item) => { handled.push(String(item.message_id)); return { output: { ok: true } }; } });
+  await until(() => r.replies.length > 0, 5_000);
+  over.abort();
+  assert.deepEqual([handled, r.replies], [["m1"], ["m1"]]);
+  assert.equal(opened > 1, swallowed > 0);
+  await loop;
+});
+
+test("a request whose connection never came up is asked again at once; one that may have arrived is not", async () => {
+  const failing = (code: string, times: number) => { let n = 0; return Object.assign((async () => { if (n++ < times) throw new TypeError("fetch failed", { cause: { code } }); return new Response("ok"); }) as typeof fetch, { calls: () => n }); };
+  const hung = failing("UND_ERR_CONNECT_TIMEOUT", 2);
+  assert.equal(await (await insisting(hung)("http://x")).text(), "ok");
+  assert.equal(hung.calls(), 3);
+  const reset = failing("ECONNRESET", 1);                        // the order may have been placed: that is the caller's to decide
+  await assert.rejects(insisting(reset)("http://x"), /fetch failed/);
+  assert.equal(reset.calls(), 1);
+  const dead = failing("UND_ERR_CONNECT_TIMEOUT", 99);
+  await assert.rejects(insisting(dead)("http://x"), /fetch failed/);
+  assert.equal(dead.calls(), 4);
 });

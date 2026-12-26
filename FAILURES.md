@@ -342,3 +342,31 @@ they have nothing to add (`tests/owner-words.test.ts`, "hidden rules").
 
 **Open.** What the three people of the graded market hide we do not know. No question has
 reached them yet.
+
+## 21. One connection in ten hung for 15 seconds
+
+**Symptom.** On the morning of 26 December, with no run open, the agent lost two to
+three requests to the relay every minute.
+
+**Cause.** We measured it. Of 120 new connections to Sim Hours 11 hung, ten of them for
+15.2 seconds, and then worked. Three other sites had 2 of 360. Where on the way it
+happens we do not know. A connection that stands was fine, but ours was closed after four
+quiet seconds, so nearly every burst of work began with new ones.
+
+**What made it worse was ours.** A request that takes too long is given up and sent
+again (#18). But the hanging one still arrives, 15 seconds later. If it is a poll, the
+relay can hand it the next event, and we threw that answer away. In practice run 13 every
+poll in the two minutes of each lost event was given up, so this may be how they were
+lost. Whether the relay offers an event a second time we do not know.
+
+**Fix.** An answer counts whenever it comes, and a session is closed only when its open
+polls are done. A connection that does not come up within two seconds is given up, and
+the request goes out again at once: it was never sent, so nothing can happen twice.
+Connections are kept for 30 seconds (`src/net.ts`, `src/relay.ts`; tests in
+`tests/practice-run-13.test.ts`).
+
+**Measured** in the same minute, on the same line, with the platform's public page: the
+old code lost 7 of 50 requests, the new code none.
+
+**Lesson.** "The line is bad" is a symptom. It took one measurement per connection to see
+that the line was fine and only the first second of it was not.

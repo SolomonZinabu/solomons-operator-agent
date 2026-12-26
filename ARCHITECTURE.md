@@ -76,7 +76,9 @@ from facts, so the same mail gets the same answer every time, at no cost.
   calls in a row without any answer the market counts as down for 8 seconds, so one
   event does not use up its time on it.
 - The relay opens the next connection before it closes the old one, and a finished
-  answer leaves on whichever connection works first, until its deadline.
+  answer leaves on whichever connection works first, until its deadline. An event in an
+  answer that comes late is handled all the same. New connections are the weak spot of
+  the line, so the agent keeps the ones it has (FAILURES.md #21).
 - A service that is down does not use up tries. Other failures stop after six.
 - The simulated market kills the process twice, each time after the market
   acted and before we heard. Result: no repeated mail, no repeated order

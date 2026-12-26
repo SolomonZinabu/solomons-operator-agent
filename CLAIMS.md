@@ -21,7 +21,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 14 | A rule the brief leaves out is found by asking, and then kept | `QUESTIONS` in `src/agents/research.ts`, `tests/owner-words.test.ts` ("hidden rules are found by asking") | live in practice run 14: 1 of 1 hidden requirement found, one phase late (FAILURES.md #20). In graded runs 1 and 2 none of the three people was asked |
 | 15 | 31 of 31 simulated teams reach an allowed end state | `market/results.md` | tested, in a market we wrote ourselves |
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
-| 17 | A lost request is repeated and acts once | `insist` in `src/world/client.ts`, `src/relay.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested; with 30% of the requests lost, one run in three went wrong |
+| 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
 | 18 | The agent scores better than 57 in the graded market | | **open** |
 
 ## Gaps we know of

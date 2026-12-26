@@ -17,10 +17,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 export type RelayItem = { message_id?: string; kind?: string; [k: string]: unknown };
-type Limits = { connectMs: number; callMs: number; pollExtraMs: number };
+type Limits = { connectMs: number; callMs: number; pollExtraMs: number; pollWaitS: number };
 /** A connect takes about a second, a small call a quarter, an empty poll its
  *  waiting time and a little more. */
-const LIMITS: Limits = { connectMs: 4_500, callMs: 2_500, pollExtraMs: 2_500 };
+const LIMITS: Limits = { connectMs: 4_500, callMs: 2_500, pollExtraMs: 2_500, pollWaitS: 3 };
+/** How long a poll we no longer wait for may still bring its answer. On the line
+ *  of 26 December one connection in eight hung for 15 seconds and then went on. */
+const LATE_MS = 100_000;
 export type RelayDeps = {
   relayUrl: string;
   relayKey: string;
@@ -124,12 +127,26 @@ async function replyWithRetry(d: RelayDeps, item: RelayItem, reply: { output?: u
   d.log({ kind: "error", msg: "reply given up: its deadline has passed", messageId });
 }
 
+// "Given up" means that the loop asks again, not that the answer is unwanted. The
+// relay hands an item out once. A poll that hung on its way and arrived 15 seconds
+// later took the item with it, and its answer was thrown away: that is how practice
+// run 13 can have lost two events. So whatever still comes back is handled, and a
+// session is closed only when its open polls are done.
+const openPolls = new WeakMap<Client, Set<Promise<unknown>>>();
+function pollOf(c: Client, wait_s: number): Promise<RelayItem | null> {
+  const poll = c.callTool({ name: "endpoint_inbox_next", arguments: { wait_s } }, undefined, { timeout: LATE_MS }).then((r) => itemIn(textContent(r)));
+  const open = openPolls.get(c) ?? new Set<Promise<unknown>>();
+  openPolls.set(c, open.add(poll));
+  poll.catch(() => { /* the loop hears of it, or it is too late to matter */ }).finally(() => open.delete(poll));
+  return poll;
+}
+
 /** Main relay loop. Only a fatal auth error (bad key) or the caller's signal ends
  *  it. Items are handled concurrently so bursts cannot queue behind one slow
  *  handler. The poll cycle is deliberately short: a health item's deadline is
  *  5 s, so a queued item has to be picked up on the very next poll. */
 export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promise<void> {
-  const WAIT_S = 3, extra = d.limits?.pollExtraMs ?? LIMITS.pollExtraMs;
+  const WAIT_S = d.limits?.pollWaitS ?? LIMITS.pollWaitS, extra = d.limits?.pollExtraMs ?? LIMITS.pollExtraMs;
   // Session rotation: a relay session can go HALF-DEAD — polls keep returning
   // empty 200s while the server has stopped routing items to it, and everything
   // sent into it is lost silently (practice 4 lost all three prospect mails that
@@ -152,7 +169,10 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
       return null;
     }
   };
-  const letGo = async (c: Client): Promise<void> => { if (currentClient === c) currentClient = null; await within(c.close(), 1_000, "still closing").catch(() => { /* already dead */ }); };
+  const letGo = (c: Client): void => {
+    if (currentClient === c) currentClient = null;
+    void Promise.allSettled(openPolls.get(c) ?? []).then(() => within(c.close(), 1_000, "still closing")).catch(() => { /* already dead */ });
+  };
 
   let client: Client | null = null, since = 0, misses = 0;
   while (!d.signal?.aborted) {
@@ -162,18 +182,19 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
       since = Date.now(); misses = 0;
     }
     let item: RelayItem | null = null;
+    // After a lost poll a short one: something may be waiting already.
+    const asked: Client = client, wait = misses > 0 ? Math.min(1, WAIT_S) : WAIT_S, poll = pollOf(asked, wait);
     try {
-      // After a lost poll a short one: something may be waiting already.
-      const wait = misses > 0 ? 1 : WAIT_S;
-      item = itemIn(textContent(await within(client.callTool({ name: "endpoint_inbox_next", arguments: { wait_s: wait } }), wait * 1000 + extra, "poll given up")));
+      item = await within(poll, wait * 1000 + extra, "poll given up");
       misses = 0;
     } catch (e) {
       const lost = /poll given up/.test(String(e));
+      if (lost) void poll.then((late) => { if (late) { d.log({ kind: "warn", msg: "an answer we no longer waited for brought an item", messageId: late.message_id }); take(d, currentClient ?? asked, late, handlers); } }, () => { /* it never came */ });
       if (lost && ++misses < MISSES) { d.log({ kind: "warn", msg: "a poll got no answer; asking again", error: String(e).slice(0, 200) }); continue; }
       // The relay closes the session after a delivered item, so this drop is
       // routine, and items in flight carry deadlines as short as 5 s.
       d.log({ kind: "warn", msg: "relay loop dropped; reconnecting", error: String(e).slice(0, 300) });
-      await letGo(client);
+      letGo(client);
       client = null;
       if (!lost) await pause(300);
       continue;
@@ -183,14 +204,14 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
     if (!item) {
       if (Date.now() - since > ROTATE_MS) {
         const old: Client = client, next = await connect();
-        if (next) { client = next; since = Date.now(); void letGo(old); d.log({ kind: "relay", msg: "session rotated after 60s (half-dead sessions lose items silently)" }); }
+        if (next) { client = next; since = Date.now(); letGo(old); d.log({ kind: "relay", msg: "session rotated after 60s (half-dead sessions lose items silently)" }); }
         else since += 15_000;                                    // the old one still answers: keep it, try again soon
       }
       continue;
     }
     take(d, client, item, handlers);
   }
-  if (client) await letGo(client);
+  if (client) { currentClient = null; await within(client.close(), 1_000, "still closing").catch(() => { /* already dead */ }); }
 }
 
 /** Acknowledge an item, handle it, answer it — beside the polling. */
