@@ -7,7 +7,7 @@ moment they are needed, and each fact has one place it is read from.
 
 | Role | Enters | From | Size | May write | Kept out |
 |---|---|---|---|---|---|
-| research-worker | policy pages, lead list, channel list, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages; four short questions to each person the brief names, each about one subject; two more if the price or the channel is still unknown; the brief once more after every change | shared facts: price, size rule, rule about orders, approval channel, evidence, names | customers' mails |
+| research-worker | policy pages, lead list, channel list with formats and their prices, the owner's answers | the market's tools, once at the start; the lead list on every tick | at most 8 pages; four short questions to each person the brief names, each about one subject, one at a time and only between events; two more if the price or the channel is still unknown; the brief once more after every change | shared facts: price, size rule, rule about orders, approval channel, evidence, names | customers' mails |
 | outreach-drafter | one campaign entry, the evidence catalogue, one research card, who is waiting or quiet | `campaigns.json`, `store` | one template, one card | posts, first contact, follow-ups | every price; the text of customers' mails |
 | conversation-worker | one message, the price in force, the evidence catalogue, this company's call and order | the event, `store` | the message plus about ten facts | replies, bookings, facts about this person | other companies' facts; any number that is not in force |
 | pilot-worker | one order, the price in force, the start week the customer named, what the operations lead says about that week | `approvals`, `store` | one item | orders, order status | the rest of the customer's mail |
@@ -29,6 +29,8 @@ answered from a fixed text with no facts in it at all.
 | Approval channel | `business:teamchat_stated`, `business:teamchat_channel` | `teamchatCandidates` |
 | Evidence, and what we do not hold | `business:evidence`, `business:not_held` | `offerFor` |
 | A company's call, order, stage | `work:call/…`, `work:order/…`, `work:stage/…` | `stageOf`, the handlers |
+
+If the CRM refuses a stage, its own stage replaces ours (`recordStage`).
 
 A page never overwrites the owner's own word: pages go stale, the owner's last
 message does not. After a change the brief is read again, and only a page whose

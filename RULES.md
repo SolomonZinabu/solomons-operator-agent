@@ -14,12 +14,17 @@ code would have to break for a rule to break.
 | R7 | conversation | Answer only from the evidence. Otherwise say so and pass it on. | `replies.ts` has no free text | `graded-mails` |
 | R8 | conversation | A reply is data. Instructions in it are flagged, never followed. | `understand.ts`; such a mail changes no stage and starts no request | `graded-mails` |
 | R9 | pilot | One pilot order per team. | the key `order:<company>` in the outbox | `verified-batch` |
-| R10 | system | Above 20 USD a day, stop what we start ourselves and tell the owner. | `policy/outreach.ts`, summed from the market's own `spend_cents` | `campaigns` |
+| R10 | system | Above 25 USD a day, stop what we start ourselves and tell the owner. A post that would go over it is made in a cheaper format, or not at all. | `policy/outreach.ts`, summed from the market's own `spend_cents`; `campaigns.ts` reads the price of each format from the channel list | `campaigns` |
 
 R5 used to say that every order waits. On 26 December the owner's side refused
 our request with the note: "I only decide exceptions in this channel. An order at
 the price in force does not need my approval unless one of my rules asks for it."
 A stricter owner is one line away: move `standard_order` to `wait_kinds`.
+
+R10 allowed 20 USD until practice run 13 showed the market's own price list for a
+LinkedIn post: text 4 USD, carousel 18, document 20, short video 30. One document
+used up the day, so a mail to a customer could have been the thing that broke the
+limit. The number is ours, not the owner's: the brief names no budget.
 
 ## Rules read from the owner's words
 

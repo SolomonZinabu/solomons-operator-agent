@@ -47,6 +47,9 @@ from facts, so the same mail gets the same answer every time, at no cost.
 
 ## One event, step by step
 
+0. Between the events the agent asks its questions, one at a time. The market seems
+   to work on one call of a run at a time and a person needs 20 seconds, so an open
+   event always goes first (FAILURES.md #17).
 1. `deliver` looks the event id up in `answers`. A repeat gets the first answer
    and nothing happens. A retry that overlaps the first try joins it. A webhook
    (the owner's decision comes as one) is turned into an event first; its id stays
@@ -69,6 +72,11 @@ from facts, so the same mail gets the same answer every time, at no cost.
 - After a timeout we repeat under the **same** key, because the first try may
   have landed. After a refusal we use a **new** key, because the market replays
   a key's first answer.
+- A lost request is noticed early: four tries of 2, 3, 5 and 9 seconds. After two
+  calls in a row without any answer the market counts as down for 8 seconds, so one
+  event does not use up its time on it.
+- The relay opens the next connection before it closes the old one, and a finished
+  answer leaves on whichever connection works first, until its deadline.
 - A service that is down does not use up tries. Other failures stop after six.
 - The simulated market kills the process twice, each time after the market
   acted and before we heard. Result: no repeated mail, no repeated order
@@ -94,3 +102,4 @@ from facts, so the same mail gets the same answer every time, at no cost.
 | Ask, then wait on disk | holding a job open for the owner | The approver takes minutes in practice, 20 in our simulation. A crash in between loses nothing. |
 | A yes in the chat waits for the approval record | ordering at once | The CRM checks the approval id. An order on a pending one is refused. |
 | A market price is unknown until the market states it | falling back to our test price | 360 USD in a 4,000 USD market would be a false price in writing. |
+| The CRM is right about a company's stage | trusting our own record | It refused two stages that we believed were written (FAILURES.md #16). |

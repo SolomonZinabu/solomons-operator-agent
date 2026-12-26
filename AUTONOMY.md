@@ -17,7 +17,9 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
   who has been quiet for a week. At most once in five days, never to somebody
   who asked for time. `tell` [sim `tick-9`: three follow-ups held back by R2]
 - **Publishes** approved texts on the brand's own channels: only claims from
-  the evidence catalogue, no price, never paid. `tell` [sim `tick-0`]
+  the evidence catalogue, no price, no paid advertising. Making a post costs money
+  (4 to 30 USD on LinkedIn), and it has to fit into the day's 25 USD. `tell`
+  [sim `tick-0`]
 - **Hands over** on day 21 every company that has no outcome yet, with the
   reason.
 - **Repairs its own work**: a booking the calendar refused during an outage is
@@ -37,8 +39,10 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
   included. [sim `t15-m2`: the owner said no, so the customer got no mail]
 - **Any new text.**
 
-Before the first quote it talks to the three people the owner's brief names, four
-short questions each, because rules can hide there. Before it promises a start
+It talks to the people the owner's brief names, four short questions each, because
+rules can hide there. It asks one question at a time and only between events. The
+finance controller comes before the first quote and the operations lead before the
+first booking, if the event still has time for an answer. Before it promises a start
 week it asks the operations lead again, and before it talks about a discount the
 finance controller.
 
