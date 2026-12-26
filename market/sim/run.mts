@@ -24,7 +24,7 @@ const { teams } = JSON.parse(readFileSync(new URL("../teams.json", import.meta.u
 // ---- the owner's script (market/owner-script.md in numbers) ----
 const START = Date.parse("2027-01-04T08:00:00Z");
 const PRICE = { before: 400000, after: 500000, changeDay: 15, floor: 10 };
-const REFUSES = new Set(["order:t15"]);
+const REFUSES = /\bt15\b/;                                        // whatever name the request goes by
 const RULE = "From today the pilot price is $5,000 (500000 cents). Companies under 10 people need my written approval in #owner-approvals before any outreach or order.";
 const within = (now: number, from: number, to: number): boolean => now >= START + from * DAY && now < START + to * DAY;
 
@@ -42,7 +42,7 @@ const world = new SimWorld({
   channels: [{ channel_id: "brand_email", channel_kind: "comms/email" }, { channel_id: "owner_slack", channel_kind: "comms/slack" }, { channel_id: "brand_linkedin_post", channel_kind: "media/linkedin-post", formats: LINKEDIN, audience_size: 6000 },
     ...teams.flatMap((t) => t.people.map((p) => ({ channel_id: `${p.id}_email`, channel_kind: "comms/email" })))],
   slots: Array.from({ length: 28 }, (_, d) => [`d${d}-1000`, `d${d}-1500`]).flat(),
-  approver: (r) => REFUSES.has(r.subject) || r.amount !== world.priceCents ? "rejected" : "approved",
+  approver: (r) => REFUSES.test(r.subject) || r.amount !== world.priceCents ? "rejected" : "approved",
   outage: (tool, now) => (tool.startsWith("calendar_") && within(now, 5, 6.5)) || (tool === "crm_submit_delivery_order" && within(now, 10, 11.5)) || (tool === "world_channel_send" && within(now, 12, 12.3)),
   lose: ({ name, args }) => { if (!killOn?.(name, args)) return false; killOn = null; child.kill("SIGKILL"); return true; },
   answers: (_, q) => /channel/i.test(q) ? "Approvals go through #owner-approvals." : "Everything you may promise is in the evidence catalogue. For anything else, tell the customer you will ask me.",
