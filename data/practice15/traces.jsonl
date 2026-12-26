@@ -149,3 +149,4 @@
 {"agent":"relay","action":"stop","summary":"inbox call stop msg_e3a1420f684c1e770694c483","at":"2026-12-26T03:47:34.010Z"}
 {"agent":"lead-planner","action":"score","summary":"run closed: 100% of 3 companies have an outcome; forecast was 85%, squared error 0.0225 (p1 pilot_ordered, p2 opted_out, p3 declined)","at":"2026-12-26T03:47:34.012Z"}
 {"agent":"relay","action":"reply","summary":"msg_e3a1420f684c1e770694c483 -> {\"output\":{\"stopped\":true,\"open_actions\":0}}","at":"2026-12-26T03:47:34.660Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T03:50:43.136Z"}
