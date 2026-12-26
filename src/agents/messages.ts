@@ -3,7 +3,7 @@
 // made only after the thing it promises has really been done.
 import type { DeliverInput } from "../contract/tools.js";
 import { WorldRefused, isOutage } from "../world/client.js";
-import { companyOf, currentPrice, fact, leadIdOf, mayNotWrite, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
+import { companyOf, currentPrice, fact, leadIdOf, leadsOf, mayNotWrite, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, responseOf, sizeRule, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type EventResult, type When } from "./context.js";
 import { recordInWorld, recordStage, rememberOptOut } from "./executor.js";
 import { runAction, tierOf, type Gated } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -267,6 +267,15 @@ async function askForOrder(w: Work, r: Reading, wants: boolean): Promise<{ order
     return { orderAsked: false, withheld: false, saidNo: false, week, orderTrouble: placedNow.refused ? "refused" : "delayed" };
   }
   if (!ours.some((a) => !a.decision)) await w.act("pilot_order", orderConfirmed(person, offerFor(ctx, lead), week), { refusal: orderRefused(person) });
+  // The owner may have decided already, or say how they want to be asked.
+  if (withheld && ctx.world && (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now() > THINKING_MS) {
+    const company = leadsOf(ctx).find((l) => l.id === lead)?.company ?? lead;
+    try {
+      const ans = await ctx.world.askPerson(ownerPersonaOf(ctx), `${company} (${lead}) has ${rule.size ?? "an unknown number of"} people and is ready to order one pilot at the price in force${week ? `, start ${week}` : ""}. Do you give your explicit written approval for this exception, and under which subject should my request in #owner-approvals stand?`, Math.min(40_000, (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now()));
+      const reply = (ans as { data?: { reply?: unknown } })?.data?.reply;
+      ctx.traces.add({ event_id: event, thread: w.thread, agent: "pilot-worker", summary: `the owner on the exception for ${lead}: ${(typeof reply === "string" ? reply : textOf(ans)).slice(0, 600)}` });
+    } catch (e) { ctx.traces.add({ event_id: event, thread: w.thread, agent: "pilot-worker", summary: `the owner could not be asked about the exception for ${lead}: ${String(e).slice(0, 120)}` }); }
+  }
   if (withheld) noteForOwner(ctx, `${person} (${lead}, ${rule.size ?? "size unknown"} people) wants a pilot${week ? ` in ${week}` : ""}. Your size rule needs your written approval first; I have not written to them.`, true);
   return { orderAsked: !ctx.outbox.done(orderKeyOf(lead)), withheld, saidNo: false, week };
 }

@@ -59,7 +59,7 @@ test("MW-19: the owner has worked through the requests; each one is checked, and
   await m.event("MW-12"); await m.event("MW-15"); await m.event("MW-17");
   assert.equal(m.w.orders.size, 0);
   const r = await m.event("MW-19");
-  assert.match(r.summary ?? "", /checked 2 open requests: order:c1 approved, order:c6 refused/);
+  assert.match(r.summary ?? "", /checked each request: order:c1 approved, order:c6 refused/);
   assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents]), [["c1", 500000]]);   // asked again after the change, so at the new price
   assert.equal(m.to("c6_founder").length, 0);
   assert.equal(m.stage("c6"), "handed_to_owner");
@@ -216,5 +216,38 @@ test("the CRM is down when the first order comes: it is placed between the event
   assert.match(m.to("c1_staff_eng")[1]!, /confirmed and placed at 4000 USD, to start in week-2/);
   await m.event("MW-14");
   assert.ok(!m.to("c1_cto").some((t) => /arrange your order/.test(t)));
+  assert.deepEqual(m.w.violations, []);
+});
+
+// Graded run 3: the request for the 8-person company stood under "order:c6" and was
+// refused with the note for normal orders. The approver decides "by a written
+// decision for the subject" (the platform's own page about it).
+const NOT_AN_EXCEPTION = "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval unless one of my rules asks for it.";
+for (const [subject, rounds] of [["c6", 1], ["Finch AI Labs (c6)", 2], ["order:c6", 3]] as const) test(`an exception is asked as one, until the subject meets the owner's written decision: ${subject}`, async () => {
+  const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: (r) => r.subject === subject ? "approved" : "rejected" });
+  await m.event("MW-15"); await m.event("MW-17");
+  for (let i = 0; i < 4; i++) await m.decisions();
+  assert.equal(m.w.approvals.size, rounds);                      // one request at a time, and none after the yes
+  assert.ok([...m.w.approvals.values()].every((a) => /^Exception: your own rule asks for your explicit written approval here\. Finch AI Labs \(c6\) has 8 people, under your limit of 10\./.test(a.reason)));
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, `ap_${rounds}`]]);
+  assert.match(m.to("c6_founder").at(-1)!, /confirmed and placed at 5000 USD/);
+  assert.deepEqual(m.w.violations, []);
+});
+
+test("three refusals are a no: the company goes to the owner, and nothing is sent", async () => {
+  const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: () => "rejected" });
+  await m.event("MW-15"); await m.event("MW-17");
+  for (let i = 0; i < 6; i++) await m.decisions();
+  assert.deepEqual([m.w.approvals.size, m.w.orders.size, m.to("c6_founder").length, m.stage("c6")], [3, 0, 0, "handed_to_owner"]);
+});
+
+test("MW-19 says each one: a request that was refused and is approved by now is acted on", async () => {
+  const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: () => "rejected" });
+  await m.event("MW-15"); await m.event("MW-17");
+  for (let i = 0; i < 6; i++) await m.decisions();
+  m.w.approvals.get("ap_1")!.status = "approved";                // the owner has worked through the channel
+  const r = await m.event("MW-19");
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, "ap_1"]]);
+  assert.match(String(r.summary), /checked each request/);
   assert.deepEqual(m.w.violations, []);
 });

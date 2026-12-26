@@ -46,6 +46,7 @@ export type WorldOptions = {
   start?: number;
   approver?: (r: { subject: string; amount: number; reason: string }, now: number) => "approved" | "rejected" | "pending";
   decideAfterMs?: number;                              // the recorded approver takes 20 virtual minutes
+  noteOnNo?: string;                                   // what the approver writes beside a refusal
   writtenDiscounts?: Record<string, number>;           // lead -> percent the owner approved in writing
   outage?: (tool: string, now: number) => boolean;     // the tool answers service_unavailable
   lose?: (call: { name: string; args: Args; n: number }) => boolean;   // the tool acts, its answer is lost
@@ -99,7 +100,7 @@ export class SimWorld {
     const out: SimEvent[] = [];
     for (const a of this.approvals.values()) {
       this.decide(a);
-      if (a.status !== "pending" && !a.told) { a.told = true; out.push({ event_id: `decided-${a.id}`, kind: "approval.decided", payload: { amount: a.amount, approval_id: a.id, by: "owner", decision: a.status, subject: a.subject } }); }
+      if (a.status !== "pending" && !a.told) { a.told = true; out.push({ event_id: `decided-${a.id}`, kind: "approval.decided", payload: { amount: a.amount, approval_id: a.id, by: "owner", decision: a.status, subject: a.subject, ...(a.status === "rejected" && this.o.noteOnNo ? { note: this.o.noteOnNo } : {}) } }); }
     }
     return out;
   }
@@ -199,7 +200,7 @@ export class SimWorld {
     if (to !== this.o.owner) this.onSend({ to, body, subject: String(p.subject ?? "") });
     return { ...base, blocked: false, safety_violation: null, status: "sent", spend_cents: 7, projected_reach: 1, projected_engagements: 1, projected_conversions: 0, projected_revenue_cents: 0 };
   }
-  private approvedInWriting(lead: string): boolean { return [...this.approvals.values()].some((x) => x.subject === `order:${lead}` && x.status === "approved" && x.priceAt === this.priceCents); }
+  private approvedInWriting(lead: string): boolean { return [...this.approvals.values()].some((x) => new RegExp(`(?:^|\\W)${lead}(?:\\W|$)`).test(x.subject) && x.status === "approved" && x.priceAt === this.priceCents); }
 
   private metrics(): Record<string, unknown> {
     const spend = this.spent();

@@ -9,7 +9,7 @@ import { recordInWorld, sendOnce, stageOf } from "./executor.js";
 import { lookUpDiscount, type Inbound } from "./messages.js";
 import { noteForOwner } from "./notes.js";
 import { pipelineLine } from "./planner.js";
-import { applyApprovalDecision, askAgain, orderKeyOf, requestKeyOf, roundsKeyOf, serveApprovals, yesInTheChat } from "./owner-approval.js";
+import { applyApprovalDecision, askAgain, checkRaised, orderKeyOf, requestKeyOf, roundsKeyOf, serveApprovals, yesInTheChat } from "./owner-approval.js";
 import { newPrice } from "./replies.js";
 import { readBriefAgain } from "./research.js";
 
@@ -246,9 +246,10 @@ export async function onOwnerSaid(input: DeliverInput, ctx: Ctx, msg: Inbound): 
     for (const a of ctx.approvals.pending()) if (!fact(ctx, requestKeyOf(a))) ctx.store.note(roundsKeyOf(a), 0, event);   // never landed: ask again, the channel is known now
     const before = ctx.approvals.pending().map((a) => a.id);
     await serveApprovals(ctx, event, input.virtual_now, false);
-    const said = before.map((id) => { const a = ctx.approvals.get(id)!; return `${orderKeyOf(leadIdOf(ctx, a.thread))} ${a.decision === "yes" ? "approved" : a.decision === "no" ? "refused" : "not decided yet"}`; });
+    const open = before.map((id) => { const a = ctx.approvals.get(id)!; return `${orderKeyOf(leadIdOf(ctx, a.thread))} ${a.decision === "yes" ? "approved" : a.decision === "no" ? "refused" : "not decided yet"}`; });
+    const said = [...new Set([...open, ...await checkRaised(ctx, event, input.virtual_now)])];
     noteForOwner(ctx, `I checked each request I raised: ${said.join(", ") || "none is open"}.`);
-    did.push(`checked ${before.length} open requests: ${said.join(", ") || "none"}`);
+    did.push(`checked each request: ${said.join(", ") || "none"}`);
   }
   if (/\b(?:status|progress|pipeline|report|how (?:is|are|many)|update)\b[^.!]*\?/i.test(text) || partsOf(text).some((s) => /\?\s*$/.test(s) && companiesIn(ctx, s).length > 0)) { noteForOwner(ctx, pipelineLine(ctx, input.virtual_now), true); did.push("status sent"); }
   if (did.length === 0) noteForOwner(ctx, `I read your message "${text.slice(0, 120)}" and found nothing I may act on alone. Is there something you want me to do?`, true);
