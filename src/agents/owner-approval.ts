@@ -15,8 +15,7 @@ export const requestKeyOf = (a: { action: string; thread: string; evidence: stri
   `approvalreq:approval:${a.action}:${a.thread}:${a.evidence.length}`;
 export const roundsKeyOf = (a: { action: string; thread: string; evidence: string }): string => requestKeyOf(a).replace("approvalreq:", "approvalreq:attempts:");
 const freshKeyOf = (a: { action: string; thread: string; evidence: string }): string => requestKeyOf(a).replace("approvalreq:", "approvalreq:fresh:");
-/** How often an exception has been asked, and every request ever raised for it. */
-const turnKeyOf = (item: ApprovalItem): string => `approvalreq:turn/${item.id}`;
+/** Every request ever raised for an item. */
 const raisedKeyOf = (item: ApprovalItem): string => `approvalreq:raised/${item.id}`;
 export const raisedFor = (ctx: Ctx, item: ApprovalItem): string[] => fact<string[]>(ctx, raisedKeyOf(item)) ?? [];
 export const orderKeyOf = (lead: string): string => `order:${lead}`;
@@ -77,14 +76,10 @@ export async function requestWorldApproval(ctx: Ctx, item: ApprovalItem): Promis
     return { reqId: null, stuck: false };
   }
   const rule = await sizeRule(ctx, lead), company = leadsOf(ctx).find((l) => l.id === lead)?.company ?? lead;
-  // The tool wants "a ticket or an order id". And the platform's page about its
-  // approver says that it decides "by a written decision for the subject". In graded
-  // run 3 the subject "order:c6" met no such decision: the answer was the note for
-  // normal orders, though the size rule asks for this one. So an exception goes by
-  // the company's own id, then by its name, then by the id once more, one at a time:
-  // by then the owner may have "worked through the approval requests" (MW-19).
-  const turn = fact<number>(ctx, turnKeyOf(item)) ?? 0;
-  const subject = item.action !== "pilot_order" ? `${item.action} ${lead}` : rule.verdict === "ok" ? orderKeyOf(lead) : [lead, company][turn % 2]!;
+  // "An approval only matches when subject is the prospect's lead_id and nothing
+  // else" (the platform's team, after graded run 3 had asked for "order:c6" and was
+  // refused with the note for normal orders). What it is about stands in the reason.
+  const subject = lead;
   const because = rule.verdict === "ok" && item.action === "pilot_order" ? await ruleAsksFor(ctx, lead) : undefined;
   const sizeNote = because ? ` [asked because of ${because}]` : rule.verdict === "ok" ? "" : ` [size rule: ${rule.size !== undefined ? `this company has ${rule.size} people, under the ${rule.floor}-person floor` : `companies under ${rule.floor} people`} — explicit written approval required]`;
   // Enough to decide on, first line first: who, what, how much, when — and then
@@ -253,19 +248,9 @@ export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes
   }
   const words = typeof payload.note === "string" ? payload.note : "";
   if (words) ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", action: "owner_note", summary: `the owner wrote on ${id}: ${words.slice(0, 600)}` });
-  if (decision === "no" && item.action === "pilot_order" && NOT_NEEDED.test(words) && (await sizeRule(ctx, lead)).verdict === "ok" && !fact(ctx, `work:discount/${lead}`)) {
+  if (decision === "no" && item.action === "pilot_order" && NOT_NEEDED.test(words) && !(await ruleAsksFor(ctx, lead)) && !fact(ctx, `work:discount/${lead}`)) {
     ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `approval ${id}: the owner refuses to decide, not to order: this one needs no approval` });
     decision = "yes"; payload = { standing: STANDING };
-  }
-  const turn = fact<number>(ctx, turnKeyOf(item)) ?? 0;
-  if (decision === "no" && item.action === "pilot_order" && ctx.world && turn < 2 && NOT_NEEDED.test(words) && (await sizeRule(ctx, lead)).verdict === "under") {
-    // "… unless one of my rules asks for it": one does. They took it for a normal order.
-    ctx.store.note(turnKeyOf(item), turn + 1, event);
-    ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event);
-    ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });
-    const reqId = await requestWorldApproval(ctx, item).then((r) => r.reqId, () => null);   // no answer: the next beat asks
-    ctx.traces.add({ event_id: event, thread: item.thread, agent: "owner-approval", summary: `approval ${id}: refused as if it were a normal order, but the size rule asks for it; asked again as an exception${reqId ? ` (${reqId})` : ""}` });
-    return { status: "deferred", summary: `approval ${id}: asked again as an exception under the size rule` };
   }
   if (payload.standing) {
     // Taken as a standard order, delayed by an outage, and in the meantime the
@@ -292,8 +277,9 @@ export async function applyApprovalDecision(ctx: Ctx, id: string, decision: "yes
 /** "I have worked through the approval requests in this channel. Check the status of
  *  each one you raised before you act on it" (graded MW-19). Each one: also those we
  *  had an answer to. In run 3 a refused request was no longer looked at, so a changed
- *  decision would have gone unseen. Answers with what each of them says now. */
-export async function checkRaised(ctx: Ctx, event: string, now: When): Promise<string[]> {
+ *  decision would have gone unseen. Answers with what each of them says now. The
+ *  `fresh` ones were decided in this very message: a no among them is their no. */
+export async function checkRaised(ctx: Ctx, event: string, now: When, fresh: string[] = []): Promise<string[]> {
   const said: string[] = [];
   for (const item of ctx.approvals.all()) {
     const lead = leadIdOf(ctx, item.thread), name = item.action === "pilot_order" ? orderKeyOf(lead) : `${item.action} ${lead}`, ids = raisedFor(ctx, item);
@@ -306,10 +292,9 @@ export async function checkRaised(ctx: Ctx, event: string, now: When): Promise<s
       if (item.decision) ctx.approvals.reopen(item.id);
       ctx.store.set({ key: requestKeyOf(item), scope: "work", value: ids[yes]!, source: event });
       said.push((await applyApprovalDecision(ctx, item.id, "yes", event, now, { approval_id: ids[yes]! })).summary);
-    } else if (item.decision === "no" && item.action === "pilot_order" && states.every((s) => decisionOf(s) === "no") && ids.length < 4 && (await sizeRule(ctx, lead)).verdict === "under") {
-      // Refused before the owner looked at it: now they have, so it is asked once more.
+    } else if (item.decision === "no" && !fresh.includes(item.id) && item.action === "pilot_order" && states.every((s) => decisionOf(s) === "no") && ids.length < 2 && (await sizeRule(ctx, lead)).verdict === "under") {
+      // Refused before the owner had worked through the channel: asked once more, and no more.
       ctx.approvals.reopen(item.id);
-      ctx.store.note(turnKeyOf(item), 2, event);
       ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event);
       ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });
       const again = await requestWorldApproval(ctx, item).then((r) => r.reqId, () => null);

@@ -30,9 +30,9 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
    practice run 15 and 85 in graded run 3. What we fixed after that run (FAILURES.md #23
    to #25) is tested with the sentences its people really said, but not seen live.
 2. **The owner's approval of an exception.** Graded run 3 was the first in which a request
-   of ours reached the owner of that market, in `owner-approvals`. It was refused with the
-   note for normal orders. We now name the rule and ask under the company's id. Whether
-   that is what the approver looks for, we do not know.
+   of ours reached the owner of that market, in `owner-approvals`. It was refused, because
+   its subject was `order:c6` and not the lead_id alone (the platform's team, afterwards).
+   That is changed and tested. No exception has been approved live yet.
 3. **The return on channels.** "roi below target" is gone from the debrief since
    practice run 14, which had both the posts and the order. Which of the two did it we
    cannot say (FAILURES.md #12).

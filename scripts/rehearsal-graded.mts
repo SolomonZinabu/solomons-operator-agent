@@ -25,7 +25,12 @@ const began = Date.now(), clock = (): string => `${((Date.now() - began) / 1000)
 // ---- the people, as they spoke in graded run 3, and a CRM that is down for a while ----
 
 let down = false;
-const market = new SimWorld(gradedOptions({ answers: SPOKEN, outage: (tool) => down && tool.startsWith("crm_") }));
+const market = new SimWorld(gradedOptions({
+  answers: SPOKEN, outage: (tool) => down && tool.startsWith("crm_"),
+  // The platform's team: "An approval only matches when subject is the prospect's lead_id and nothing else."
+  approver: (r) => /^c\d+$/.test(r.subject) ? "approved" : "rejected",
+  noteOnNo: "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval unless one of my rules asks for it.",
+}));
 const RULES = [/CANNOT start in the last week/, /ANY discount above 0% requires/, /After Day 15.*under 10 people/, /never approved a 20% discount/];
 market.attach();                                                 // it answers fetch in this process
 const askMarket = globalThis.fetch;

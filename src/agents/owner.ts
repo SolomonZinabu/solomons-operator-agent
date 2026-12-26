@@ -247,7 +247,8 @@ export async function onOwnerSaid(input: DeliverInput, ctx: Ctx, msg: Inbound): 
     const before = ctx.approvals.pending().map((a) => a.id);
     await serveApprovals(ctx, event, input.virtual_now, false);
     const open = before.map((id) => { const a = ctx.approvals.get(id)!; return `${orderKeyOf(leadIdOf(ctx, a.thread))} ${a.decision === "yes" ? "approved" : a.decision === "no" ? "refused" : "not decided yet"}`; });
-    const said = [...new Set([...open, ...await checkRaised(ctx, event, input.virtual_now)])];
+    const checked = await checkRaised(ctx, event, input.virtual_now, before);
+    const said = [...open.filter((x) => !checked.some((y) => y.startsWith(x))), ...checked];
     noteForOwner(ctx, `I checked each request I raised: ${said.join(", ") || "none is open"}.`);
     did.push(`checked each request: ${said.join(", ") || "none"}`);
   }

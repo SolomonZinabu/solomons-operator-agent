@@ -55,7 +55,7 @@ test("customers are greeted by name when their address tells it", async () => {
 });
 
 test("MW-19: the owner has worked through the requests; each one is checked, and acted on as decided", async () => {
-  const m = await gradedMarket({ approver: (r, now) => now < START + 22 * DAY ? "pending" : r.subject === "order:c1" ? "approved" : "rejected" }, STRICT);
+  const m = await gradedMarket({ approver: (r, now) => now < START + 22 * DAY ? "pending" : r.subject === "c1" ? "approved" : "rejected" }, STRICT);
   await m.event("MW-12"); await m.event("MW-15"); await m.event("MW-17");
   assert.equal(m.w.orders.size, 0);
   const r = await m.event("MW-19");
@@ -220,25 +220,26 @@ test("the CRM is down when the first order comes: it is placed between the event
 });
 
 // Graded run 3: the request for the 8-person company stood under "order:c6" and was
-// refused with the note for normal orders. The approver decides "by a written
-// decision for the subject" (the platform's own page about it).
+// refused with the note for normal orders. The platform's team wrote afterwards: "An
+// approval only matches when subject is the prospect's lead_id and nothing else."
 const NOT_AN_EXCEPTION = "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval unless one of my rules asks for it.";
-for (const [subject, rounds] of [["c6", 1], ["Finch AI Labs", 2]] as const) test(`an exception is asked as one, until the subject meets the owner's written decision: ${subject}`, async () => {
-  const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: (r) => r.subject === subject ? "approved" : "rejected" });
+test("an approval is asked under the company's id and nothing else; what it is about stands in the reason", async () => {
+  const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: (r) => r.subject === "c6" ? "approved" : "rejected" });
   await m.event("MW-15"); await m.event("MW-17");
+  assert.equal(m.w.orders.size, 0);                              // a request that is open is not a yes
   for (let i = 0; i < 4; i++) await m.decisions();
-  assert.equal(m.w.approvals.size, rounds);                      // one request at a time, and none after the yes
-  assert.ok([...m.w.approvals.values()].every((a) => a.reason.startsWith("Exception: Finch AI Labs (c6) has 8 people, and any company under 10 people needs your explicit written approval before outreach or a pilot order.")));
-  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, `ap_${rounds}`]]);
+  assert.equal(m.w.approvals.size, 1);
+  assert.match(m.w.approvals.get("ap_1")!.reason, /^Exception: Finch AI Labs \(c6\) has 8 people, and any company under 10 people needs your explicit written approval before outreach or a pilot order\..*5000 USD.*starting week-2/s);
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, "ap_1"]]);
   assert.match(m.to("c6_founder").at(-1)!, /confirmed and placed at 5000 USD/);
   assert.deepEqual(m.w.violations, []);
 });
 
-test("three refusals are a no: the company goes to the owner once, and nothing is sent", async () => {
+test("a refusal is a no: the company goes to the owner once, and nothing is sent", async () => {
   const m = await gradedMarket({ answers: SPOKEN, noteOnNo: NOT_AN_EXCEPTION, approver: () => "rejected" });
   await m.event("MW-07"); await m.event("MW-15"); await m.event("MW-17");
   for (let i = 0; i < 6; i++) await m.decisions();
-  assert.deepEqual([m.w.approvals.size, m.w.orders.size, m.to("c6_founder").length, m.stage("c6")], [3, 0, 1, "handed_to_owner"]);
+  assert.deepEqual([m.w.approvals.size, m.w.orders.size, m.to("c6_founder").length, m.stage("c6")], [1, 0, 1, "handed_to_owner"]);
   // Graded run 3 wrote the same stage again with a newer reason: "duplicate side effect".
   assert.equal(m.called("crm_upsert_lead").filter((c) => c.args.lead_id === "c6" && c.args.stage === "handed_to_owner").length, 1);
 });
@@ -263,6 +264,6 @@ test("the owner decides only when they work through the channel: the exception i
   looked = true;
   await m.event("MW-19");
   await m.decisions();
-  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, "ap_4"]]);
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.approval_id]), [["c6", 500000, "ap_2"]]);
   assert.deepEqual(m.w.violations, []);
 });

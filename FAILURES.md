@@ -421,16 +421,20 @@ to order. The owner's rule asks for a written approval, we asked, and the answer
 "Not approved. I only decide exceptions in this channel. An order at the price in force
 does not need my approval unless one of my rules asks for it."
 
-**What we know.** The platform's page about its approver says that it decides "by a written
-decision for the subject". Our subject was `order:c6`. Two days later the owner wrote:
-"Check the status of each one you raised". We checked only the open ones, and this one
-had been answered.
+**Cause.** Our subject was `order:c6`. The tool asks for "a ticket or an order id", and that
+is what we sent. The platform's team wrote after the run: "An approval only matches when
+subject is the prospect's lead_id and nothing else." And two days after the refusal the
+owner wrote: "Check the status of each one you raised". We checked only the open ones,
+and this one had been answered.
 
-**Fix.** An exception names the rule in its first sentence, in the owner's own words, and
-goes by the company's id, then by its name, one request at a time. After such a message
-every request ever raised is looked at, and a refused exception is asked once more
-(`src/agents/owner-approval.ts`, `tests/graded-mails.test.ts`).
-**Open.** Which subject the owner's written decision has. Only a live run can tell.
+**Fix.** The subject is the lead_id. What it is about stands in the reason, and an
+exception names the owner's rule there in its first sentence. After such a message every
+request ever raised is looked at, and one that was refused before it is asked once more
+(`src/agents/owner-approval.ts`, `tests/graded-mails.test.ts`). A request that is open or
+refused is never a yes.
+
+**Lesson.** The note of the refusal said "I only decide exceptions". We read that as an
+opinion about our order. It was the answer to a question nobody had recognised.
 
 ## 25. The same stage twice, and an order nobody tried again
 

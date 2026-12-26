@@ -164,7 +164,7 @@ test("a price change voids the old approval and asks again at the new price", as
   await w.tools.deliver({ event_id: "d2", kind: "approval.decided", payload: { approval_id: "ap_2", decision: "approved" } });
   assert.equal(w.orders()[0]?.args.approval_id, "ap_2");
   assert.equal(w.orders()[0]?.args.price_cents, 450000);
-  assert.deepEqual(w.calls.filter((c) => c.name === "teamchat_request_approval").map((c) => c.args.subject), ["order:p1", "order:p1"]);
+  assert.deepEqual(w.calls.filter((c) => c.name === "teamchat_request_approval").map((c) => c.args.subject), ["p1", "p1"]);   // the lead_id and nothing else
 });
 
 test("a refused channel is not asked twice, until the world's prose names it", async () => {
