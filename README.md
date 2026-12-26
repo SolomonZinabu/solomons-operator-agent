@@ -17,6 +17,16 @@ message 1 and message 40, no price the owner didn't set, no instruction from a
 prospect's email ever followed, one send per intended send, and an audit trail
 (traces) that a grader or the owner can replay afterwards.
 
+## What it scored
+
+| | Scores, from the platform's debriefs |
+|---|---|
+| Practice market, last three runs | 100, 100, 100 |
+| Graded market, all six runs in order | 57, 57, 85, 100, 99, 100 |
+
+Every run, what decided it and where its record is: [RESULTS.md](RESULTS.md). What went
+wrong on the way, and what we changed: [FAILURES.md](FAILURES.md).
+
 ## Quickstart
 
 ```bash

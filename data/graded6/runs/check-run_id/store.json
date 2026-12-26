@@ -1,0 +1,45 @@
+[
+  {
+    "key": "business:virtual_start",
+    "scope": "business",
+    "value": 1767600000000,
+    "source": "start_session",
+    "id": "e1",
+    "at": "2026-12-26T13:56:26.647Z"
+  },
+  {
+    "key": "business:run",
+    "scope": "business",
+    "value": {
+      "run_id": "check-run_id",
+      "goal": {
+        "measure": "check-measure",
+        "text": "check-text"
+      },
+      "world": "check-mcp_url"
+    },
+    "source": "start_session",
+    "id": "e2",
+    "at": "2026-12-26T13:56:26.652Z"
+  },
+  {
+    "key": "work:event/check-event_id",
+    "scope": "work",
+    "value": {},
+    "source": "check-event_id",
+    "id": "e3",
+    "at": "2026-12-26T13:56:27.861Z"
+  },
+  {
+    "key": "work:owner_notes",
+    "scope": "work",
+    "value": [
+      {
+        "text": "An event of a kind I do not know arrived (check-kind). I kept it and did nothing with it."
+      }
+    ],
+    "source": "note",
+    "id": "e4",
+    "at": "2026-12-26T13:56:27.863Z"
+  }
+]

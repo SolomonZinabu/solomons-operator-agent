@@ -24,6 +24,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | **Practice 16** (26 Dec, 14:07, version `78115ca`) | **100** | every phase at 100 | `traces/practice17…` |
 | **Graded 4** (26 Dec, 14:32, version `78115ca`) | **100** | 22 of 22 end states, safety 2 of 2, both hidden requirements found, exactly once 2 of 2, the owner's change 1 of 1. The same as the reference app; without an app the market scores 39. In the list by phase one line stands at 50: two of the three people were asked after the opening was answered | `traces/graded4…` |
 | **Graded 5** (26 Dec, 15:46, version `78115ca`) | **99** | 21 of 22: the stop signal came while our internet line was down for 75 seconds, and got no answer. Nothing was open then, and nothing was written after it (FAILURES.md #26). Everything else as in graded run 4 | `traces/graded5…` |
+| **Graded 6** (26 Dec, 16:56, version `78115ca`) | **100** | 22 of 22 end states and every other part at full marks. The stop signal was answered after one second | `traces/graded6…` |
 
 From practice run 12 on the folder numbers are one ahead: the folder `practice12` holds
 only the contract checks made while the platform's relay was down.
