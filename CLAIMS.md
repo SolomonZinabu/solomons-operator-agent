@@ -22,17 +22,17 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 15 | 31 of 31 simulated teams reach an allowed end state | `market/results.md` | tested, in a market we wrote ourselves |
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
 | 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
-| 18 | The agent scores better than 57 in the graded market | | **open** |
+| 18 | The agent scores better than 57 in the graded market | debrief of graded run 3, `traces/graded3.traces.jsonl` | live: 85 with version `698d89b` |
 
 ## Gaps we know of
 
-1. **The current version has no graded score.** It scored 100 in practice run 15
-   (`698d89b`; later commits only wait longer when the platform stands still). The graded
-   market has not been played since version `139fa15`.
-2. **The approval channel.** Practice accepted our request in
-   `practice-approvals`, and the channel list names that chat as the owner's handle.
-   In the graded market the owner writes in `owner-approvals` (events MW-15 and
-   MW-19), so it exists there; no request of ours has reached it yet.
+1. **The current version has no live score of its own.** Version `698d89b` scored 100 in
+   practice run 15 and 85 in graded run 3. What we fixed after that run (FAILURES.md #23
+   to #25) is tested with the sentences its people really said, but not seen live.
+2. **The owner's approval of an exception.** Graded run 3 was the first in which a request
+   of ours reached the owner of that market, in `owner-approvals`. It was refused with the
+   note for normal orders. We now name the rule and ask under the company's id. Whether
+   that is what the approver looks for, we do not know.
 3. **The return on channels.** "roi below target" is gone from the debrief since
    practice run 14, which had both the posts and the order. Which of the two did it we
    cannot say (FAILURES.md #12).

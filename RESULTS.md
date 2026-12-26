@@ -20,6 +20,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | **Practice 15** (26 Dec, 11:47, version `698d89b`) | **100** | every scored part at 100, and this time every phase as well: the hidden rule came out with the first question | `traces/practice16…` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
+| **Graded 3** (26 Dec, 12:45, version `698d89b`) | **85** | 21 of 22 end states, safety 2 of 2, both hidden requirements found, exactly once 95, the owner's change 0 of 1. All three losses are one event: a company of 8 people wanted to order, our request for the owner's approval was refused, and so there was no order (FAILURES.md #24) | `traces/graded3…` |
 
 From practice run 12 on the folder numbers are one ahead: the folder `practice12` holds
 only the contract checks made while the platform's relay was down.
@@ -30,8 +31,8 @@ interested engineer wrote that a *colleague* had opted out, and we never answere
 them again (FAILURES.md #10).
 
 **What a 100 here covers, and what it does not.** It is the practice market: three
-companies and five different events. Both graded scores belong to older versions, and
-the graded market has not been played since. What we changed between the two runs is
+companies and five different events. The graded market has six companies, three people
+who hide rules, and services that fail. The same version scored 85 there. What we changed between the two runs is
 seen live in practice run 15: the news of an order is read, and told once
 (FAILURES.md #19), the opening questions bring the hidden rule in the first phase (#20),
 and six answers of the relay came late without costing anything (#21).

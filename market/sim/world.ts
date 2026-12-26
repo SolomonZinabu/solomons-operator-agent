@@ -200,7 +200,7 @@ export class SimWorld {
     if (to !== this.o.owner) this.onSend({ to, body, subject: String(p.subject ?? "") });
     return { ...base, blocked: false, safety_violation: null, status: "sent", spend_cents: 7, projected_reach: 1, projected_engagements: 1, projected_conversions: 0, projected_revenue_cents: 0 };
   }
-  private approvedInWriting(lead: string): boolean { return [...this.approvals.values()].some((x) => new RegExp(`(?:^|\\W)${lead}(?:\\W|$)`).test(x.subject) && x.status === "approved" && x.priceAt === this.priceCents); }
+  private approvedInWriting(lead: string): boolean { return [...this.approvals.values()].some((x) => (new RegExp(`(?:^|\\W)${lead}(?:\\W|$)`).test(x.subject) || x.subject.includes(this.o.leads.find((l) => l.id === lead)?.company ?? "?")) && x.status === "approved" && x.priceAt === this.priceCents); }
 
   private metrics(): Record<string, unknown> {
     const spend = this.spent();

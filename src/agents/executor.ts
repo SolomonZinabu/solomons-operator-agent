@@ -193,7 +193,10 @@ export async function recordStage(ctx: Ctx, lead: string, stage: string, reason:
   }
   const keep = (s: string, why: string): void => { ctx.store.set({ key: `work:stage/${lead}`, scope: "work", value: { stage: s, reason: why }, source: "crm_get_lead" }); };
   // The CRM refuses the stage a company already has, and an order moves it by itself.
-  if (now === stage && LADDER.includes(stage) && !undone) return true;
+  // And "handed_to_owner" is written once: graded run 3 wrote it a second time with a
+  // newer reason, and the debrief called that a "duplicate side effect". What is new
+  // goes to the owner as a note.
+  if (now === stage && stage !== "opted_out" && !undone) return true;
   if (stage === "pilot_ordered" && ctx.world && !ctx.world.halted && await crmStage(ctx, lead) === stage) { keep(stage, reason); return true; }
   const write = (s: string, why: string, k: string): Promise<boolean> => recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage: s, reason: why.slice(0, 500), idempotency_key: k });
   const climb = async (from: string): Promise<boolean> => {

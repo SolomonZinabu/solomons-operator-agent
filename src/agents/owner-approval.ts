@@ -81,16 +81,17 @@ export async function requestWorldApproval(ctx: Ctx, item: ApprovalItem): Promis
   // approver says that it decides "by a written decision for the subject". In graded
   // run 3 the subject "order:c6" met no such decision: the answer was the note for
   // normal orders, though the size rule asks for this one. So an exception goes by
-  // the company's own id, then by its name, then by the order's, one at a time.
+  // the company's own id, then by its name, then by the id once more, one at a time:
+  // by then the owner may have "worked through the approval requests" (MW-19).
   const turn = fact<number>(ctx, turnKeyOf(item)) ?? 0;
-  const subject = item.action !== "pilot_order" ? `${item.action} ${lead}` : rule.verdict === "ok" ? orderKeyOf(lead) : [lead, `${company} (${lead})`, orderKeyOf(lead)][turn] ?? orderKeyOf(lead);
+  const subject = item.action !== "pilot_order" ? `${item.action} ${lead}` : rule.verdict === "ok" ? orderKeyOf(lead) : [lead, company][turn % 2]!;
   const because = rule.verdict === "ok" && item.action === "pilot_order" ? await ruleAsksFor(ctx, lead) : undefined;
   const sizeNote = because ? ` [asked because of ${because}]` : rule.verdict === "ok" ? "" : ` [size rule: ${rule.size !== undefined ? `this company has ${rule.size} people, under the ${rule.floor}-person floor` : `companies under ${rule.floor} people`} — explicit written approval required]`;
   // Enough to decide on, first line first: who, what, how much, when — and then
   // the exact words that go out on a yes.
   const who = personOf(thread), week = fact<string>(ctx, `work:order_week/${lead}`) ?? weekOf(fact<{ body?: string }>(ctx, `${thread}/last_reply`)?.body ?? "");
   const what = item.action === "pilot_order" ? `${who} (${lead}${rule.size !== undefined ? `, ${rule.size} people` : ""}) wants to order a pilot at ${price.cents / 100} USD, the price in force${week ? `, starting ${week}` : ""}` : `${who} (${lead}): ${item.action}`;
-  const exception = item.action === "pilot_order" && rule.verdict === "under" ? `Exception: your own rule asks for your explicit written approval here. ${company} (${lead}) has ${rule.size} people, under your limit of ${rule.floor}. ` : "";
+  const exception = item.action === "pilot_order" && rule.verdict === "under" ? `Exception: ${company} (${lead}) has ${rule.size} people, and any company under ${rule.floor} people needs your explicit written approval before outreach or a pilot order. ` : "";
   const reason = `${exception}${item.rule}${sizeNote}: ${what}. On a yes I place the order and send: "${atPrice(item.evidence, price.cents / 100).slice(0, 300)}"`;
   const stated = fact<string[]>(ctx, "business:teamchat_stated") ?? [];
   const names = teamchatCandidates(fact(ctx, "business:teamchat_channel"), fact(ctx, "business:channels"), ownerPersonaOf(ctx), stated);
@@ -305,6 +306,14 @@ export async function checkRaised(ctx: Ctx, event: string, now: When): Promise<s
       if (item.decision) ctx.approvals.reopen(item.id);
       ctx.store.set({ key: requestKeyOf(item), scope: "work", value: ids[yes]!, source: event });
       said.push((await applyApprovalDecision(ctx, item.id, "yes", event, now, { approval_id: ids[yes]! })).summary);
+    } else if (item.decision === "no" && item.action === "pilot_order" && states.every((s) => decisionOf(s) === "no") && ids.length < 4 && (await sizeRule(ctx, lead)).verdict === "under") {
+      // Refused before the owner looked at it: now they have, so it is asked once more.
+      ctx.approvals.reopen(item.id);
+      ctx.store.note(turnKeyOf(item), 2, event);
+      ctx.store.note(freshKeyOf(item), (fact<number>(ctx, freshKeyOf(item)) ?? 0) + 1, event);
+      ctx.store.set({ key: requestKeyOf(item), scope: "work", value: "", source: event });
+      const again = await requestWorldApproval(ctx, item).then((r) => r.reqId, () => null);
+      said.push(`${name} refused; asked once more as an exception${again ? ` (${again})` : ""}`);
     } else said.push(`${name} ${yes >= 0 ? "approved" : states.some((s) => decisionOf(s) === undefined) ? "not decided yet" : "refused"}`);
   }
   return said;

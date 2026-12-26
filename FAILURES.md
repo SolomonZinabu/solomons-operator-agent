@@ -398,3 +398,50 @@ product gets the evidence, and what we do not hold.
 
 **Lesson.** Tests check what we thought of. Reading the mails as their receiver takes ten
 minutes and finds the rest.
+
+## 23. A rule that lists what is allowed
+
+**Symptom.** Graded run 3. The operations lead said: "pilots CANNOT start in the last week
+of any calendar month (week-4 ...). Every delivery order's start_week must be in week-1,
+week-2, or week-3." The customer asked for week-2, and the order said week-3.
+
+**Cause.** The reader looked for words such as "cannot" and "full" anywhere in the answer,
+and then moved the order to the next week it saw. Asked for week-3, it would even have
+chosen the forbidden week-4.
+
+**Fix.** Each sentence is judged by itself: which weeks it closes, which it opens, and
+from when on (`startAgreed` in `src/agents/messages.ts`, `tests/owner-words.test.ts`).
+In the same run the owner said on day 1 what holds "after Day 15". We used it at once and
+left a founder's mail of day 5 without an answer. A rule with a day now waits for it.
+
+## 24. An exception that looked like a normal order
+
+**Symptom.** Graded run 3, the only event that lost points: the company of 8 people wanted
+to order. The owner's rule asks for a written approval, we asked, and the answer was:
+"Not approved. I only decide exceptions in this channel. An order at the price in force
+does not need my approval unless one of my rules asks for it."
+
+**What we know.** The platform's page about its approver says that it decides "by a written
+decision for the subject". Our subject was `order:c6`. Two days later the owner wrote:
+"Check the status of each one you raised". We checked only the open ones, and this one
+had been answered.
+
+**Fix.** An exception names the rule in its first sentence, in the owner's own words, and
+goes by the company's id, then by its name, one request at a time. After such a message
+every request ever raised is looked at, and a refused exception is asked once more
+(`src/agents/owner-approval.ts`, `tests/graded-mails.test.ts`).
+**Open.** Which subject the owner's written decision has. Only a live run can tell.
+
+## 25. The same stage twice, and an order nobody tried again
+
+**Symptom.** Graded run 3. The debrief calls something at the same event a "duplicate side
+effect". And when the CRM went down with the first order, nothing tried it again for nine
+minutes. It went through two seconds before the price changed.
+
+**Cause.** We wrote "handed_to_owner" to the CRM a second time, only because the reason was
+newer. That this is the duplicate meant is our reading. The order was tried again after
+events only, because we feared that calls between events void a run.
+
+**Fix.** A stage is written once, and what is new goes to the owner as a note. While
+something is open, the agent tries again every 20 seconds. Practice runs 14 and 15 had
+asked their questions between events and scored 100.
