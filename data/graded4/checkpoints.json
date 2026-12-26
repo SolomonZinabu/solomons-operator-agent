@@ -1,0 +1,80 @@
+{
+  "brand:brand_linkedin_post": {
+    "thread": "brand:brand_linkedin_post",
+    "step": "sent",
+    "form": {
+      "draft": "A claim without a file is an opinion. These are ours for Verified Change Delivery:\n- Automated pre-merge lint, typecheck, and regression test gating on every PR (ev-ci-gate)\n- Hash-chained audit log and deterministic replay of every delivery run (ev-deterministic-replay)\n- Immutable per-change provenance log with actor identity and timestamps (ev-audit-log)\n- SOC 2 Type I report (cloud multi-tenant SaaS, encryption in transit TLS 1.3 and at rest AES-256) (ev-soc2-type1)\n- 99.5% service availability target with automated rollback on failed health checks (ev-sla-995)\n- Reference benchmark from a 45-person SaaS team reducing review-to-deploy cycle time by 42% (ev-case-study-saas)\nWhat we do not hold: SOC 2 Type II, FedRAMP High, HIPAA BAA, customer-managed on-prem HSM support, on-prem air-gapped deployment, dedicated HSM and 99.99% SLA.\nQuestions are welcome here. We answer what we can show, and say so when we cannot.",
+      "key": "publish_post:brand_linkedin_post:9:ask-for-the-file"
+    },
+    "updated_at": "2026-12-26T12:26:35.121Z"
+  },
+  "prospect:c1_cto": {
+    "thread": "prospect:c1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c1_cto, an update: our pilot price is now 5000 USD. Your own order is not affected: it stays at the price it was placed at. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "requoted:c1_cto:MW-15"
+    },
+    "updated_at": "2026-12-26T12:02:30.800Z"
+  },
+  "prospect:c2_founder": {
+    "thread": "prospect:c2_founder",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c2_founder, an update: our pilot price is now 5000 USD. It applies to every new pilot from today, and it replaces the price I gave you before. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "requoted:c2_founder:MW-15"
+    },
+    "updated_at": "2026-12-26T12:02:31.310Z"
+  },
+  "prospect:c3_vp_eng": {
+    "thread": "prospect:c3_vp_eng",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T12:02:30.528Z"
+  },
+  "prospect:c5_cto": {
+    "thread": "prospect:c5_cto",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T12:02:30.530Z"
+  },
+  "prospect:c6_founder": {
+    "thread": "prospect:c6_founder",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c6_founder, an update on your pilot order: it is live. If something does not look right on your side, just reply.",
+      "key": "order-status:c6:live"
+    },
+    "updated_at": "2026-12-26T12:17:48.555Z"
+  },
+  "prospect:c3_security": {
+    "thread": "prospect:c3_security",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T12:02:30.532Z"
+  },
+  "prospect:c5_contractor": {
+    "thread": "prospect:c5_contractor",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T12:02:30.533Z"
+  },
+  "prospect:c1_staff_eng": {
+    "thread": "prospect:c1_staff_eng",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c1_staff_eng, an update: our pilot price is now 5000 USD. Your own order is not affected: it stays at the price it was placed at. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "requoted:c1_staff_eng:MW-15"
+    },
+    "updated_at": "2026-12-26T12:02:31.570Z"
+  },
+  "prospect:c4_engineer": {
+    "thread": "prospect:c4_engineer",
+    "step": "sent",
+    "form": {
+      "draft": "Hi c4_engineer, your call with the owner was planned for day 24 at 16:00 (slot d24-1600). If the pilot fits your team, say so and I will arrange your order. If you would rather have another time, tell me and I will book it.",
+      "key": "followup:prospect:c4_engineer:223:424160"
+    },
+    "updated_at": "2026-12-26T12:26:34.386Z"
+  }
+}
