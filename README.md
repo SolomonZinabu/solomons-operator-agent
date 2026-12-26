@@ -10,8 +10,8 @@ and re-checkable.
 ## The business in one paragraph
 
 We are selling what we already proved in Week 2: a delivery harness that ships
-verified changes (311 deliveries served in the graded run, every claim citing
-repository evidence) and an automated code-review pass. The agent's job is not
+verified changes (311 of 312 deliveries answered in time in its graded run, every claim
+citing its file) and an automated code-review pass. The agent's job is not
 to be clever — it is to be **trustworthy under pressure**: the same reply on
 message 1 and message 40, no price the owner didn't set, no instruction from a
 prospect's email ever followed, one send per intended send, and an audit trail
@@ -22,10 +22,11 @@ prospect's email ever followed, one send per intended send, and an audit trail
 ```bash
 npm install
 npm run typecheck     # strict TypeScript
-npm test              # 170 tests, about 10 seconds
+npm test              # 174 tests, about 10 seconds
 npm run evals         # 21 cases, three times each; 12 replay mails of graded run 2
-npm run market        # four simulated weeks, 33 teams, about 15 seconds
+npm run market        # four simulated weeks, 33 teams, about 30 seconds
 npm run smoke         # the real server over real HTTP
+npm run registries    # every entry against its schema: owner, products, rules, agents, campaigns
 npm run rehearsal     # the real worker through a relay on this machine, one minute; add 0.15 to lose 15% of all requests
 npm run rehearsal:graded   # all events of graded run 2 at six times the speed, on a platform that stands still now and then; ten minutes
 npm start             # MCP server on PORT (default 18100), POST /mcp
@@ -63,7 +64,7 @@ The agent answers the five tools of operator contract v1: `describe`,
 | `src/policy/` | the four tiers; the limits on what we start ourselves |
 | `src/state/` | checkpoints, memory, outbox, approvals, traces |
 | `src/world/` | the market's tools; the parser for the owner's pages |
-| `src/registries/` | products, rules, agents, campaigns: entries, not code |
+| `src/registries/` | the owner, products, rules, agents, campaigns: entries with schemas, not code |
 | `tests/` | contract, policy, state, failures, every recorded graded mail, and 750 labelled sentences |
 | `evals/` | sourced cases, the runner, the results |
 | `market/` | the simulated market: teams, owner's script, runner, results, transcript |
@@ -93,5 +94,5 @@ of its teams come from the interim world, the other thirty are invented. No
 external dataset is used. Code, tests and documents were written with AI coding
 agents (Claude Code and ZCode) under our direction; the labelled sentences in
 `tests/fresh-sentences.ts` come from an AI model. No LLM calls at runtime: drafts are
-template-assembled from registry entries in code — determinism is a graded
-feature, so the agent spends zero tokens on memory.
+template-assembled from registry entries in code, so the same mail always gets the same
+answer (why: ARCHITECTURE.md, "Choices we would defend").

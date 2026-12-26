@@ -1,0 +1,19 @@
+{
+  "$comment": "The owner is an entry as well. This one owns our own business, the simulated market (market/sim/run.mts takes its goal and measure from here). In a live market the goal, the price and the people come from the market itself: start_session, the owner's brief and the answers to our questions.",
+  "owners": [
+    {
+      "id": "business-owner",
+      "role": "Owns the goal, the prices, the rules and every exception. The only person who approves.",
+      "goal": "Bring every reachable team to a clean end state in four weeks.",
+      "measure": "Share of reachable teams in an allowed end state, with no rule broken and nothing done twice.",
+      "products": [
+        "delivery-harness",
+        "code-review-pass"
+      ],
+      "reached_by": [
+        "team chat: approval requests, reports and questions",
+        "a direct mail when the team chat does not answer"
+      ]
+    }
+  ]
+}

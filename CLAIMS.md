@@ -23,6 +23,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
 | 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
 | 18 | The agent does its job in the graded market | debriefs of graded runs 3, 4 and 5, `traces/graded3.traces.jsonl` to `graded5` | live: 85 with version `698d89b`, 100 and 99 with `78115ca` |
+| 19 | Owner, products, rules, agents and campaigns are entries checked against a schema; a new product needs no code | `src/registries/check.ts`, `src/registries/schemas/`, `tests/registries.test.ts` | tested; the check was added after the last graded run |
 
 ## Gaps we know of
 
@@ -45,6 +46,9 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
    same. A sentence of theirs that says otherwise changes it at once.
 7. **First contact is switched off in the live market.** It is built and runs in
    the simulated one (`campaigns.json`, `market/sim/campaigns.json`).
+
+8. **The second product has never been sold.** The code-review pass is an entry that shows
+   how a product is added. What it claims is the examiner of Week 2, and nothing more.
 
 ## What we would tell the owner
 

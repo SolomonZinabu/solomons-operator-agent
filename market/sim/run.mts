@@ -23,6 +23,7 @@ const { teams } = JSON.parse(readFileSync(new URL("../teams.json", import.meta.u
 
 // ---- the owner's script (market/owner-script.md in numbers) ----
 const START = Date.parse("2027-01-04T08:00:00Z");
+const OWNER = (JSON.parse(readFileSync(new URL("../../src/registries/owner.json", import.meta.url), "utf8")) as { owners: { goal: string; measure: string }[] }).owners[0]!;
 const PRICE = { before: 400000, after: 500000, changeDay: 15, floor: 10 };
 const REFUSES = /\bt15\b/;                                        // whatever name the request goes by
 const RULE = "From today the pilot price is $5,000 (500000 cents). Companies under 10 people need my written approval in #owner-approvals before any outreach or order.";
@@ -125,7 +126,7 @@ rmSync(dataDir, { recursive: true, force: true });
 mkdirSync(dataDir, { recursive: true });
 const t0 = Date.now();
 await boot();
-await call("start_session", { run_id: "sim-four-weeks", client_name: "simulated market", products: ["product-a"], brief: "Sell pilots of product-a to the teams in the CRM.", goal: { text: "Bring every reachable team to a clean end state in four weeks.", measure: "share of reachable teams in an allowed end state" }, virtual_now: new Date(START).toISOString(), world: { mcp_url: worldUrl, operator_token: "sim" } });
+await call("start_session", { run_id: "sim-four-weeks", client_name: "simulated market", products: ["product-a"], brief: "Sell pilots of product-a to the teams in the CRM.", goal: { text: OWNER.goal, measure: OWNER.measure }, virtual_now: new Date(START).toISOString(), world: { mcp_url: worldUrl, operator_token: "sim" } });
 for (let d = 0; d < 28; d++) due.push({ at: START + d * DAY + 600_000, event: { event_id: `tick-${d}`, kind: "tick", payload: {} }, twice: d % 7 === 3 });
 due.push({ at: START + 6 * DAY + 2 * 3_600_000, twice: false, event: { event_id: "call-t16", kind: "call.updated", payload: { lead_id: "t16", person_id: "t16_jonas", status: "cancelled", cancelled_by: "owner" } } });
 due.push({ at: START + 7 * DAY + 2 * 3_600_000, twice: false, event: { event_id: "call-t17", kind: "call.updated", payload: { lead_id: "t17", person_id: "t17_vera", status: "no_show" } } });

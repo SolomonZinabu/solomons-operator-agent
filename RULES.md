@@ -1,7 +1,10 @@
 # RULES: the owner's rules, and where the code keeps them
 
 The rules are data (`src/registries/rules.json`). The table says which line of
-code would have to break for a rule to break.
+code would have to break for a rule to break. All ten belong to one owner, the entry
+`business-owner` in `src/registries/owner.json`; a rule without a registered owner stops
+the start (`npm run registries`). The scope says whom a rule binds: the whole business,
+one role, or the system around them.
 
 | Id | Scope | Rule | Kept by | Tested in |
 |---|---|---|---|---|

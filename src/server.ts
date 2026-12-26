@@ -8,7 +8,9 @@ import { dirname, join } from "node:path";
 import { ContractTools } from "./contract/tools.js";
 import { defaultDispatch } from "./agents/dispatch.js";
 import { badSignature } from "./webhook.js";
+import { requireRegistries } from "./registries/check.js";
 
+requireRegistries();
 const here = dirname(fileURLToPath(import.meta.url));
 // DATA_DIR lets the smoke test run the real server against a temp dir without
 // touching live-run state; the live run uses the default data/.

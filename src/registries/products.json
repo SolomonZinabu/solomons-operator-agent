@@ -1,27 +1,58 @@
 {
-  "$comment": "Products are entries, not code (the Week 3 brief: a SECOND product proves entries-not-code). Every capability claim cites its evidence file in the Week 2 repo.",
+  "$comment": "Products are entries, not code. Every claim names the file in the Week 2 repository (github.com/SolomonZinabu/verified-delivery-harness) that backs it. The second product has never been sold: it is registered to show that a product is an entry.",
   "products": [
     {
       "id": "delivery-harness",
       "name": "Delivery harness (per accepted change)",
-      "price": { "pilot": { "changes": 3, "usd": 360 }, "per_change_usd": 120 },
+      "delivers": "One change or one small service: built, checked by tests written apart from it, and delivered over the Factory contract with an order status.",
+      "for_whom": "Software teams with more changes waiting than people to review them, who can state their rules.",
+      "price": {
+        "pilot": {
+          "changes": 3,
+          "usd": 360
+        },
+        "per_change_usd": 120
+      },
       "delivery_channel": "Factory contract v1 (describe / submit_order / order_status / deliver)",
       "claims": [
-        { "text": "Contract check 9/9 rules passed", "evidence": "week2 repo: gates/, deliveries/" },
-        { "text": "311 deliveries served in the graded run, 100% availability", "evidence": "week2 repo: deliveries/01a29086*.json" },
-        { "text": "The model never decides money", "evidence": "week2 repo: src/larkspur/arithmetic.ts" }
+        {
+          "text": "All nine rules of the Factory contract check passed",
+          "evidence": "week2 repo: CLAIMS.md, claim 1"
+        },
+        {
+          "text": "311 of 312 deliveries answered in time in the submitted graded run, none done twice",
+          "evidence": "week2 repo: deliveries/01a29086-3fdc-7412-a0cd-eec55c2a7149.json; CLAIMS.md, claim 10"
+        },
+        {
+          "text": "No model decides an amount of money while it serves",
+          "evidence": "week2 repo: src/larkspur/arithmetic.ts"
+        }
       ],
-      "does_not_do": ["open-ended product design", "migrations", "anything needing human sign-off inside the customer's compliance boundary"]
+      "does_not_do": [
+        "open-ended product design",
+        "migrations",
+        "anything needing human sign-off inside the customer's compliance boundary"
+      ]
     },
     {
       "id": "code-review-pass",
       "name": "Code-review pass (per repo)",
-      "price": { "usd_per_repo_per_month": 25 },
-      "delivery_channel": "pull-request review with findings ranked by severity",
+      "delivers": "One automated pass of checks over a change before its release. The checks are written apart from the code, and a failed one holds the release.",
+      "for_whom": "Teams that have code already and want a second, independent look before each release.",
+      "price": {
+        "usd_per_repo_per_month": 25
+      },
+      "delivery_channel": "a record of every check and its result",
       "claims": [
-        { "text": "One automated review pass over a pull request", "evidence": "week2 repo: checks/ and RELEASES.md" }
+        {
+          "text": "The same examiner released halden-trail after 13 checks and caught 6 of 6 planted bugs",
+          "evidence": "week2 repo: checks/halden-trail/GATE-RECORDS.md; RELEASES.md"
+        }
       ],
-      "does_not_do": ["style debates", "anything the CI cannot re-run"]
+      "does_not_do": [
+        "style debates",
+        "anything the checks cannot run again"
+      ]
     }
   ]
 }

@@ -1,7 +1,7 @@
 # AUTONOMY: what it does alone, what waits, what never happens
 
 Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
-(simulated market) or `traces/graded2.traces.jsonl` (graded run 2).
+(simulated market), `traces/graded2.traces.jsonl` or `traces/graded4.traces.jsonl` (live).
 
 ## It does this alone
 
@@ -39,7 +39,8 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
   decision, and without one it quotes the price in force and passes the wish on.
   [sim `t10-m1`: "your colleague promised us 30% off"]
 - **Anything for a company under the owner's size limit**, the first reply
-  included. [sim `t15-m2`: the owner said no, so the customer got no mail]
+  included. [sim `t15-m2`: the owner said no, so the customer got no mail; graded run 4
+  `MW-17`: 8 people, asked, approved in writing, then ordered at 5,000 USD]
 - **Any new text.**
 
 It talks to the people the owner's brief names, four or five short questions each,

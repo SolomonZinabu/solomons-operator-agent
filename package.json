@@ -12,6 +12,7 @@
     "relay": "tsx src/relay-worker.ts",
     "supervise": "tsx scripts/supervise.mts",
     "smoke": "tsx scripts/smoke.mts",
+    "registries": "tsx scripts/check-registries.mts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --import ./tests/setup.mjs --test tests/*.test.ts",
     "evals": "node --import tsx evals/run.mts",

@@ -12,6 +12,7 @@ import { Traces } from "./state/traces.js";
 import { runRelayLoop } from "./relay.js";
 import { argsOf, toolOf, webhookEvent } from "./relay-item.js";
 import { steadyLine } from "./net.js";
+import { requireRegistries } from "./registries/check.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,7 @@ const relayUrl = process.env.SIMHOURS_RELAY_URL;
 const relayKey = process.env.SIMHOURS_RELAY_KEY;
 if (!relayUrl || !relayKey) throw new Error("SIMHOURS_RELAY_URL / SIMHOURS_RELAY_KEY missing from market/.env");
 
+requireRegistries();
 steadyLine();
 process.env.HEARTBEAT_S ??= "20";                                // open work is tried again between events
 

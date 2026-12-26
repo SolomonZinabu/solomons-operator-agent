@@ -56,6 +56,15 @@ for (const run of runs) {
   }
   index.push(`| ${run} | ${lines} lines | ${facts} | ${existsSync(w) ? "yes" : "—"} |`);
 }
+index.push("", "## How to read a line", "", "One line of a trace is one step.", "",
+  "| Field | Means |", "|---|---|",
+  "| `at` | the real time of the step |",
+  "| `event_id` | the trigger: the event that caused it, `heartbeat` between events, `webhook:…` for news from the market |",
+  "| `agent` | the role that did it; `relay` is the raw traffic with Sim Hours |",
+  "| `context` | what the role was given for a decision: the mail, the price in force, how many evidence files |",
+  "| `action`, `tier`, `key` | what it did, whether that waits, is told or is done, and the fixed key that stops a repeat |",
+  "| `model`, `spend_cents` | the model (always `none`: no step calls one) and what the market charged |",
+  "| `summary` | what happened and why, in words; a payload as the market sent it |");
 index.push("", "The simulated market (`npm run market`) adds `traces/sim.traces.jsonl` and `memory/sim-week-1.json` to `sim-week-4.json`: the memory as it stood at the end of each simulated week.");
 writeFileSync(join(tracesDir, "README.md"), index.join("\n") + "\n");
 writeFileSync(join(memoryDir, "README.md"), index.join("\n") + "\n");

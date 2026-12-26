@@ -38,10 +38,18 @@ We expected to run several agents. Two things changed our mind.
 - **The work has one customer thread and one price.** Two agents that both may
   write to a customer need a lock. One queue of events is that lock.
 
-So the five agents are roles, entries in `registries/agents.json`. Each names
-what it may see and the only kinds of action it may propose. `roster.ts` checks
-the entries at start; the gate refuses an action no role proposes. Separate
-processes would pay off if the roles needed different models or had to run at
+So the five agents are roles, entries in `registries/agents.json`. Each names what it may
+see, the market's tools its work calls, and the only kinds of action it may propose. The
+gate refuses an action no role proposes.
+
+| Role | Tools of the market | May propose |
+|---|---|---|
+| research | `policy_*`, `view`, lead and channel lists, `ask_person` | nothing: it writes facts |
+| outreach | send on a channel, channel metrics | posts, first contact, follow-ups |
+| conversation | inbox, send, calendar, quotes, discount check, opt-outs, `ask_person` | replies, calls, discounts |
+| pilot | approval requests, orders and their status, `ask_person` | orders |
+| lead | team chat, policy update, stages, metrics | reports, hand-offs |
+ Separate processes would pay off if the roles needed different models or had to run at
 the same time. Today none of them calls a model: replies are templates filled
 from facts, so the same mail gets the same answer every time, at no cost.
 
@@ -88,10 +96,14 @@ from facts, so the same mail gets the same answer every time, at no cost.
 
 | To add | Edit | Checked by |
 |---|---|---|
+| the owner, their goal and measure | `registries/owner.json` | every rule and product names its owner |
 | a product | `registries/products.json` | `currentPrice` |
 | a rule or its limit | `registries/rules.json` | `policy/tiers.ts`, `policy/outreach.ts` |
 | an agent role, or what it may do | `registries/agents.json` | `agents/roster.ts` |
 | a campaign, a post, a first-contact text | `registries/campaigns.json` | `agents/campaigns.ts` (refuses a text with a price) |
+
+Each file has a schema (`registries/schemas/`). The agent checks all entries before it
+starts and names the one that is wrong (`registries/check.ts`, `npm run registries`).
 
 ## Choices we would defend
 

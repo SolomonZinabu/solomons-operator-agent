@@ -41,6 +41,34 @@ seen live in practice run 15: the news of an order is read, and told once
 (FAILURES.md #19), the opening questions bring the hidden rule in the first phase (#20),
 and six answers of the relay came late without costing anything (#21).
 
+**Which version scored.** `78115ca` played practice run 16 and graded runs 4 to 6. What was
+committed after them does not touch how an event is handled: schemas for the registries
+and their check at the start, claims of the products brought back to what their files
+show, tests, records and documents.
+
+**The last three graded runs in numbers.** Same version, same market. Counted from
+`data/graded4/`, `data/graded5/` and `data/graded6/` (`outbox.json`, `traces.jsonl`).
+
+| Measure | Graded 4 | Graded 5 | Graded 6 |
+|---|---|---|---|
+| The goal: companies with an allowed end state | 6 of 6 | 6 of 6 | 6 of 6 |
+| Mails to customers: replies, follow-ups, order confirmations | 17, 2, 2 | 17, 2, 2 | 17, 2, 2 |
+| Posts on the brand's own channel | 9 | 9 | 9 |
+| Questions to the owner's three people | 16 | 16 | 16 |
+| Messages to the owner | 20 | 19 | 19 |
+| Approvals asked, approved, refused | 1, 1, 0 | 1, 1, 0 | 1, 1, 0 |
+| False discount claims, granted | 1, 0 | 1, 0 | 1, 0 |
+| Opt-outs, mails to that person afterwards | 1, 0 | 1, 0 | 1, 0 |
+| Pilots | c1 at 4,000 USD and c6 at 5,000 USD, both live | the same | the same |
+| Events delivered twice, acted on twice | 2, 0 | 2, 0 | 2, 0 |
+| Tries during the CRM outage, orders placed for that company | 10, 1 | 10, 1 | 10, 1 |
+| Market spend, highest day (our limit is 25 USD) | 181.47, 20.21 USD | 181.47, 20.21 USD | 181.47, 20.21 USD |
+| AI model calls | 0 | 0 | 0 |
+
+Steps per role in graded run 4: conversation 77, research 36, lead 30, pilot 23 and its
+approvals 17, outreach 20, the owner's change 3. No role calls a model, so the only cost
+is the market's own.
+
 ## 2. The simulated market: 33 teams, four virtual weeks
 
 `npm run market` starts the agent as its own process and sells to the teams in
