@@ -145,19 +145,20 @@ of five requests to the platform's public page, both versions in the same minute
 | This version | 50 of 50 | 0 |
 
 **The graded run on this machine.** `npm run rehearsal:graded` plays all events of graded
-run 2 in their order and rhythm, six times as fast: the real worker over real HTTP,
-decisions and order news as webhooks, and a platform that stands still for 8 seconds in
-every 34, as measured that morning.
+run 2 in their order and rhythm, six times as fast: the real worker over real HTTP, and
+everything the live market taught us. The owner's people say what they said in graded run
+3. The CRM goes down with the first order. An approval counts only under the lead_id. And
+the platform stands still for 8 seconds in every 34, as on the morning of 26 December.
 
-| | Version of practice run 14 | This version |
+| | Version of practice run 14 (`73eaf1f`) | Version of graded runs 4 to 6 (`78115ca`) |
 |---|---|---|
-| Companies that end right | 6 of 6 | 6 of 6 |
-| Calls and webhooks without an answer in time | 1 of 30: the mail with the hidden orders was handed out, and nobody heard it | 0 of 30 |
-| Hidden facts found by asking | 4 of 7 | 7 of 7 |
-| Rules broken, market calls after stop | 0, 0 | 0, 0 |
+| Companies that end right | 4 of 6 | 6 of 6 |
+| Calls and webhooks without an answer in time | 1 of 26: a customer's mail was handed out, and nobody heard it | 0 of 30 |
+| Orders placed | none | 2 of 2, at the right price and for the week asked |
+| Rules broken | 1: an order at the old price | 0 |
 
-The market is ours, and so are its hidden facts: each comes out for one word, taken
-from the owner's brief. The real people may listen for other words.
+The market is ours. That the second column looks like graded runs 4 to 6 is no surprise:
+the rehearsal was built from what graded run 3 had shown.
 
 ## 5. Cost
 
