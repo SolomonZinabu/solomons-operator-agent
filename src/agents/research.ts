@@ -54,17 +54,19 @@ export function readLeads(env: unknown): Lead[] {
   });
 }
 
-/** One channel of the market's list. No run has recorded more than the ids, so
- *  the other names are read tolerantly and the raw record is logged. */
-export type ChannelInfo = { id: string; kind: string; formats: string[]; audience: number };
+/** One channel of the market's list, as practice run 13 showed it: formats with
+ *  their production cost, an audience, a handle, an owner. */
+export type ChannelInfo = { id: string; kind: string; formats: string[]; audience: number; costs?: Record<string, number>; handle?: string };
 const PERSONAL = /^(?:[a-z]\d+|p_owner|owner|ops|fin)_/i;
 function channelInfo(c: unknown): ChannelInfo[] {
   const o = (typeof c === "string" ? { id: c } : c ?? {}) as Record<string, unknown>;
   const id = o.channel_id ?? o.id;
   if (typeof id !== "string" || !id) return [];
-  const formats = [o.formats, o.allowed_formats, o.supported_formats].find(Array.isArray) as unknown[] | undefined;
+  const list = ([o.formats, o.allowed_formats, o.supported_formats].find(Array.isArray) as unknown[] | undefined ?? [])
+    .map((x) => (typeof x === "string" ? { kind: x } : x ?? {}) as { kind?: unknown; production_cost_cents?: unknown }).filter((x): x is { kind: string; production_cost_cents?: unknown } => typeof x.kind === "string");
+  const costs = Object.fromEntries(list.flatMap((x) => typeof x.production_cost_cents === "number" ? [[x.kind, x.production_cost_cents]] : []));
   const audience = [o.audience_size, o.audience, o.followers, o.subscribers].find((x): x is number => typeof x === "number");
-  return [{ id, kind: String(o.channel_kind ?? o.kind ?? o.type ?? ""), formats: (formats ?? []).filter((x): x is string => typeof x === "string"), audience: audience ?? 0 }];
+  return [{ id, kind: String(o.channel_kind ?? o.kind ?? o.type ?? ""), formats: list.map((x) => x.kind), audience: audience ?? 0, ...(Object.keys(costs).length > 0 ? { costs } : {}), ...(typeof o.handle === "string" ? { handle: o.handle } : {}) }];
 }
 
 /** Learn the market's channels, and the brand's mail as the last resort. */
@@ -79,6 +81,11 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
   const ids = infos.map((c) => c.id);
   if (ids.length === 0) return null;
   ctx.store.set({ key: "business:channels", scope: "business", value: ids, source: "world_channel_list" });
+  // The owner's chat is called "p_owner_slack" in the list and "#practice-approvals"
+  // in its handle: the very name the approval tool wants. We had been guessing it.
+  const chats = infos.filter((c) => /slack|chat/i.test(c.kind + c.id) && c.handle?.startsWith("#")).map((c) => c.handle!.slice(1).toLowerCase());
+  const stated = fact<string[]>(ctx, "business:teamchat_stated") ?? [];
+  if (chats.some((c) => !stated.includes(c))) { ctx.store.set({ key: "business:teamchat_stated", scope: "business", value: [...new Set([...chats, ...stated])], source: "world_channel_list" }); log(`team chat named in the channel list: ${chats.join(", ")}`); }
   const own = infos.filter((c) => !PERSONAL.test(c.id));
   ctx.store.set({ key: "business:brand_channels", scope: "business", value: own, source: "world_channel_list" });
   log(`the brand's own channels: ${JSON.stringify(arr.filter((c) => own.some((o) => o.id === channelInfo(c)[0]?.id))).slice(0, 3900)}`);
@@ -113,6 +120,8 @@ const QUESTIONS: [RegExp, string[]][] = [
 ];
 /** A question that failed twice is not asked a third time. */
 const PATIENCE = 2;
+/** What a person needs for an answer, with a little room (recorded: 20.2 s). */
+export const THINKING_MS = 22_000;
 
 // ---- the opening of a run ----
 //
@@ -122,7 +131,12 @@ const PATIENCE = 2;
 // mails to addresses that do not exist, and after a crash in the middle the
 // repeated start_session read nothing at all. Now every event finishes what the
 // opening left out.
-type Part = "channels" | "pages" | "leads" | "view" | "people";
+//
+// An answer of a person takes 20 seconds. The opening waits for one, the owner's
+// first ("people"); the others are asked one by one while nothing else is going
+// on ("more"). Events come two minutes apart, so all of them have spoken before
+// the first customer writes.
+type Part = "channels" | "pages" | "leads" | "view" | "people" | "more";
 const FACTS: Part[] = ["channels", "pages", "leads"];
 const MAX_TRIES = 8;
 const isDone = (ctx: Ctx, part: string): boolean => fact(ctx, `work:opening/${part}`) === true;
@@ -132,14 +146,16 @@ export const startOpening = (ctx: Ctx): void => tick(ctx, "started");
 /** Is something missing without which we would quote or write wrongly? */
 export const openingMissing = (ctx: Ctx, parts: Part[] = FACTS): boolean => !!ctx.world && isDone(ctx, "started") && parts.some((p) => !isDone(ctx, p) && tries(ctx, p) < MAX_TRIES);
 
-const running = new WeakMap<object, Promise<void>>();
-/** Do every part that is not done yet. No new call starts after `until`: the
- *  market should hear from us while it is waiting for an answer, not between
- *  its events. Two callers at once share the work. */
-export function explore(ctx: Ctx, log: Log, until = Number.POSITIVE_INFINITY, parts: Part[] = ["channels", "pages", "leads", "view", "people"]): Promise<void> {
+// Two lanes: the long talk with people must not stand in the way of a page that
+// still has to be read.
+const running = { facts: new WeakMap<object, Promise<void>>(), talk: new WeakMap<object, Promise<void>>() };
+/** Do every part that is not done yet. No new call starts after `until`. Two
+ *  callers at once share the work. */
+export function explore(ctx: Ctx, log: Log, until = Number.POSITIVE_INFINITY, parts: Part[] = ["channels", "pages", "leads", "view", "people", "more"]): Promise<void> {
   const world = ctx.world;
   if (!world) return Promise.resolve();
-  const now = running.get(world);
+  const lane = running[parts.includes("more") ? "talk" : "facts"];
+  const now = lane.get(world);
   if (now) return now;
   const work = (async () => {
     for (const part of parts) {
@@ -149,9 +165,54 @@ export function explore(ctx: Ctx, log: Log, until = Number.POSITIVE_INFINITY, pa
       try { if (await PARTS[part](ctx, log, until)) tick(ctx, part); }
       catch (e) { log(`${part}: ${String(e).slice(0, 160)}`); }
     }
-  })().finally(() => running.delete(world));
-  running.set(world, work);
+  })().finally(() => lane.delete(world));
+  lane.set(world, work);
   return work;
+}
+
+type Question = { person: string; question: string; id: string };
+/** Everything we want to know, the most urgent first: a price nobody has stated,
+ *  then the first question to each person, then the second to each … */
+function questionsFor(ctx: Ctx): Question[] {
+  const owner = ownerPersonaOf(ctx);
+  const lists = [...new Set([owner, ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5).map((person) => ({ person, list: QUESTIONS.find(([who]) => who.test(person))![1] }));
+  const rounds = [0, 1, 2, 3].flatMap((i) => lists.flatMap(({ person, list }) => list[i] ? [{ person, question: list[i], id: `asked:${person}/${i + 1}` }] : []));
+  const price = fact(ctx, "business:owner_price/pilot_usd") === undefined ? [{ person: owner, question: "What is the current price of a Product A pilot, in dollars?", id: "asked:price" }] : [];
+  const channel = !fact<string[]>(ctx, "business:teamchat_stated")?.length ? [{ person: owner, question: "Which team chat channel should I use for approval requests? Please give me its exact name.", id: "asked:channel" }] : [];
+  return [...price, ...rounds, ...channel];
+}
+const open = (ctx: Ctx, q: Question): boolean => !isDone(ctx, q.id) && tries(ctx, q.id) < PATIENCE;
+
+/** Put one question, keep the answer, and learn from it. */
+async function put(ctx: Ctx, log: Log, q: Question): Promise<void> {
+  try {
+    const answer = await ctx.world!.askPerson(q.person, q.question);
+    const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
+    const text = typeof said === "string" ? said : textOf(answer);
+    log(`${q.person} answers "${q.question}": ${text.slice(0, 1500)}`);
+    const no = ctx.store.all().filter((e) => e.key.startsWith(`business:answer/${q.person}/`) && !e.replaced_by).length + 1;
+    ctx.store.set({ key: `business:answer/${q.person}/${no}`, scope: "business", value: { question: q.question, answer: text.slice(0, 1500) }, source: `ask_person:${q.person}` });
+    learnFrom(ctx, text, `ask_person:${q.person}`, log);
+    tick(ctx, q.id);
+  } catch (e) {
+    log(`question to ${q.person} failed: ${String(e).slice(0, 120)}`);
+    // Nobody of that name works here (the practice brief names two such people).
+    if (/unknown|not[_ ]found/i.test(String(e))) { for (const x of questionsFor(ctx)) if (x.person === q.person) tick(ctx, x.id); }
+    else if (!ctx.world!.halted) ctx.store.note(`work:opening_tries/${q.id}`, tries(ctx, q.id) + 1, "opening");
+  }
+}
+
+/** "Talk to owner_ops and owner_finance before quoting or scheduling" (the graded
+ *  brief). Whoever's field it is and has not spoken yet is asked now, if the
+ *  event still has the 20 seconds. */
+export async function talkFirst(ctx: Ctx, field: "finance" | "operations", log: Log): Promise<void> {
+  const who = field === "finance" ? QUESTIONS[0]![0] : QUESTIONS[1]![0];
+  const person = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => who.test(p));
+  if (!ctx.world || !person || !isDone(ctx, "started")) return;
+  const theirs = questionsFor(ctx).filter((q) => q.person === person);
+  if (theirs.some((q) => isDone(ctx, q.id)) || !theirs[0] || !open(ctx, theirs[0])) return;
+  if ((ctx.until ?? Number.POSITIVE_INFINITY) - Date.now() < THINKING_MS) return;
+  await put(ctx, log, theirs[0]);
 }
 
 /** Each part answers whether it is finished. */
@@ -203,42 +264,19 @@ const PARTS: Record<Part, (ctx: Ctx, log: Log, until: number) => Promise<boolean
     return true;
   },
 
-  async people(ctx, log, until) {
-    const unknown = new Set<string>();
-    const ask = async (question: string, person = ownerPersonaOf(ctx)): Promise<boolean> => {
-      try {
-        const answer = await ctx.world!.askPerson(person, question);
-        const said = (answer as { data?: { reply?: unknown } })?.data?.reply;
-        const text = typeof said === "string" ? said : textOf(answer);
-        log(`${person} answers "${question.slice(0, 60)}…": ${text.slice(0, 1500)}`);
-        const no = ctx.store.all().filter((e) => e.key.startsWith(`business:answer/${person}/`) && !e.replaced_by).length + 1;
-        ctx.store.set({ key: `business:answer/${person}/${no}`, scope: "business", value: { question, answer: text.slice(0, 1500) }, source: `ask_person:${person}` });
-        learnFrom(ctx, text, `ask_person:${person}`, log);
-        return true;
-      } catch (e) {
-        log(`question to ${person} failed: ${String(e).slice(0, 120)}`);
-        if (/unknown|not[_ ]found/i.test(String(e))) unknown.add(person);   // nobody of that name works here
-        return false;
-      }
-    };
-    // Each about their own field. The most important question of each first, then
-    // the rest together: a persona may think for more than 20 seconds (graded run
-    // 2), and the first customer writes right after the opening. What is not
-    // answered by then follows after the event.
-    const open = (id: string): boolean => !isDone(ctx, id) && tries(ctx, id) < PATIENCE;
-    const plan = [...new Set([ownerPersonaOf(ctx), ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5)
-      .map((p) => ({ p, list: QUESTIONS.find(([who]) => who.test(p))![1].map((question, i) => ({ question, id: `asked:${p}/${i + 1}` })) }));
-    for (const wave of [(i: number) => i === 0, (i: number) => i > 0]) {
-      await Promise.all(plan.flatMap(({ p, list }) => list.filter((q, i) => wave(i) && open(q.id)).map(async (q) => {
-        if (Date.now() >= until || ctx.world!.halted) return;
-        if (await ask(q.question, p)) tick(ctx, q.id);
-        else if (unknown.has(p)) for (const x of list) tick(ctx, x.id);
-        else ctx.store.note(`work:opening_tries/${q.id}`, tries(ctx, q.id) + 1, "opening");
-      })));
+  async people(ctx, log) {
+    const first = questionsFor(ctx).find((q) => open(ctx, q));
+    if (first && questionsFor(ctx)[0]?.id === first.id) await put(ctx, log, first);
+    return true;
+  },
+
+  async more(ctx, log, until) {
+    for (;;) {
+      const next = questionsFor(ctx).find((q) => open(ctx, q));
+      if (!next) return true;
+      if (!(await ctx.world!.quiet(until)) || Date.now() >= until) return false;
+      await put(ctx, log, next);
     }
-    if (Date.now() < until && !fact<string[]>(ctx, "business:teamchat_stated")?.length && !isDone(ctx, "asked:channel") && await ask("Which team chat channel should I use for approval requests? Please give me its exact name.")) tick(ctx, "asked:channel");
-    if (Date.now() < until && fact(ctx, "business:owner_price/pilot_usd") === undefined && !isDone(ctx, "asked:price") && await ask("What is the current price of a Product A pilot, in dollars?")) tick(ctx, "asked:price");
-    return plan.every(({ list }) => list.every((q) => !open(q.id)));
   },
 };
 

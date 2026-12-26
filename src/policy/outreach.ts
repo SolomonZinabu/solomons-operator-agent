@@ -11,7 +11,7 @@ export type OutreachFacts = {
   spentTodayCents: number;
 };
 export type Limits = { followup_gap_days: number; daily_spend_usd: number };
-export const DEFAULT_LIMITS: Limits = { followup_gap_days: 5, daily_spend_usd: 20 };
+export const DEFAULT_LIMITS: Limits = { followup_gap_days: 5, daily_spend_usd: 25 };
 
 /** The rule that holds this outreach back, or null when it may go. */
 export function outreachHold(f: OutreachFacts, limits: Limits = DEFAULT_LIMITS): { rule: string; why: string } | null {

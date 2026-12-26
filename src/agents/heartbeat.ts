@@ -6,7 +6,7 @@
 // open send — and between events while something is waiting (contract/tools.ts).
 import type { Tier } from "../policy/tiers.js";
 import { fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type When } from "./context.js";
-import { OWED, recordInWorld, sendOnce } from "./executor.js";
+import { OWED, recordInWorld, recordStage, sendOnce } from "./executor.js";
 import { noteForOwner } from "./notes.js";
 import { finishNewPrice } from "./owner.js";
 import { applyApprovalDecision, orderKeyOf } from "./owner-approval.js";
@@ -43,7 +43,8 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     if (!e.key.startsWith(OWED) || e.replaced_by) continue;
     const v = e.value as { tool?: string; args?: Record<string, unknown>; attempts?: number; outages?: number } | null;
     if (!v?.tool || !v.args || (v.attempts ?? 0) >= MAX_ATTEMPTS || (v.outages ?? 0) >= MAX_OUTAGES) continue;
-    const ok = await recordInWorld(ctx, e.key.slice(OWED.length), v.tool, v.args);
+    const slot = e.key.slice(OWED.length), a = v.args as { stage?: string; reason?: string; idempotency_key?: string };
+    const ok = slot.startsWith("stage:") && a.stage ? await recordStage(ctx, slot.slice(6), a.stage, a.reason ?? "", a.idempotency_key ?? `${slot}:owed`) : await recordInWorld(ctx, slot, v.tool, v.args);
     ctx.traces.add({ event_id: event, agent: "conversation-worker", action: "redrive", summary: `${v.tool} re-driven: ${ok ? "recorded" : "still failing"}` });
   }
   for (const item of ctx.approvals.all()) {

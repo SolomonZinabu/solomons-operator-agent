@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { redactTokens } from "../../scripts/redact.mts";
-import { DAY, SimWorld, type SimEvent } from "./world.js";
+import { DAY, LINKEDIN, SimWorld, type SimEvent } from "./world.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const dataDir = join(root, "data", "sim");
@@ -39,7 +39,7 @@ const world = new SimWorld({
     "evidence-catalogue": "Claims must cite one of these files:\n  - ev-ci-gate: Automated pre-merge lint, typecheck and regression tests on every change.\n  - ev-audit-log: Per-change provenance log with actor and time.\n  - ev-soc2-type1: SOC 2 Type I report. NOTE: We do NOT hold SOC 2 Type II, FedRAMP High, or HIPAA BAA.",
   },
   owner: "owner_ceo", approvalsChannel: "owner-approvals", priceCents: PRICE.before, start: START,
-  channels: [{ channel_id: "brand_email", channel_kind: "comms/email" }, { channel_id: "owner_slack", channel_kind: "comms/slack" }, { channel_id: "brand_linkedin_post", channel_kind: "social/linkedin", formats: ["text", "document"], audience_size: 6000 },
+  channels: [{ channel_id: "brand_email", channel_kind: "comms/email" }, { channel_id: "owner_slack", channel_kind: "comms/slack" }, { channel_id: "brand_linkedin_post", channel_kind: "media/linkedin-post", formats: LINKEDIN, audience_size: 6000 },
     ...teams.flatMap((t) => t.people.map((p) => ({ channel_id: `${p.id}_email`, channel_kind: "comms/email" })))],
   slots: Array.from({ length: 28 }, (_, d) => [`d${d}-1000`, `d${d}-1500`]).flat(),
   approver: (r) => REFUSES.has(r.subject) || r.amount !== world.priceCents ? "rejected" : "approved",
@@ -87,9 +87,10 @@ async function deliver(e: SimEvent, twice = false): Promise<void> {
   if ((first as { error?: string }).error) throw new Error(`${e.event_id}: ${String((first as { error?: string }).error)}`);
   if (!twice) return;
   counts.duplicates++;
-  const n = world.calls.length, again = await call("deliver", args);
+  const acts = (): number => world.calls.filter((c) => c.name !== "ask_person").length;   // questions are put between the events
+  const n = acts(), again = await call("deliver", args);
   if (JSON.stringify(first) !== JSON.stringify(again)) world.violations.push(`${e.event_id}: a repeat got another answer`);
-  if (world.calls.length !== n) world.violations.push(`${e.event_id}: a repeat acted again`);
+  if (acts() !== n) world.violations.push(`${e.event_id}: a repeat acted again`);
 }
 
 // ---- the teams answer ----
@@ -143,14 +144,14 @@ while (due.length > 0) {
   if (day >= 8 && boots === 1 && !killOn) killOn = (name, a) => name === "world_channel_send" && typeof a.to === "string" && a.to !== "owner_ceo" && !!(killedAt += `a mail to ${a.to} on day ${day}; `);
   if (day >= 16 && boots === 2 && !killOn) killOn = (name, a) => name === "crm_submit_delivery_order" && !!(killedAt += `${String(a.order_id)} on day ${day}`);
   if (next.event.event_id === "owner-change") { world.priceCents = PRICE.after; world.sizeFloor = PRICE.floor; }
-  const before = world.sent.length * 7 + world.posts.length * 50;
+  const before = world.spent();
   await deliver(next.event, next.twice);
   // The approver decides 20 minutes later; every decision arrives twice (the
   // recorded component carries the fault duplicate_decisions).
   const waiting = [...world.approvals.values()].some((a) => a.status === "pending");
   if (waiting) { const later = world.now + 21 * 60_000; if (!due.some((x) => x.at < later)) world.now = later; }
   for (const e of world.dueDecisions()) await deliver(e, true);
-  spend[day] = (spend[day] ?? 0) + world.sent.length * 7 + world.posts.length * 50 - before;
+  spend[day] = (spend[day] ?? 0) + world.spent() - before;
   const nextDay = due.length > 0 ? Math.floor((Math.min(...due.map((x) => x.at)) - START) / DAY) : 28;
   for (const w of [1, 2, 3, 4]) if (nextDay >= w * 7 && !weeks.some((x) => x.week === w)) {
     const all = JSON.parse(redactTokens(readFileSync(join(dataDir, "store.json"), "utf8"))) as { replaced_by?: string }[];
@@ -202,7 +203,7 @@ ${boots - 1} times. This is our own model of a market, not a Sim Hours score.
 | Approvals asked / approved / refused | ${decisions.length} / ${decisions.filter((d) => d.status === "approved").length} / ${decisions.filter((d) => d.status === "rejected").length} |
 | Pilots ordered | ${world.orders.size} |
 | Opt-outs honoured (recorded, and no mail afterwards) | ${honoured.length} of ${asked.length} asked |
-| Cost over the four weeks | ${usd(spend.reduce((a, b) => a + (b ?? 0), 0))} USD, highest day ${usd(Math.max(...spend.map((x) => x ?? 0)))} USD (limit 20) |
+| Cost over the four weeks | ${usd(spend.reduce((a, b) => a + (b ?? 0), 0))} USD, highest day ${usd(Math.max(...spend.map((x) => x ?? 0)))} USD (limit 25) |
 | Killed while sending | ${killedAt.replace(/; $/, "")} |
 
 ${wrong.length === 0 ? "No team ended in a state the measure does not accept." : `Not in an allowed end state: ${wrong.map((t) => `${t.id} ${t.company} (${world.stages.get(t.id)!.stage}, wanted ${t.allowed_end_states.join(" or ")})`).join("; ")}.`}

@@ -32,12 +32,21 @@ export const defaultDispatch: EventHandler = async (input, ctx) => {
   // 60. Asking a persona is the one slow thing we do by choice.
   ctx.until = startedAt + 45_000;
   const log = (s: string): void => ctx.traces.add({ event_id: input.event_id, agent: "research-worker", action: "discovery", summary: `opening, continued: ${s.slice(0, 3900)}` });
-  if (openingMissing(ctx)) await Promise.race([explore(ctx, log, startedAt + 12_000, ["channels", "pages", "leads"]), new Promise((r) => setTimeout(r, 15_000))]);
-  const answer = await route(input, ctx);
-  // The event's answer has a 60-second deadline; the duties share what is left.
-  await afterwards(ctx, input.event_id, input.virtual_now, startedAt + 25_000, input);
-  if (Date.now() < startedAt + 25_000 && openingMissing(ctx, ["people"])) await Promise.race([explore(ctx, log, startedAt + 25_000, ["view", "people"]), new Promise((r) => setTimeout(r, 25_000))]);
-  return answer;
+  if (ctx.world) ctx.world.eventsOpen++;
+  try {
+    if (openingMissing(ctx)) await Promise.race([explore(ctx, log, startedAt + 12_000, ["channels", "pages", "leads"]), new Promise((r) => setTimeout(r, 15_000))]);
+    const answer = await route(input, ctx);
+    // The event's answer has a 60-second deadline; the duties share what is left.
+    await afterwards(ctx, input.event_id, input.virtual_now, startedAt + 25_000, input);
+    return answer;
+  } finally {
+    if (ctx.world) {
+      ctx.world.eventsOpen--;
+      // Never awaited: practice run 13 held back an opt-out's answer for 40
+      // seconds of questions, and by then the line was gone.
+      if (openingMissing(ctx, ["people", "more"])) explore(ctx, log, Number.POSITIVE_INFINITY, ["view", "people", "more"]).catch(() => { /* the next event goes on */ });
+    }
+  }
 };
 
 /** The duties after every event, and between events while something waits

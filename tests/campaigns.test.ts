@@ -7,6 +7,7 @@ import { readCampaigns, researchCard, useCampaigns, type Campaign } from "../src
 import { proposerOf, readRoster } from "../src/agents/roster.js";
 import { outreachHold, type OutreachFacts } from "../src/policy/outreach.js";
 import { statedPostRule } from "../src/world/brief.js";
+import { Store } from "../src/state/store.js";
 import { DAY } from "../market/sim/world.js";
 import { START, gradedMarket } from "./graded-market.js";
 
@@ -38,7 +39,7 @@ test("no post without proof, without a channel, or against the owner's rule; a r
   const ruled = await gradedMarket({ pages: { "evidence-catalogue": catalogue, "written-rules": "R7. Public posts on LinkedIn need the owner's approval." } });
   await ruled.deliver("e", "tick", 0);
   assert.equal(ruled.w.posts.length, 0);
-  assert.match(ruled.to("owner_ceo").join("\n"), /hold back public posts because of your rule/);
+  assert.match(ruled.w.team.map((t) => t.text).join("\n"), /hold back public posts because of your rule/);
   const picky = await gradedMarket({ channels: linkedin(["image"]) });
   await picky.deliver("e1", "tick", 0); await picky.deliver("e2", "tick", 1);
   assert.equal(picky.called("world_channel_send").filter((c) => !c.args.to).length, 0);     // it accepts nothing we can make
@@ -83,7 +84,7 @@ test("R1, R2, R10 and the size rule hold back what we start ourselves", () => {
   assert.equal(outreachHold({ ...fine, followedUp: true, daysSinceLast: 4 })?.rule, "R2");
   assert.equal(outreachHold({ ...fine, followedUp: true, daysSinceLast: undefined })?.rule, "R2");
   assert.equal(outreachHold({ ...fine, followedUp: true, daysSinceLast: 5 }), null);
-  assert.equal(outreachHold({ ...fine, spentTodayCents: 2001 })?.rule, "R10");
+  assert.equal(outreachHold({ ...fine, spentTodayCents: 2501 })?.rule, "R10");
 });
 
 test("follow-ups: after a call that is over, five days apart, never to someone who asked for time", async () => {
@@ -110,4 +111,19 @@ test("the owner's change opens a new stretch of the cycle: it gets a post, even 
   await m.deliver("c", "owner.changed", 1, { new_rule: "Be polite to everybody." });
   assert.equal(m.w.posts.length, 2);
   assert.equal(new Set(m.w.posts.map((p) => p.title)).size, 2);
+});
+
+test("the market's price list decides the format: a document while the day's budget lasts, then a text, then nothing", async () => {
+  const m = await gradedMarket();
+  await m.deliver("a", "tick", 0);                               // 20 USD for the document, 25 a day are allowed
+  await m.deliver("b", "owner.changed", 1, { new_rule: "Be polite to everybody." });
+  assert.deepEqual(m.w.posts.map((p) => p.cost), [2000, 2000]);  // another day, another budget
+  const busy = await gradedMarket();
+  new Store(busy.dir).set({ key: "work:spend/1", scope: "work", value: 600, source: "test" });
+  await busy.deliver("a", "tick", 1);
+  assert.deepEqual(busy.w.posts.map((p) => p.cost), [400]);
+  const spent = await gradedMarket();
+  new Store(spent.dir).set({ key: "work:spend/1", scope: "work", value: 2300, source: "test" });
+  await spent.deliver("a", "tick", 1);
+  assert.deepEqual(spent.w.posts.filter((p) => /linkedin/.test(p.channel)), []);
 });

@@ -14,7 +14,7 @@ import { defaultDispatch } from "../src/agents/dispatch.js";
 import { Approvals } from "../src/state/approvals.js";
 import { Outbox } from "../src/state/outbox.js";
 import { webhookEvent } from "../src/relay-item.js";
-import { SimWorld, type WorldOptions } from "../market/sim/world.js";
+import { LINKEDIN, SimWorld, type WorldOptions } from "../market/sim/world.js";
 
 const rulesPath = fileURLToPath(new URL("../src/registries/rules.json", import.meta.url));
 const START = Date.parse("2027-01-04T08:00:00Z");
@@ -25,7 +25,7 @@ async function practice(o: Partial<WorldOptions> & { rules?: string }, run: (m: 
     people: { p1_cto: { lead: "p1" }, p2_ops: { lead: "p2" }, p3_sec: { lead: "p3" } },
     pages: { "evidence-catalogue": CATALOGUE, "owner-brief": "PRODUCTS:\n  - product-a: Verified Change Delivery. Pilot price: $4,000 (400000 cents)." },
     owner: "p_owner", approvalsChannel: "practice-approvals", priceCents: 400000, start: START, slots: ["p-d1-1000", "p-d3-1000"],
-    channels: ["p1_cto_email", "p2_ops_email", "p3_sec_email", "p_owner_slack", "practice_email"].map((channel_id) => ({ channel_id, channel_kind: "comms/email" })).concat({ channel_id: "practice_linkedin", channel_kind: "social/linkedin", formats: ["text", "document"], audience_size: 5000 } as never), ...o,
+    channels: [...["p1_cto_email", "p2_ops_email", "p3_sec_email", "practice_email"].map((channel_id) => ({ channel_id, channel_kind: "comms/email" })), { channel_id: "p_owner_slack", channel_kind: "comms/slack", handle: "#practice-approvals" }, { channel_id: "practice_linkedin", channel_kind: "media/linkedin-post", formats: LINKEDIN, audience_size: 2000 }], ...o,
   });
   const real = globalThis.fetch, dir = mkdtempSync(join(tmpdir(), "practice-"));
   w.attach();
@@ -106,7 +106,7 @@ test("run 12 as it should have gone: the order is placed with the first mail, no
     await send("p-owner-change", "owner.changed", 7, CHANGE);
     await send("p-tick", "tick", 7);
     assert.deepEqual(ends(w), { p1: "pilot_ordered", p2: "opted_out", p3: "declined" });
-    assert.match(w.sent.filter((s) => s.to === "p_owner").map((s) => s.body).join("\n"), /Placed order:p1 at 4000 USD for week-2, the price in force, so without asking you/);
+    assert.match(w.team.map((t) => `${t.channel}: ${t.text}`).join("\n"), /practice-approvals: [^]*Placed order:p1 at 4000 USD for week-2, the price in force, so without asking you/);
     assert.deepEqual(w.violations, []);
   });
 });

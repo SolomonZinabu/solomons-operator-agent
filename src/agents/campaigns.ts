@@ -74,14 +74,14 @@ export function channelRoi(ctx: Ctx): { roi: number; spend_cents: number; revenu
   return { ...n, roi, line: `${n.sends} sends, ${(n.spend_cents / 100).toFixed(2)} USD spent, ${(n.revenue_cents / 100).toFixed(2)} USD projected revenue (return ${roi.toFixed(1)}x)` };
 }
 
-type Pair = { channel: string; format: string };
+type Pair = { channel: string; format: string; cost?: number };
 /** Channel and format pairs, best first: the entry's channel order, then its
  *  format order, limited to what the channel says it accepts. */
 function pairsFor(ctx: Ctx, c: PostCampaign): Pair[] {
   const own = fact<ChannelInfo[]>(ctx, "business:brand_channels") ?? [];
   return c.channels.flatMap((name) => own.filter((ch) => ch.id.includes(name) || ch.kind.includes(name))
     .sort((a, b) => b.audience - a.audience)
-    .flatMap((ch) => c.formats.filter((f) => ch.formats.length === 0 ? f !== "thread" : ch.formats.includes(f)).map((format) => ({ channel: ch.id, format }))));
+    .flatMap((ch) => c.formats.filter((f) => ch.formats.length === 0 ? f !== "thread" : ch.formats.includes(f)).map((format) => ({ channel: ch.id, format, cost: ch.costs?.[format] ?? 0 }))));
 }
 
 /** Publish at the first event, while there is a whole cycle for people to see
@@ -105,12 +105,16 @@ async function publishNext(ctx: Ctx, c: PostCampaign, input: DeliverInput): Prom
   const last = tried.at(-1);
   const today = virtualDay(ctx, input.virtual_now);
   const { roi } = channelRoi(ctx);
-  let next = roi < c.roi_target ? pairs.find((p) => !tried.some((t) => t.channel === p.channel && t.format === p.format)) : undefined;
+  // R10 before the post, not after it: a LinkedIn document costs 20 USD to make,
+  // a text 4 (the market's own list, practice run 13).
+  const left = (ctx.rules.limits?.daily_spend_usd ?? 25) * 100 - (fact<number>(ctx, `work:spend/${today ?? "run"}`) ?? 0);
+  const fits = (p: Pair): boolean => (pairs.find((x) => x.channel === p.channel && x.format === p.format)?.cost ?? 0) <= left;
+  let next: Pair | undefined = roi < c.roi_target ? pairs.find((p) => fits(p) && !tried.some((t) => t.channel === p.channel && t.format === p.format)) : undefined;
   if (!next) {
     const turn = input.kind === "owner.changed" || (input.kind === "tick" && ticksAreRare(ctx, input.virtual_now));
     const gap = turn ? 1 : c.gap_days;
     if (!last || today === undefined || last.day === undefined || today - last.day < gap) return;
-    next = [...tried].sort((a, b) => b.revenue - a.revenue)[0];
+    next = [...tried].sort((a, b) => b.revenue - a.revenue).find(fits) ?? pairs.find(fits);
   }
   if (!next) return;
   const words = { ...wordsFrom(ctx), ...t.words };

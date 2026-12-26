@@ -26,7 +26,7 @@ export async function runAction(action: Action, draft: string, ctx: Ctx, thread:
   if (!agent) return { tier: "never", agent: "none", ran: false, summary: `blocked: no agent may propose "${action.kind}" (agents.json)`, status: "ignored" };
   const tier = ctx.decideTier(action, ctx.rules);
   if (tier === "never") return { tier, agent, ran: false, summary: `blocked: ${action.to} opted out (never tier, R3)`, status: "ignored" };
-  if (action.kind === "publish_post" && (fact<number>(ctx, `work:spend/${virtualDay(ctx, more.now) ?? "run"}`) ?? 0) > (ctx.rules.limits?.daily_spend_usd ?? 20) * 100) {
+  if (action.kind === "publish_post" && (fact<number>(ctx, `work:spend/${virtualDay(ctx, more.now) ?? "run"}`) ?? 0) > (ctx.rules.limits?.daily_spend_usd ?? 25) * 100) {
     noteForOwner(ctx, "I paused what I start on my own (R10): today's spending limit is reached.", true);
     return { tier: "wait", agent, ran: false, summary: "held by R10: the day's spending limit is reached", status: "ignored" };
   }

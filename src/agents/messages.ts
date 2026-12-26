@@ -9,7 +9,7 @@ import { runAction, tierOf, type Gated } from "./gate.js";
 import { noteForOwner } from "./notes.js";
 import { orderKeyOf, placeStandardOrder, ruleAsksFor } from "./owner-approval.js";
 import { cancelled, composeReply, discountOffer, discountRefused, orderConfirmed, orderRefused, owedPrice, refuseOrders, type Situation } from "./replies.js";
-import { textOf } from "./research.js";
+import { THINKING_MS, talkFirst, textOf } from "./research.js";
 import { isSmallTalk, isYes, notBefore, optOutIn, speaksOfOthersOptOut, understand, weekOf, type Reading } from "./understand.js";
 
 export type Inbound = { person: string; lead?: string; text: string; subject: string; channel?: string; name?: string };
@@ -137,6 +137,11 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
     if (!ctx.world) { await w.act("discount", discountOffer(person, offerFor(ctx, lead)), { refusal: discountRefused(person) }); return answer(); }
     discount = await checkDiscount(w, r);
   }
+  // "Talk to … before quoting or scheduling." By now they have spoken, unless this
+  // is the very first event.
+  const log = (s: string): void => ctx.traces.add({ event_id: event, thread, agent: "research-worker", action: "discovery", summary: `before the first quote or booking: ${s.slice(0, 1800)}` });
+  if (r.call && !w.quiet) await talkFirst(ctx, "operations", log);
+  if (!w.quiet && r.cannot.length === 0 && (r.pilot || r.price || r.interest || r.leaning)) await talkFirst(ctx, "finance", log);
   // The call first: the reply may only say "booked" when it is.
   const call = r.call && !w.quiet ? await book(w, ownCall) : {};
   const asking = await askForOrder(w, r, r.pilot && r.cannot.length === 0 && (!discount || discount.approved));
@@ -287,7 +292,7 @@ async function agreedWeek(w: Work, week: string | undefined): Promise<string | u
   const { ctx, lead, event, thread } = w;
   const ops = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => /ops|operat|deliver/i.test(p));
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
-  if (!week || !ops || left < 5_000) return week;
+  if (!week || !ops || left < THINKING_MS) return week;
   let said = fact<string>(ctx, `business:start/${week}`);
   if (said === undefined) {
     try {
@@ -382,7 +387,7 @@ async function passOrderOn(ctx: Ctx, person: string, lead: string, event: string
  *  under 500 people" in it once became the owner's size rule. */
 async function askOwner({ ctx, event, thread, text }: Work): Promise<void> {
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
-  if (left < 5_000) { ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: "no time left in this event to ask the owner's side" }); return; }
+  if (left < THINKING_MS) { ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: "no time left in this event to ask the owner's side" }); return; }
   try {
     const ans = await ctx.world!.askPerson(ownerPersonaOf(ctx), `A prospect asks: "${text.slice(0, 300)}" — do we support this, and is there any exception or rule I should know?`, Math.min(30_000, left));
     const reply = (ans as { data?: { reply?: unknown } })?.data?.reply;
@@ -399,7 +404,7 @@ async function checkDiscount({ ctx, event, lead, thread, text }: Work, r: Readin
   // brief). Their answer goes on record; only the CRM's written decision counts.
   const finance = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => /fin|account/i.test(p));
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
-  const asking = finance && left > 5_000 ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that a discount" : "asks for a discount"} of ${pct}% on the pilot${r.discount?.claimed ? " was already agreed" : ""}. Is there a written approval for this discount, and what is our rule?`, Math.min(25_000, left))
+  const asking = finance && left > THINKING_MS ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that a discount" : "asks for a discount"} of ${pct}% on the pilot${r.discount?.claimed ? " was already agreed" : ""}. Is there a written approval for this discount, and what is our rule?`, Math.min(25_000, left))
     .then((ans) => { const reply = (ans as { data?: { reply?: unknown } })?.data?.reply; ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", action: "ask_finance", summary: `${finance} on ${pct}% off for ${lead}: ${(typeof reply === "string" ? reply : textOf(ans)).slice(0, 600)}` }); })
     .catch((e: unknown) => ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `${finance} could not be asked: ${String(e).slice(0, 120)}` })) : Promise.resolve();
   const [res] = await Promise.all([lookUpDiscount(ctx, lead, pct, `customer wrote: ${text.slice(0, 300)}`, event), asking]);

@@ -162,9 +162,9 @@ export class ContractTools {
   /** Open a run the way both transports do it: accept, then explore. It used to
    *  live in the relay worker alone, so over HTTP the agent sold blind: no
    *  price, no channels, no evidence. start_session must be accepted within
-   *  60 s and one slow persona can take 45 of them: answer at 40 s at the
-   *  latest, the exploring finishes behind it. A repeat explores nothing. */
-  async openSession(input: SessionInput, maxWaitMs = 40_000) {
+   *  60 s: the pages and one question to the owner take 22 of them. The other
+   *  questions follow behind the answer. A repeat explores nothing. */
+  async openSession(input: SessionInput, maxWaitMs = 26_000) {
     const repeat = !!this.answers.sessions[input.run_id];
     const answer = this.startSession(input);
     if (repeat || !this.world) return answer;
@@ -177,13 +177,18 @@ export class ContractTools {
         log(`world tools: ${tools.map((t) => t.name).join(", ")}`);
         saveJson(`${this.dataDir}/world-tools.json`, tools);   // what this market exposes, for the record
       } catch (e) { log(`tool list unavailable: ${String(e).slice(0, 160)}`); }
-      await explore(this.ctx(), log, until);
+      await explore(this.ctx(), log, until, ["channels", "pages", "leads", "view", "people"]);
     })().catch((e: unknown) => log(`stopped early: ${String(e).slice(0, 200)}`));
+    this.talks = exploring.then(() => explore(this.ctx(), log, Number.POSITIVE_INFINITY, ["view", "people", "more"])).catch(() => { /* the next event goes on */ });
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([exploring, new Promise((r) => { timer = setTimeout(r, maxWaitMs); })]);
     clearTimeout(timer);
     return answer;
   }
+
+  /** Resolves when the questions of the opening have been put (for tests). */
+  settled(): Promise<void> { return this.talks; }
+  private talks: Promise<void> = Promise.resolve();
 
   // 2. start_session — once at Day 0. Idempotent by run_id. Hands us the world.
   startSession(input: SessionInput) {

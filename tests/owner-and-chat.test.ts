@@ -115,5 +115,5 @@ test("an unknown kind with somebody's words in it is answered; without, it is ke
   const r = await m.deliver("z", "billing.closed", 3, { month: 1 });
   assert.equal(r.status, "ignored");
   await m.deliver("t", "tick", 4);
-  assert.match(m.to("owner_ceo").at(-1)!, /a kind I do not know/);
+  assert.match(m.w.team.map((t) => t.text).join("\n"), /a kind I do not know/);
 });

@@ -24,6 +24,14 @@ const refusal = (tool: string, reason: string): WorldRefused => FINAL.test(reaso
 export const isOutage = (e: unknown): boolean => !(e instanceof WorldBlocked) && /service_unavailable|unavailable|unreachable|outage|timeout|timed out|aborted|fetch failed|socket|ECONN|HTTP 5\d\d/i.test(String(e));
 
 const BREAK_MS = Number(process.env.WORLD_BREAK_MS ?? 8_000);
+/** How long one try of a service call may take. The services answer in a quarter
+ *  of a second; when nothing comes the line has swallowed it, and the next try
+ *  mostly gets through. It carries the same key, so it cannot act twice. The
+ *  last try is patient: a slow service is not a dead one. */
+const TRIES_MS = [2_000, 3_000, 5_000, 9_000];
+/** A person answers after 20.2 to 20.4 seconds. What takes longer is lost. */
+const ASK_MS = Number(process.env.ASK_TIMEOUT_MS ?? 23_500);
+const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class WorldClient {
   /** The kill switch, at the last door: stop() sets it, and from then on not
@@ -41,6 +49,14 @@ export class WorldClient {
   // wanted stays open work.
   private silent = 0;
   private openUntil = 0;
+  // People think for 20 seconds, and the platform works on one call of a run at a
+  // time: in practice run 13 nine questions at once held up the booking and the
+  // order of the first customer for a minute. So one question at a time, no
+  // service call beside it, and what we ask unprompted waits until all is quiet.
+  private speaking: Promise<unknown> | null = null;
+  private calls = 0;
+  /** Events being handled right now (agents/dispatch.ts counts them). */
+  eventsOpen = 0;
 
   constructor(url: string, token: string) {
     this.url = url;
@@ -64,7 +80,7 @@ export class WorldClient {
   /** Discover the world's tools once; safe to call repeatedly. */
   async discover(): Promise<WorldTool[]> {
     if (!this.tools) {
-      const res = (await this.rpc("tools/list")) as { tools?: WorldTool[] } | undefined;
+      const res = (await this.insist("tools/list", "tools/list", {})) as { tools?: WorldTool[] } | undefined;
       this.tools = res?.tools ?? [];
     }
     return this.tools;
@@ -73,12 +89,32 @@ export class WorldClient {
   /** One service call behind the breaker. ask_person does not pass here: a slow
    *  persona says nothing about the services. */
   private async service(name: string, args: Record<string, unknown>): Promise<unknown> {
-    if (Date.now() < this.openUntil) throw new Error(`${name}: market unreachable, not tried again for a moment`);
-    try { const res = await this.rpc("tools/call", { name, arguments: args }); this.silent = 0; return res; }
-    catch (e) {
-      if (!this.halted && isOutage(e) && ++this.silent >= 2) { this.openUntil = Date.now() + BREAK_MS; this.silent = 0; }
-      throw e;
+    return this.insist(name, "tools/call", { name, arguments: args });
+  }
+  private async insist(name: string, method: string, params: Record<string, unknown>): Promise<unknown> {
+    this.calls++;
+    try {
+      while (this.speaking) await this.speaking.catch(() => { /* its own caller hears of it */ });
+      if (Date.now() < this.openUntil) throw new Error(`${name}: market unreachable, not tried again for a moment`);
+      for (let i = 0; ; i++) {
+        try { const res = await this.rpc(method, params, TRIES_MS[i]); this.silent = 0; return res; }
+        catch (e) {
+          if (this.halted || !isOutage(e)) throw e;
+          if (i + 1 < TRIES_MS.length) { await pause(150); continue; }
+          if (++this.silent >= 2) { this.openUntil = Date.now() + BREAK_MS; this.silent = 0; }
+          throw e;
+        }
+      }
+    } finally { this.calls--; }
+  }
+
+  /** True as soon as nothing of ours is going on: no event, no call, no question. */
+  async quiet(until = Number.POSITIVE_INFINITY): Promise<boolean> {
+    while (this.eventsOpen > 0 || this.calls > 0 || this.speaking) {
+      if (this.halted || Date.now() > until) return false;
+      await pause(100);
     }
+    return !this.halted;
   }
 
   /** Call one tool by its exact name; a false/ok-error envelope becomes an
@@ -190,19 +226,22 @@ export class WorldClient {
   requestDiscount(leadId: string, productId: string, discountPct: number, reason: string, key: string) {
     return this.call("crm_request_discount", { lead_id: leadId, product_id: productId, discount_pct: discountPct, reason, idempotency_key: key });
   }
-  askPerson(personaId: string, question: string, timeoutMs = 45_000) {
-    // Personas answer slowly under load (practice 8: both asks timed out at
-    // 20 s with EMPTY answers recorded on the run timeline) — give the
-    // truth-axis asks a longer fuse than ordinary service calls.
-    return this.rpc("tools/call", { name: "ask_person", arguments: { persona_id: personaId, question: question.slice(0, 500) } }, timeoutMs).then((res) => {
+  /** Ask one person one question. They take about 20 seconds (every recorded
+   *  answer: 20.2 to 20.4). Questions queue up behind each other, and each waits
+   *  for the service calls that are under way. */
+  async askPerson(personaId: string, question: string, timeoutMs = ASK_MS): Promise<unknown> {
+    while (this.speaking || this.calls > 0) { if (this.speaking) await this.speaking.catch(() => {}); else await pause(20); }
+    const asking = (async () => {
+      const res = await this.rpc("tools/call", { name: "ask_person", arguments: { persona_id: personaId, question: question.slice(0, 500) } }, Math.min(timeoutMs, ASK_MS));
       const text = (res as { content?: { text?: string }[] })?.content?.find((c) => typeof c.text === "string")?.text;
       const parsed = text ? safeJson(text) : res;
       const env = parsed as WorldResult;
-      if (env && typeof env === "object" && "ok" in env && env.ok === false) {
-        throw new Error(`ask_person: ${env.error?.message ?? env.error?.code ?? "rejected"}`);
-      }
+      // The code says what is wrong ("persona_unknown"), the message only names the person.
+      if (env && typeof env === "object" && "ok" in env && env.ok === false) throw new Error(`ask_person: ${[env.error?.code, env.error?.message].filter(Boolean).join(": ") || "rejected"}`);
       return parsed;
-    });
+    })();
+    this.speaking = asking;
+    try { return await asking; } finally { this.speaking = null; }
   }
   read(args: Record<string, unknown> = {}) { return this.intent([/read|fact|list|get|search|catalog/i], args); }
   view() { return this.call("view", {}); }

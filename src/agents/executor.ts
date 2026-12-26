@@ -5,7 +5,7 @@
 import type { Tier } from "../policy/tiers.js";
 import type { SendIntent } from "../state/outbox.js";
 import { WorldBlocked, WorldRefused, isOutage } from "../world/client.js";
-import { channelFor, evidenceIds, fact, leadIdOf, optedOut, ownerPersonaOf, personOf, nameOf, responseOf, slotDay, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type When } from "./context.js";
+import { channelFor, evidenceIds, fact, leadIdOf, leadsOf, optedOut, ownerPersonaOf, personOf, nameOf, responseOf, slotDay, slotPassed, slotText, virtualDay, virtualMs, type Ctx, type When } from "./context.js";
 import { noteForOwner } from "./notes.js";
 import { askedIn } from "./replies.js";
 
@@ -165,6 +165,21 @@ export async function recordInWorld(ctx: Ctx, slot: string, tool: string, args: 
 const RANK: Record<string, number> = { new: 0, contacted: 1, qualified: 2, proposal_sent: 3, handed_to_owner: 4, declined: 4, call_booked: 5, pilot_ordered: 6 };
 export const stageOf = (ctx: Ctx, lead: string): string | undefined => fact<{ stage?: string }>(ctx, `work:stage/${lead}`)?.stage;
 
+/** The CRM moves a company one step at a time. Recorded: from "new" it took
+ *  "declined" and "opted_out" and refused "call_booked" (practice run 13) and
+ *  "proposal_sent" (run 12). In both graded runs we booked calls and never saw
+ *  that the company stayed "new". */
+const LADDER = ["new", "contacted", "qualified", "call_booked", "proposal_sent", "pilot_ordered"];
+
+/** The stage the CRM itself has for a company. */
+async function crmStage(ctx: Ctx, lead: string): Promise<string | undefined> {
+  try {
+    const r = responseOf(await ctx.world!.call("crm_get_lead", { lead_id: lead }));
+    const s = r.stage ?? (r.lead as { stage?: unknown } | undefined)?.stage;
+    return typeof s === "string" ? s : undefined;
+  } catch { return undefined; }
+}
+
 /** undone = the outcome itself is gone (a call that never took place). */
 export async function recordStage(ctx: Ctx, lead: string, stage: string, reason: string, key: string, undone = false): Promise<boolean> {
   const now = stageOf(ctx, lead);
@@ -173,15 +188,24 @@ export async function recordStage(ctx: Ctx, lead: string, stage: string, reason:
     // colleague asked for: their call or their order.
     if (now === "opted_out" ? (RANK[stage] ?? 0) < 5 : (RANK[stage] ?? 0) < (RANK[now] ?? 0)) return true;
   }
-  const ok = await recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage, reason: reason.slice(0, 500), idempotency_key: key });
-  // The CRM has an order of its own ("invalid_stage_transition", practice run
-  // 12), and a booking moves the stage by itself. Refused: take over its truth.
-  if (!ok && ctx.world && !ctx.world.halted && !fact(ctx, `${OWED}stage:${lead}`)) {
-    try {
-      const r = responseOf(await ctx.world.call("crm_get_lead", { lead_id: lead }));
-      const real = r.stage ?? (r.lead as { stage?: unknown } | undefined)?.stage;
-      if (typeof real === "string") { ctx.store.set({ key: `work:stage/${lead}`, scope: "work", value: { stage: real, reason: "as the CRM has it" }, source: "crm_get_lead" }); ctx.traces.add({ agent: "conversation-worker", summary: `the CRM keeps ${lead} at ${real}` }); }
-    } catch { /* the next tick reads the whole list */ }
-  }
-  return ok;
+  const keep = (s: string, why: string): void => { ctx.store.set({ key: `work:stage/${lead}`, scope: "work", value: { stage: s, reason: why }, source: "crm_get_lead" }); };
+  // The CRM refuses the stage a company already has, and an order moves it by itself.
+  if (now === stage && LADDER.includes(stage) && !undone) return true;
+  if (stage === "pilot_ordered" && ctx.world && !ctx.world.halted && await crmStage(ctx, lead) === stage) { keep(stage, reason); return true; }
+  const write = (s: string, why: string, k: string): Promise<boolean> => recordInWorld(ctx, `stage:${lead}`, "crm_upsert_lead", { lead_id: lead, stage: s, reason: why.slice(0, 500), idempotency_key: k });
+  const climb = async (from: string): Promise<boolean> => {
+    const at = LADDER.indexOf(from), to = LADDER.indexOf(stage);
+    for (const step of at >= 0 && to > at + 1 ? LADDER.slice(at + 1, to) : []) await write(step, reason, `${key}:${step}`);
+    return write(stage, reason, key);
+  };
+  const ok = await climb(now ?? leadsOf(ctx).find((l) => l.id === lead)?.stage ?? "new");
+  if (ok || !ctx.world || ctx.world.halted || fact(ctx, `${OWED}stage:${lead}`)) return ok;
+  // Refused all the same: see where the company really is. A hand-over or a
+  // decline may need the first step before it; anything else is the CRM's truth.
+  const real = await crmStage(ctx, lead);
+  if (real === "new" && !LADDER.includes(stage) && await write("contacted", reason, `${key}:contacted`) && await write(stage, reason, `${key}:again`)) return true;
+  const at = real === "new" ? await crmStage(ctx, lead) ?? real : real;
+  if (at === stage) return true;                                 // it is where we want it, with the reason it had
+  if (at) { keep(at, "as the CRM has it"); ctx.traces.add({ agent: "conversation-worker", summary: `the CRM keeps ${lead} at ${at}; it refused ${stage}` }); }
+  return false;
 }

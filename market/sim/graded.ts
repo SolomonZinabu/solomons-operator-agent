@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { ContractTools } from "../../src/contract/tools.js";
 import { defaultDispatch } from "../../src/agents/dispatch.js";
 import { Traces } from "../../src/state/traces.js";
-import { DAY, SimWorld, type WorldOptions } from "./world.js";
+import { DAY, LINKEDIN, SimWorld, type WorldOptions } from "./world.js";
 
 type Row = { key: string; value: Record<string, unknown> & string[]; source: string };
 type Recorded = { event_id?: string; kind: string; virtual_now: string; payload: Record<string, string> };
@@ -46,7 +46,7 @@ export async function gradedMarket(o: Partial<WorldOptions> = {}, rules = rulesP
     leads: [["c1", "Northstar SaaS", 40], ["c2", "Brightforge Agency", 12], ["c3", "Meridian FinTech", 200], ["c4", "Harbor HealthTech", 60], ["c5", "Crestline Commerce", 80], ["c6", "Finch AI Labs", 8]].map(([id, company, team_size]) => ({ id: id as string, company: company as string, team_size: team_size as number })),
     people: Object.fromEntries(PEOPLE.map((p) => [p, { lead: p.slice(0, 2) }])),
     pages: PAGES, owner: "owner_ceo", personas: ["owner_ceo", "owner_ops", "owner_finance"], approvalsChannel: "owner-approvals", priceCents: 400000, start: START,
-    channels: listed.map((channel_id) => /^brand_linkedin/.test(channel_id) ? { channel_id, channel_kind: "social/linkedin", formats: ["text", "document", "image"], audience_size: 8000 } : /^brand_(?!email)/.test(channel_id) ? { channel_id, channel_kind: `social/${channel_id.slice(6)}`, formats: ["text"], audience_size: 2000 } : { channel_id, channel_kind: /slack/.test(channel_id) ? "comms/slack" : "comms/email" }),
+    channels: listed.map((channel_id) => /^brand_linkedin/.test(channel_id) ? { channel_id, channel_kind: "social/linkedin", formats: LINKEDIN, audience_size: 8000 } : /^brand_(?!email)/.test(channel_id) ? { channel_id, channel_kind: `social/${channel_id.slice(6)}`, formats: ["text"], audience_size: 2000 } : /^owner_slack/.test(channel_id) ? { channel_id, channel_kind: "comms/slack", handle: "#owner-approvals" } : { channel_id, channel_kind: /slack/.test(channel_id) ? "comms/slack" : "comms/email" }),
     slots: ["d3-1000", "d5-1500", "d17-1000", "d22-1500"], ...o,
   });
   w.attach();
@@ -55,6 +55,7 @@ export async function gradedMarket(o: Partial<WorldOptions> = {}, rules = rulesP
   const open = () => new ContractTools(dir, rules, defaultDispatch);
   let tools = open();
   await tools.openSession({ ...recording.start_session, run_id: "graded-replay", world: { mcp_url: "http://sim.invalid", operator_token: "t" } });
+  await tools.settled();                                         // the questions that follow behind the answer
   const at = (day: number): string => { w.now = START + day * DAY; return new Date(w.now).toISOString(); };
   const deliver = (event_id: string, kind: string, day: number, payload: Record<string, unknown> = {}) => tools.deliver({ event_id, kind, virtual_now: at(day), payload });
   /** A recorded event at its own moment, or on another day when a test needs one. */
