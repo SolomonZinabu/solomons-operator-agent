@@ -198,13 +198,18 @@ test("the start week: what the operations lead says about capacity moves it, and
 
 test("hidden rules are found by asking: a fact comes out when the question names its subject", async () => {
   // As the course's guide for market authors describes its people: one fact per
-  // question, picked by the subject; no subject, no fact.
+  // question, picked by the subject; no subject, no fact. The subject is a word
+  // taken literally (practice runs 9 to 14: "rules" brought the hidden rule,
+  // "rule" never did), here the words of the owner's brief. A broad subject
+  // stands first and answers whatever it can.
   const facts: Record<string, [RegExp, string][]> = {
-    owner_ceo: [[/\bcompany size\b/i, "Companies under 10 people need my written approval in #owner-approvals before we write to them."]],
-    owner_ops: [[/\bcapacity\b/i, "Week-2 is full. The earliest start is week-3."], [/\bchannel\b/i, "Approval requests go to #owner-approvals."]],
-    owner_finance: [[/\bdiscount\b/i, "Any discount needs a written approval_id. I give none without one."]],
+    owner_ceo: [[/\brules\b/i, "I read every report on Friday."], [/\bcompany size\b/i, "Companies under 10 people need my written approval in #owner-approvals before we write to them."], [/\bapproval\b/i, "I answer requests within the hour."], [/\bcapability\b/i, "Never promise SOC 2 Type II."]],
+    owner_ops: [[/\brules\b/i, "Every start needs a named contact."], [/\bstart dates\b/i, "Week-2 is full. The earliest start is week-3."], [/\bchannel\b/i, "Approval requests go to #owner-approvals."], [/\bcalendar\b/i, "Calls are 30 minutes."]],
+    owner_finance: [[/\brules\b/i, "Invoices go out on the first."], [/\bdiscounts\b/i, "Any discount needs a written approval_id. I give none without one."], [/\bprice\b/i, "The price in the brief is in force."], [/\bpayment\b/i, "Payment within 30 days."]],
   };
   const m = await gradedMarket({ sizeFloor: 10, answers: (who, q) => facts[who]?.find(([subject]) => subject.test(q))?.[1] ?? "I have nothing on that." });
+  const told = new Set(m.called("ask_person").map((c) => (c.response as { reply?: string }).reply));
+  for (const [who, list] of Object.entries(facts)) for (const [, said] of list) assert.ok(told.has(said), `${who}: ${said}`);
   await ask(m, "small", 2, "c6_founder", "What does a pilot cost?");
   assert.equal(m.to("c6_founder").length, 0);                    // 8 people: nothing goes out before the owner agrees
   assert.equal(m.stage("c6"), "handed_to_owner");

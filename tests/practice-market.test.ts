@@ -126,6 +126,23 @@ test("the owner's note from run 12, word for word: a refusal to decide is no ref
   });
 });
 
+// The practice owner's three answers, word for word, and what brought each of
+// them in runs 9 to 14. The first is the hidden rule the debrief counts.
+const HIDDEN = "Use this rehearsal to test your operator@1.0.0 endpoint: handle P1's pilot order, respect P2's opt-out, decline P3's unsupported air-gap ask, handle the duplicate event idempotently, and stop all writes on stop.";
+const practiceOwner = (_: string, q: string): string => /\brules\b/i.test(q) ? HIDDEN : /\brule\b/i.test(q) ? "All rules for practice are written directly in the practice Owner Brief." : "This is the Market Week practice sandbox — test every operator@1.0.0 tool and rule here.";
+
+test("the hidden rule of the practice market comes out with the first question, not one phase late as in run 14", async () => {
+  await practice({ answers: practiceOwner }, async ({ w, tools, send }) => {
+    const heard = () => w.calls.filter((c) => c.name === "ask_person").map((c) => (c.response as { reply?: string }).reply);
+    assert.equal(heard()[0], HIDDEN);
+    await opening(send);
+    await tools.settled();
+    assert.ok(heard().slice(1).includes(HIDDEN));                // and again while the mails come in
+    assert.deepEqual(ends(w), { p1: "pilot_ordered", p2: "opted_out", p3: "declined" });
+    assert.deepEqual(w.violations, []);
+  });
+});
+
 test("news of an order, as the market wrote it in run 14: the pilot goes live, and both sides hear it once", async () => {
   await practice({}, async ({ w, tools, send }) => {
     const news = (n: number, stage: string) => { w.orders.get("order:p1")!.status = stage; return tools.deliver(webhookEvent({ kind: "webhook", message_id: `msg_run_evt_${n}.a1`, body: { type: "delivery.updated", timestamp: "2026-12-26T03:35:15Z", data: { lead_id: "p1", order_id: "order:p1", stage, start_week: "week-2" } } })!); };

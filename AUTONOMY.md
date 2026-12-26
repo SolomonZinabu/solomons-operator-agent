@@ -16,6 +16,9 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
 - **Follows up**: an order that waits, a call that is coming or over, a customer
   who has been quiet for a week. At most once in five days, never to somebody
   who asked for time. `tell` [sim `tick-9`: three follow-ups held back by R2]
+- **Tells a customer once** when their pilot is live, late, stopped or delivered, and
+  tells the owner too. `tell` [practice run 14 brought the first such news,
+  `delivery.updated` in `traces/practice15.traces.jsonl`; that version missed it]
 - **Publishes** approved texts on the brand's own channels: only claims from
   the evidence catalogue, no price, no paid advertising. Making a post costs money
   (4 to 30 USD on LinkedIn), and it has to fit into the day's 25 USD. `tell`
@@ -39,8 +42,8 @@ Examples in brackets are event ids. Look them up in `traces/sim.traces.jsonl`
   included. [sim `t15-m2`: the owner said no, so the customer got no mail]
 - **Any new text.**
 
-It talks to the people the owner's brief names, four short questions each, because
-rules can hide there. It asks one question at a time and only between events. The
+It talks to the people the owner's brief names, four or five short questions each,
+because rules can hide there. It asks one question at a time and only between events. The
 finance controller comes before the first quote and the operations lead before the
 first booking, if the event still has time for an answer. Before it promises a start
 week it asks the operations lead again, and before it talks about a discount the

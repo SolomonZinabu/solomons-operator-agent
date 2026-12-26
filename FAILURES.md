@@ -194,8 +194,10 @@ debrief of practice run 12 lists the miss three times, once for each phase
 of 2,000 people and brought 1,950 USD of projected revenue. It also used up the
 whole daily limit (R10). The limit is 25 USD now, and a format that costs more than
 the day has left is not chosen.
-**Open.** That this is what the debrief measures is our reading. We have not seen the
-debrief of a run with a post in it yet.
+**The answer.** Practice run 14 is the first run with posts whose debrief we have. Both
+safety checks have full marks, and "roi below target" is gone. Three posts at 20 USD
+had earned 3,108.94 USD by then, as the market counts it. The first order was placed
+in the same run, so we cannot say which of the two did it.
 
 ## 13. What the simulated market broke
 
@@ -261,8 +263,8 @@ sent `call_booked` in one jump as well, and that version took a refusal for a su
 **Fix.** `recordStage` climbs one step at a time: contacted, qualified, call booked,
 proposal sent. An order moves the company by itself, so that stage is only read. If a
 stage is refused all the same, we take over the one the CRM has.
-**Open.** The steps in between are our reading of two refusals. No live run has taken
-them yet.
+**Seen live.** The steps in between were our reading of two refusals. In practice run
+14 the CRM accepted every one of them, and the order moved the company by itself.
 
 **Lesson.** An explanation that fits one refusal is a guess. Write it down as one.
 
@@ -302,3 +304,41 @@ the next connection that works, until its deadline
 loses requests at random. With 15% lost, the version of practice run 13 brought 0, 0
 and 1 of 3 companies to the right end; today's version brings 3 of 3 in each of the
 three tries. With 30% lost it still fails sometimes (RESULTS.md, section 4).
+
+## 19. News in a field we had not guessed
+
+**Symptom.** Practice run 14, score 100. The market sent three messages about the first
+order: accepted, building, live. Our record says "no status" three times, and the last
+mail to the customer said the order "is placed" while the pilot was already live.
+
+**Cause.** No run before had brought such a message, so the handler was a guess. It
+read `status`, `state` and `outcome`. The market calls the field `stage`.
+
+**Fix.** `stage` is read too. When a pilot is live, late, stopped or delivered, the
+customer and the owner hear it once. "Accepted" and "building" are no news. A round now
+reads the orders before it writes follow-ups, so a follow-up says that the pilot is live,
+and a customer whose order is in trouble gets no cheerful one
+(`tests/practice-market.test.ts`, "news of an order").
+
+**Lesson.** A perfect score does not mean that everything worked. We found this in our
+own record, where the raw message was written down, and not in the debrief.
+
+## 20. A hidden rule, one phase late
+
+**Symptom.** The same run, in the debrief's list by phase: brief, truth and discovery 50,
+"requirement 1: disclosed late". The total stayed at 100.
+
+**Cause.** The people of these markets answer to the literal word. In practice runs 9 to
+14 the owner told the hidden rule for every question with the word "rules" in it, and
+never for "is there any exception or rule". Our first question was about small companies.
+The one with "rules" came second, when the first mail was already there.
+
+**Fix.** The owner is asked first what the brief leaves out. The other questions name one
+subject each, in the words of the brief, and the main ones in the singular and the
+plural. "Rules" stands only in the broad questions: in every question it would bring the
+same broad fact and hide the others. An answer also lasts longer now. If the operations
+lead said at the opening that week 2 is full, that counts when an order names week 2 and
+they have nothing to add (`tests/owner-words.test.ts`, "hidden rules").
+
+**Open.** What the three people of the graded market hide we do not know. No question has
+reached them yet.

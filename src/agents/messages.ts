@@ -287,7 +287,10 @@ export function startAgreed(said: string, week: string): string {
 
 /** "Check with our Ops Lead before committing pilot start dates" (the owner's
  *  brief). Ask once per week and take the answer seriously: another week is
- *  taken over only when they say that this one does not work. */
+ *  taken over only when they say that this one does not work. A person tells a
+ *  fact only when a question names its subject, so "week-2 is full" may have
+ *  come at the opening and not again now: an answer without any week in it
+ *  leaves the word to what they said before. */
 async function agreedWeek(w: Work, week: string | undefined): Promise<string | undefined> {
   const { ctx, lead, event, thread } = w;
   const ops = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => /ops|operat|deliver/i.test(p));
@@ -303,7 +306,9 @@ async function agreedWeek(w: Work, week: string | undefined): Promise<string | u
       ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", action: "ask_start", summary: `${ops} on a start in ${week}: ${said}` });
     } catch (e) { ctx.traces.add({ event_id: event, thread, agent: "pilot-worker", summary: `${ops} could not be asked about ${week}: ${String(e).slice(0, 120)}` }); return week; }
   }
-  const start = startAgreed(said, week);
+  const names = (s: string): boolean => /\bweeks?[- ]?\d/i.test(s);
+  const before = ctx.store.all().filter((e) => e.key.startsWith(`business:answer/${ops}/`) && !e.replaced_by).map((e) => String((e.value as { answer?: unknown }).answer ?? "")).filter(names);
+  const start = (names(said) ? [said] : before).reduce((wk, s) => startAgreed(s, wk), week);
   if (start !== week) noteForOwner(ctx, `${lead} asked for ${week}; ${ops} says ${start}, so the order says ${start}.`);
   ctx.store.set({ key: `work:order_week/${lead}`, scope: "work", value: start, source: event });
   return start;

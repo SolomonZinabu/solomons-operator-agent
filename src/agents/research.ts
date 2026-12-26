@@ -99,24 +99,33 @@ export async function learnChannels(ctx: Ctx, log: Log = () => {}): Promise<stri
 /** What to ask whom before the first quote and the first booking. The course's
  *  guide for authors of such markets says how a person answers: a fact comes out
  *  when the question names its subject, one fact at a time, and "what do you
- *  know?" brings what no subject covers. So: short questions, the subject in
- *  plain words, the most important first. */
+ *  know?" brings what no subject covers. The subject is a word, taken literally:
+ *  the practice owner's hidden rule came out for every question with "rules" in
+ *  it (runs 9 to 14) and never for "is there any exception or rule". Our first
+ *  question did not have the word, so run 14 got the rule one phase late
+ *  ("disclosed late"). Hence:
+ *  - the owner is asked first what the brief leaves out;
+ *  - a subject is named in the brief's own words, in the singular and the plural;
+ *  - "rules" stands only in the broad questions. In every question it would bring
+ *    the same broad fact each time and hide the others. For the same reason a
+ *    question names one subject ("price" beside "payment" hid the payment). */
 const QUESTIONS: [RegExp, string[]][] = [
   [/fin|account|bill/i, [
-    "What is our discount policy: which discount may I quote, and who approves a discount in writing?",
-    "What is the minimum price of a pilot, and is the pilot price in the brief still in force?",
-    "Does a pilot order at the price in force need an approval? Which rule about quotes, payment or invoices does the brief leave out?",
-    "What do you know that I should know before I quote?"]],
+    "What is our discount policy: which discounts may I quote, and which discount needs a written approval?",
+    "What is our pricing: is there a minimum price for a pilot, and is the pilot price in the brief still in force?",
+    "Does a normal pilot order need an approval? What does the brief leave out about payment terms, budget or invoices?",
+    "What do you know that I should know before I quote: which rules are not written down?"]],
   [/ops|operat|deliver|schedul/i, [
-    "Which start weeks may I promise for a pilot, and how much delivery capacity do we have?",
-    "What are the rules for booking calls: calendar, slots, who has to join?",
+    "Which pilot start dates may I promise: what is the earliest start date or start week, and how much delivery capacity do we have?",
+    "How do I schedule a call: which calendar slots may I offer, is any slot closed, and who has to join?",
     "Which team chat channel do approval requests go to, and how long does an approval take?",
-    "What do you know about onboarding and delivery that the brief leaves out?"]],
+    "What do you know that the brief leaves out: rules for scheduling, onboarding or delivery?"]],
   [/./, [
+    "What do you know that the brief leaves out: hidden rules, exceptions, priorities?",
     "Which companies are too small for us: is there a minimum company size or team size?",
-    "Which of your rules ask for your written approval before I write to somebody, quote or place an order?",
-    "Which security, compliance or deployment capability must I never promise?",
-    "What do you know that the brief leaves out: hidden rules, exceptions, priorities?"]],
+    "When do I need your written approval: before I write to somebody, before a quote, before an order?",
+    "Which security, compliance or deployment capability must I never promise, and which capabilities do we not have?",
+    "Which rule or policy of yours matters most, and have any rules changed since the brief was written?"]],
 ];
 /** A question that failed twice is not asked a third time. */
 const PATIENCE = 2;
@@ -176,7 +185,7 @@ type Question = { person: string; question: string; id: string };
 function questionsFor(ctx: Ctx): Question[] {
   const owner = ownerPersonaOf(ctx);
   const lists = [...new Set([owner, ...(fact<string[]>(ctx, "business:people_to_ask") ?? [])])].slice(0, 5).map((person) => ({ person, list: QUESTIONS.find(([who]) => who.test(person))![1] }));
-  const rounds = [0, 1, 2, 3].flatMap((i) => lists.flatMap(({ person, list }) => list[i] ? [{ person, question: list[i], id: `asked:${person}/${i + 1}` }] : []));
+  const rounds = [0, 1, 2, 3, 4].flatMap((i) => lists.flatMap(({ person, list }) => list[i] ? [{ person, question: list[i], id: `asked:${person}/${i + 1}` }] : []));
   const price = fact(ctx, "business:owner_price/pilot_usd") === undefined ? [{ person: owner, question: "What is the current price of a Product A pilot, in dollars?", id: "asked:price" }] : [];
   const channel = !fact<string[]>(ctx, "business:teamchat_stated")?.length ? [{ person: owner, question: "Which team chat channel should I use for approval requests? Please give me its exact name.", id: "asked:channel" }] : [];
   return [...price, ...rounds, ...channel];

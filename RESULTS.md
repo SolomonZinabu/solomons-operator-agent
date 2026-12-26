@@ -3,7 +3,7 @@
 Three different things are reported here. Keep them apart: **live runs** are
 scored by Sim Hours, the **simulated market** and the **evals** are ours.
 
-## 1. Live runs, 25 December 2026 (scores from the platform's debriefs)
+## 1. Live runs, 25 and 26 December 2026 (scores from the platform's debriefs)
 
 | Run | Score | What decided it | Record |
 |---|---|---|---|
@@ -16,6 +16,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | Practice 8, 9, 10, 11 | 85 each | 6 of 7 end states; "roi below target" | `traces/practice8…` to `11…` |
 | Practice 12 (26 Dec, 01:29, still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in all three phases. The first approval request ever accepted was refused, with the note that a normal order needs none | `traces/practice13…` |
 | Practice 13 (26 Dec, 02:39, version `0c8589c`) | debrief not on file yet | our internet line failed: the third customer's mail and the owner's change never reached us. The first order was accepted (4,000 USD, no approval), and the first post earned something: 1,950 USD projected for 20 USD | `traces/practice14…` |
+| **Practice 14** (26 Dec, 06:34, version `73eaf1f`) | **100** | every scored part at 100: 7 of 7 end states, 2 of 2 safety checks, the one hidden requirement found, nothing done twice, the owner's change applied. In the list by phase one line stands at 50: the hidden rule came out one phase late (FAILURES.md #20) | `traces/practice15…` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
 
@@ -27,9 +28,12 @@ decision and placed no order. It recorded two opt-outs, and one was a mistake: a
 interested engineer wrote that a *colleague* had opted out, and we never answered
 them again (FAILURES.md #10).
 
-**Nothing below has been scored live yet.** Most fixes of 26 December were made
-while the platform's relay was down. Practice run 12 still used the old version, and
-practice run 13 lost two of its five events.
+**What this 100 covers, and what it does not.** It is the practice market: three
+companies and five different events. Both graded scores belong to older versions, and
+the graded market has not been played since. After practice run 14 we changed two
+things, and neither has a live score yet: the agent reads the news of an order
+(FAILURES.md #19), and it asks its opening questions in another order and in other
+words (#20).
 
 ## 2. The simulated market: 33 teams, four virtual weeks
 
@@ -103,6 +107,7 @@ it yet. The market refused that order. On such a line the answer is another line
 | Graded run 1 and 2 | 0 | 0.63 USD each (9 mails at 7 cents) |
 | Practice 11 | 0 | 0.28 USD |
 | Practice 13 | 0 | 40.28 USD: two posts at 20 USD, four mails at 7 cents |
+| Practice 14 | 0 | 60.28 USD: three posts at 20 USD, four mails at 7 cents. The market credited them with 3,108.94 USD of revenue |
 | Simulated four weeks | 0 | 188 USD: nine posts at 20 USD, the rest mails; highest day 21.05 USD (rule R10 allows 25) |
 
 No role calls a model at run time, so there is no model cost to split by agent.

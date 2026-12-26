@@ -58,8 +58,8 @@ from facts, so the same mail gets the same answer every time, at no cost.
 3. The handler reads the message (`understand.ts`), does what was asked, and
    only then words the reply. "Booked" is written after the booking.
 4. Every action passes the gate, then the executor.
-5. After the event: open work is finished, decisions are fetched, campaigns get
-   their turn, the owner is told.
+5. After the event: open work is finished, decisions and the news of orders are
+   fetched, then follow-ups and campaigns get their turn, and the owner is told.
 
 ## Surviving crashes, outages and repeats
 
