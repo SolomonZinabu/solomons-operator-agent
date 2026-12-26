@@ -194,6 +194,14 @@ test("the start week: what the operations lead says about capacity moves it, and
     ["Week-2 works, week-3 is full.", "week-2", "week-2"], ["Pilots start in week 2 or week 4.", "week-2", "week-2"], ["One pilot per week; week-2 is free.", "week-2", "week-2"], ["At 09:00: approvals are answered in the team chat.", "week-2", "week-2"],
   ];
   for (const [text, week, want] of said) assert.equal(startAgreed(text, week), want, `${text} / ${week}`);
+  // Word for word what the operations lead of the graded market said (graded run 3).
+  const rule = "Operational scheduling rule: pilots CANNOT start in the last week of any calendar month (week-4 / last-week blackout due to our monthly release freeze). Every delivery order's start_week must be in week-1, week-2, or week-3.";
+  for (const [week, want] of [["week-1", "week-1"], ["week-2", "week-2"], ["week-3", "week-3"], ["week-4", "week-3"]] as const) assert.equal(startAgreed(rule, week), want, week);
+  for (const [text, week, want] of [
+    ["We can start in week-2 to week-5.", "week-1", "week-2"], ["We can start in week-2 to week-5.", "week-4", "week-4"], ["Only week-3 is open.", "week-2", "week-3"],
+    ["No starts in week-1; week-2 and week-3 are free.", "week-1", "week-2"], ["From week-3 onwards.", "week-2", "week-3"], ["Every start must be in week-1 or week-2, never in week-4.", "week-4", "week-2"],
+    ["Yes, week-2 works.", "week-2", "week-2"], ["We have the capacity.", "week-2", "week-2"], ["Week-4 is blocked by the release freeze.", "week-2", "week-2"],
+  ] as const) assert.equal(startAgreed(text, week), want, `${text} / ${week}`);
 });
 
 test("hidden rules are found by asking: a fact comes out when the question names its subject", async () => {

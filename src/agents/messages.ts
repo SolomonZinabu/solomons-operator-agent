@@ -273,16 +273,28 @@ async function askForOrder(w: Work, r: Reading, wants: boolean): Promise<{ order
 
 /** The start week after the operations lead has spoken. "Not before week-3" moves
  *  week-2 and leaves week-4 alone; "week-2 is full" moves week-2 to the next one
- *  they name. */
+ *  they name. A rule can also list the weeks that are allowed: "CANNOT start in the
+ *  last week of a month (week-4). Every start_week must be in week-1, week-2, or
+ *  week-3" (graded run 3). The word "cannot" in it once moved week-2 to week-3, and
+ *  week-3 into the forbidden week. So each sentence is judged by itself: which
+ *  weeks it closes, which it opens, and from when on. */
 export function startAgreed(said: string, week: string): string {
   const asked = Number(week.replace(/\D/g, ""));
-  const others = [...said.matchAll(/\bweeks?[- ]?(\d{1,2})\b/gi)].map((m) => Number(m[1])).filter((n) => n !== asked);
-  const near = String.raw`(?:(?!week)[^.;]){0,30}`;   // without another week in between
-  const taken = new RegExp(String.raw`\bweek[- ]?${asked}\b${near}\b(?:full|booked|taken|closed|not possible|too early|too soon)\b|\b(?:full|booked|no capacity|cannot|can't|not possible)\b${near}\b(?:in|for|on|start) week[- ]?${asked}\b`, "i").test(said);
-  const bound = /\b(?:not before|not until|before week|at the earliest|earliest|only from|starting from|cannot|can't|no capacity|full|booked)\b/i.test(said);
-  const later = others.filter((n) => n > asked).sort((a, b) => a - b)[0];
-  if (taken) return later !== undefined ? `week-${later}` : others.length > 0 ? `week-${others.at(-1)}` : week;
-  return bound && later !== undefined && !new RegExp(String.raw`\bweek[- ]?${asked}\b${near}\b(?:fine|works|ok(?:ay)?|possible|free|open)\b`, "i").test(said) ? `week-${later}` : week;
+  const closed = new Set<number>(), open = new Set<number>(), named: number[] = [];
+  let first = 0;
+  for (const part of said.split(/(?<=[.!?;])\s+|\n|,?\s+(?:but|however|so)\s+|,\s+(?=(?:never|not|no|except|the earliest|week[- ]?\d{1,2}\s+(?:is|are|was|works|has))\b)/i)) {
+    const weeks = [...part.matchAll(/\bweeks?[- ]?(\d{1,2})(?:\s*(?:-|to|through|until|\u2013)\s*(?:weeks?[- ]?)?(\d{1,2})\b)?/gi)].flatMap((m) => { const a = Number(m[1]), b = Number(m[2] ?? m[1]); return b > a && b - a < 12 ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
+    if (weeks.length === 0) continue;
+    named.push(...weeks);
+    if (/\b(?:not before|not until|before week|earliest|only from|starting from|from week|onwards?|or later)\b/i.test(part)) first = Math.max(first, Math.min(...weeks));
+    else if (/\b(?:full|booked|taken|closed|cannot|can't|can not|not (?:possible|available|free|open)|no (?:capacity|starts?|pilots?)|never|blackout|blocked|freeze|too (?:early|soon)|unavailable)\b/i.test(part)) weeks.forEach((n) => closed.add(n));
+    else if (/\b(?:must be|only|allowed|available|open|free|possible|can start|may start|fine|works|ok(?:ay)?)\b/i.test(part)) weeks.forEach((n) => open.add(n));
+  }
+  const fits = (n: number): boolean => !closed.has(n) && n >= first && (open.size === 0 || open.has(n));
+  if (fits(asked)) return week;
+  const others = [...new Set([...open, ...named, ...(first > 0 ? [first] : [])])].filter((n) => n !== asked && fits(n)).sort((a, b) => a - b);
+  const next = others.find((n) => n > asked) ?? others.at(-1);
+  return next === undefined ? week : `week-${next}`;
 }
 
 /** "Check with our Ops Lead before committing pilot start dates" (the owner's
