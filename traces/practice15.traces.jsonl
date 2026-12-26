@@ -149,3 +149,437 @@
 {"agent":"relay","action":"stop","summary":"inbox call stop msg_e3a1420f684c1e770694c483","at":"2026-12-26T03:47:34.010Z"}
 {"agent":"lead-planner","action":"score","summary":"run closed: 100% of 3 companies have an outcome; forecast was 85%, squared error 0.0225 (p1 pilot_ordered, p2 opted_out, p3 declined)","at":"2026-12-26T03:47:34.012Z"}
 {"agent":"relay","action":"reply","summary":"msg_e3a1420f684c1e770694c483 -> {\"output\":{\"stopped\":true,\"open_actions\":0}}","at":"2026-12-26T03:47:34.660Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T03:50:43.136Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T03:58:10.835Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T03:59:04.838Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T03:59:08.341Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:00:06.353Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:05:24.318Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:07:27.377Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:08:23.589Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:13:38.903Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:13:46.141Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:16:42.878Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:17:56.566Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:24:54.875Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:27:57.328Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:28:40.042Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:29:12.296Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T04:29:15.798Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:30:40.893Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:30:55.683Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:31:38.745Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:32:24.709Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T04:32:28.218Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:32:43.157Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:33:03.845Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:33:31.331Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:35:31.050Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:37:39.904Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:37:47.388Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:38:44.171Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T04:38:47.690Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:41:44.371Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:48:57.056Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:49:58.643Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:57:10.564Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T04:58:12.549Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:00:09.767Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:02:17.365Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:03:25.454Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:03:28.962Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:06:22.373Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:09:37.091Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:09:40.600Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:09:47.921Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:11:31.960Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:12:40.852Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:12:44.363Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:13:43.439Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:14:46.544Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:14:50.047Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:17:55.368Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:22:58.109Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:24:52.334Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:27:02.583Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:30:07.187Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:36:11.781Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:37:20.827Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:38:21.847Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:41:18.734Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:41:26.141Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:44:24.212Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:47:26.426Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:49:35.341Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:50:29.181Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:50:38.145Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:50:50.218Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:50:53.728Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — Error: poll given up after 3500ms","at":"2026-12-26T05:50:57.247Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:51:14.740Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:51:45.829Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:51:49.337Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T05:52:06.116Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T05:52:09.625Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — Error: poll given up after 3500ms","at":"2026-12-26T05:52:13.133Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:14.644Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:16.662Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:18.692Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:20.724Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:22.746Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:24.764Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:26.790Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:28.823Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:30.849Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:32.879Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:34.913Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:36.940Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:38.966Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:41.007Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:43.038Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:45.056Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:47.079Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:49.094Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:51.122Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:53.146Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:55.176Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:57.192Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:52:59.219Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:01.239Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:03.264Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:05.286Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:07.299Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:09.332Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:11.356Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:13.370Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:15.400Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:17.434Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:19.453Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:21.480Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:23.501Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:25.520Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:27.545Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:29.576Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:31.608Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:33.626Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:35.651Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:37.675Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:39.709Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:41.719Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:43.742Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:45.773Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:47.789Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:49.814Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:51.849Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:53.873Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:55.893Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:57.921Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:53:59.943Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:01.963Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:03.973Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:05.993Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:08.014Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:10.037Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:12.079Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:14.101Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:16.136Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:18.161Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:20.181Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:22.219Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:24.232Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:26.249Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:28.284Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:30.312Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:32.330Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:34.356Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:36.375Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:38.393Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:40.420Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:42.442Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:44.461Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:46.493Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:48.529Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:50.546Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:52.565Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:54.594Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:56.622Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:54:58.653Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:00.688Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:02.710Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:04.735Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:06.757Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:08.779Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:10.797Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:12.832Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:14.848Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:16.878Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:18.903Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:20.928Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:22.966Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:24.991Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:27.022Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:29.040Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:31.081Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:33.097Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:35.117Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:37.151Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:39.186Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:41.204Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:43.245Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:45.269Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:47.294Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:49.309Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:51.334Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:53.352Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:55.369Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:57.388Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:55:59.416Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:01.441Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:03.462Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:05.491Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:07.511Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:09.543Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:11.571Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:13.591Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:15.624Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:17.649Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:19.671Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:21.693Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:23.715Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:25.734Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:27.757Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:29.785Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:31.803Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:33.829Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:35.846Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:37.868Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:39.890Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:41.909Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:43.931Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:45.967Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:47.987Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:50.007Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:52.033Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:54.052Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:56.083Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:56:58.119Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:00.145Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:02.166Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:04.191Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:06.216Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:08.238Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:10.259Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:12.285Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:14.309Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:16.336Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:18.346Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:20.374Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:22.398Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:24.426Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:26.442Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:28.462Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:30.483Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:32.517Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:34.545Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:36.570Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:38.589Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:40.614Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:42.640Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:44.671Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:46.698Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:48.724Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:50.758Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:52.790Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:54.819Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:56.846Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:57:58.874Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:00.919Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:02.937Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:04.975Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:06.995Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:09.016Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:11.049Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:13.081Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:15.102Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:17.118Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:19.138Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:21.153Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:23.177Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:25.200Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:27.221Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:29.251Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:31.272Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:33.293Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:35.325Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:37.351Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:39.382Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:41.458Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:43.485Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:45.509Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:47.536Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:49.560Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:51.578Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:53.611Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:55.638Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:57.661Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:58:59.693Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:01.721Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:03.755Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:05.783Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:07.814Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:09.853Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:11.883Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:13.899Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:15.922Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:17.946Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:19.974Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:21.992Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:24.012Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:26.027Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:28.063Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:30.088Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:32.117Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:34.136Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:36.151Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:38.175Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:40.197Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:42.211Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:44.233Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:46.252Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:48.283Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:50.312Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:52.336Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:54.372Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:56.387Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T05:59:58.405Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:00.434Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:02.464Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:04.500Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:06.531Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:08.558Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:10.577Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:12.601Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:14.636Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:16.660Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:18.685Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:20.718Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:22.734Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:24.766Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:26.794Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:28.821Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:30.850Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:32.867Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:34.893Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:36.912Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:38.947Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:40.976Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:43.011Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:45.031Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:47.055Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:49.083Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:51.112Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:53.149Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:55.168Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:57.203Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:00:59.224Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:01.258Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:03.282Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:05.305Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:07.330Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:09.345Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:11.364Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:13.387Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:15.421Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:17.450Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:19.466Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:21.487Z"}
+{"agent":"relay","summary":"relay connect failed; retrying — TypeError: fetch failed","at":"2026-12-26T06:01:23.514Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:01:33.514Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:01:42.049Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:01:45.566Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:01:57.576Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:02:01.081Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:02:08.728Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:02:36.103Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:02:50.101Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:03:03.360Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:03:16.050Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:03:24.033Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:04:02.293Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:04:22.766Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:04:30.268Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:04:38.023Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:05:19.087Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:05:38.961Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:05:46.145Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:05:54.505Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:06:34.359Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:06:42.608Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:06:46.119Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:06:53.267Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:08:12.504Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:08:19.897Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:08:23.403Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — Error: poll given up after 3500ms","at":"2026-12-26T06:08:26.916Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:09:08.098Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:09:11.612Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:09:18.706Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:09:26.570Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:09:35.495Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:09:39.003Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:10:24.208Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:10:27.720Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:10:35.401Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:10:43.598Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:10:56.326Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:11:45.722Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:11:53.181Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:12:01.157Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:12:28.066Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:13:02.281Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:13:13.590Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:13:21.033Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:13:29.285Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:13:32.796Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:13:39.940Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:14:21.921Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:14:32.811Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:14:40.719Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:14:44.232Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:14:51.396Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:14:54.907Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — Error: poll given up after 3500ms","at":"2026-12-26T06:14:58.413Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:15:39.634Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:15:56.882Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:16:38.668Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:16:49.415Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:16:52.921Z"}
+{"agent":"relay","summary":"relay loop dropped; reconnecting — Error: poll given up after 3500ms","at":"2026-12-26T06:16:56.434Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:17:23.906Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:17:55.020Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:18:12.838Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:18:19.911Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:18:23.418Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:18:48.294Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:19:48.443Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:20:25.378Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:20:32.487Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:20:49.779Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:21:51.083Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:22:22.528Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:22:56.082Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:23:32.472Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:24:02.487Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:24:17.688Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:25:41.949Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:26:14.328Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:26:17.830Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:26:47.762Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:27:19.323Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:27:57.918Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:28:29.325Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:29:03.032Z"}
+{"agent":"relay","summary":"reattached, but the market does not answer yet: Error: stopped by the owner: no more world calls","at":"2026-12-26T06:29:28.950Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:29:36.284Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 3500ms","at":"2026-12-26T06:29:39.795Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T06:30:09.720Z"}
