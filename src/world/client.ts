@@ -27,11 +27,12 @@ const BREAK_MS = Number(process.env.WORLD_BREAK_MS ?? 8_000);
 /** How long one try of a service call may take. The services answer in a quarter
  *  of a second; when nothing comes the line has swallowed it, and the next try
  *  mostly gets through. It carries the same key, so it cannot act twice. The
- *  last try is patient: a slow service is not a dead one. */
-const TRIES_MS = [2_000, 3_000, 5_000, 9_000];
-/** A person answers after 20.2 to 20.4 seconds. The platform can stand still for ten
- *  more in between (26 December, every half minute); what takes longer is lost. */
-const ASK_MS = Number(process.env.ASK_TIMEOUT_MS ?? 33_000);
+ *  last try is patient: a slow service is not a dead one, and on 26 December the
+ *  whole platform stood still for up to 18 seconds at a time. */
+const TRIES_MS = [2_000, 3_000, 5_000, 16_000];
+/** A person answers after 20.2 to 20.4 seconds, and the platform can stand still for 18
+ *  more in between. What takes longer is lost. */
+const ASK_MS = Number(process.env.ASK_TIMEOUT_MS ?? 42_000);
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class WorldClient {

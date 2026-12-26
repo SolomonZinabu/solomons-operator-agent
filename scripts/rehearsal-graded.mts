@@ -4,6 +4,7 @@
 // eight seconds in every 34, as on the morning of 26 December.
 //   npm run rehearsal:graded                  six times as fast as the run, ten minutes
 //   npm run rehearsal:graded -- 6 0           the same without the pauses
+//   npm run rehearsal:graded -- 6 17/70       17 seconds in every 70, as an hour later
 //   npm run rehearsal:graded -- 6 8 <folder>  the worker of another checkout
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -15,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { SimWorld } from "../market/sim/world.js";
 import { gradedOptions, recording, EVENTS } from "../market/sim/graded.js";
 
-const faster = Number(process.argv[2] ?? 6), pauseS = Number(process.argv[3] ?? 8), EVERY_S = 34;
+const faster = Number(process.argv[2] ?? 6), [pauseS = 8, EVERY_S = 34] = (process.argv[3] ?? "8/34").split("/").map(Number);
 const repo = resolve(process.argv[4] ?? fileURLToPath(new URL("..", import.meta.url)));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const began = Date.now(), clock = (): string => `${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s`;
@@ -79,7 +80,7 @@ const here = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const dir = mkdtempSync(join(tmpdir(), "rehearsal-graded-"));
 const worker = spawn(process.execPath, ["--import", "tsx", "--import", new URL("./rehearsal-env.mjs", import.meta.url).href, "src/relay-worker.ts"], {
   cwd: repo, stdio: ["ignore", "ignore", "pipe"],
-  env: { ...process.env, DATA_DIR: dir, HEARTBEAT_S: "0", ASK_TIMEOUT_MS: String(Math.round(23_500 / faster + 10_000)), REHEARSAL_RELAY: `${here}/relay` },
+  env: { ...process.env, DATA_DIR: dir, HEARTBEAT_S: "0", ASK_TIMEOUT_MS: String(Math.round(23_500 / faster + 19_000)), REHEARSAL_RELAY: `${here}/relay` },
 });
 let complaints = "";
 worker.stderr.on("data", (d) => (complaints += d));

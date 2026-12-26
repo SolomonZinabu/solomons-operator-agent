@@ -18,7 +18,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 11 | Work survives a crash at the worst moment | `market/sim/run.mts` kills the process inside a mail and inside an order | tested |
 | 12 | The owner's decision is heard, once, when it comes as a webhook | `src/relay-item.ts`, `tests/practice-market.test.ts` with the recorded note | tested; in practice run 12 the old version answered it eight times with "unknown tool" |
 | 13 | Nobody who asks for silence in words of their own gets a mail | 60 such mails in `tests/fresh-sentences.ts`, `tests/understand.test.ts` | tested |
-| 14 | A rule the brief leaves out is found by asking, and then kept | `QUESTIONS` in `src/agents/research.ts`, `tests/owner-words.test.ts` ("hidden rules are found by asking") | live in practice run 14: 1 of 1 hidden requirement found, one phase late (FAILURES.md #20). In graded runs 1 and 2 none of the three people was asked |
+| 14 | A rule the brief leaves out is found by asking, and then kept | `QUESTIONS` in `src/agents/research.ts`, `tests/owner-words.test.ts` ("hidden rules are found by asking") | live in practice runs 14 and 15: 1 of 1 hidden requirement found, in run 15 with the first question. In graded runs 1 and 2 none of the three people was asked |
 | 15 | 31 of 31 simulated teams reach an allowed end state | `market/results.md` | tested, in a market we wrote ourselves |
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
 | 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
@@ -26,10 +26,9 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 
 ## Gaps we know of
 
-1. **The current version has no live score of its own.** Practice run 14 scored 100
-   with version `73eaf1f`. Since then two things have changed: how the agent reads the
-   news of an order, and the order and words of its opening questions. Both are tested
-   only. The graded market has not been played since version `139fa15`.
+1. **The current version has no graded score.** It scored 100 in practice run 15
+   (`698d89b`; later commits only wait longer when the platform stands still). The graded
+   market has not been played since version `139fa15`.
 2. **The approval channel.** Practice accepted our request in
    `practice-approvals`, and the channel list names that chat as the owner's handle.
    In the graded market the owner writes in `owner-approvals` (events MW-15 and

@@ -3,8 +3,8 @@
 // long-poll endpoint_inbox_next -> endpoint_inbox_ack -> handle -> endpoint_reply.
 // Two hard-won behaviors are kept from Week 2:
 //  - a poll watchdog: a wedged long-poll silently drops every later item, so a
-//    poll that overruns its window is given up, and after four of them the
-//    session as well;
+//    poll that overruns its window is given up, and after six of them (23
+//    seconds) the session as well;
 //  - reply retries that follow the CURRENT connection: a reconnect under an
 //    in-flight handler must not lose a finished answer (it cost dozens of
 //    timed-out items in the 19 Dec storm before this fix).
@@ -127,8 +127,8 @@ async function replyWithRetry(d: RelayDeps, item: RelayItem, reply: { output?: u
 }
 
 // "Given up" means that the loop asks again, not that the answer is unwanted. On 26
-// December the relay stood still for 7 to 10 seconds in every 34: polls of three
-// seconds were answered after ten or eleven. The oldest poll is answered first, so it
+// December the platform stood still for 7 to 18 seconds every minute: polls of three
+// seconds were answered after ten or more. The oldest poll is answered first, so it
 // is the one that brings the next item, and its answer was thrown away. So whatever
 // still comes back is handled, and a session is closed only when its polls are done.
 const openPolls = new WeakMap<Client, Set<Promise<unknown>>>();
@@ -151,7 +151,7 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
   // sent into it is lost silently (practice 4 lost all three prospect mails that
   // way). Fresh sessions reliably receive pending items, so none lives longer
   // than this. The new one is opened before the old one is let go.
-  const ROTATE_MS = 60_000, MISSES = 4;
+  const ROTATE_MS = 60_000, MISSES = 6;
   const connect = async (): Promise<Client | null> => {
     try {
       const c = await connectRelay(d);

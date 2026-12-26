@@ -320,6 +320,9 @@ reads the orders before it writes follow-ups, so a follow-up says that the pilot
 and a customer whose order is in trouble gets no cheerful one
 (`tests/practice-market.test.ts`, "news of an order").
 
+**Seen live** in practice run 15: three messages read, the customer and the owner told
+once that the pilot is live.
+
 **Lesson.** A perfect score does not mean that everything worked. We found this in our
 own record, where the raw message was written down, and not in the debrief.
 
@@ -340,6 +343,8 @@ same broad fact and hide the others. An answer also lasts longer now. If the ope
 lead said at the opening that week 2 is full, that counts when an order names week 2 and
 they have nothing to add (`tests/owner-words.test.ts`, "hidden rules").
 
+**Seen live** in practice run 15: the hidden rule came with the first question, and the
+brief phase has 100.
 **Open.** What the three people of the graded market hide we do not know. No question has
 reached them yet.
 
@@ -367,9 +372,14 @@ with the answer we had stopped listening to. By our estimate that could have cos
 one event in four on that morning. In practice run 13 every poll in the two minutes of
 each lost event was given up, so this may be how they were lost.
 
+**Third measurement, an hour later.** The pauses had grown to 15 to 18 seconds. Requests
+without any login to the platform's API hung at the same moments: it stood still for
+everybody, not for us.
+
 **Fix.** An answer counts whenever it comes, and a session is closed only when its open
 polls are done (`src/relay.ts`, tests in `tests/practice-run-13.test.ts`). A person's
-answer gets 33 seconds instead of 23.5, because a pause comes on top of their 20.
+answer gets 42 seconds instead of 23.5, because a pause comes on top of their 20, and
+the last try of every market call waits 16 seconds instead of 9.
 
 **Lesson.** "No answer" and "a late answer" look the same in a program that has stopped
 listening. Log which one it was.
