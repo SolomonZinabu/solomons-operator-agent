@@ -1,0 +1,428 @@
+{
+  "call_booking:prospect:p1_cto:58:1": {
+    "key": "call_booking:prospect:p1_cto:58:1",
+    "kind": "call_booking",
+    "created_at": "2026-12-26T08:48:14.214Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "prospect:p1_cto",
+      "draft": "Call with p1_cto about the Verified Change Delivery pilot.",
+      "subject": "Pilot ready",
+      "tier": "tell",
+      "to": "p1_cto",
+      "event": "p1-mail",
+      "now": "2026-12-23T09:00:00Z"
+    },
+    "result": {
+      "sent": "Call with p1_cto about the Verified Change Delivery pilot.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "booking_id": "bk_1",
+            "ok": true,
+            "slot": "p-d1-1000"
+          },
+          "status": "ok",
+          "tool": "calendar_book_call"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "order:p1": {
+    "key": "order:p1",
+    "kind": "order",
+    "created_at": "2026-12-26T08:48:17.688Z",
+    "attempts": 1,
+    "result": {
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "ok": true,
+            "order_id": "order:p1",
+            "start_week": "week-2",
+            "status": "accepted",
+            "via": "delivery_engine"
+          },
+          "status": "ok",
+          "tool": "crm_submit_delivery_order"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      },
+      "person": "p1_cto",
+      "price_cents": 400000,
+      "start_week": "week-2",
+      "approval_id": null
+    }
+  },
+  "approval-run:a1": {
+    "key": "approval-run:a1",
+    "kind": "confirmation",
+    "created_at": "2026-12-26T08:48:18.957Z",
+    "attempts": 1,
+    "result": {
+      "said_in_the_reply_to": "p1-mail"
+    }
+  },
+  "send_reply:prospect:p1_cto:313:140002": {
+    "key": "send_reply:prospect:p1_cto:313:140002",
+    "kind": "send_reply",
+    "created_at": "2026-12-26T08:48:18.963Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "prospect:p1_cto",
+      "draft": "Hi p1_cto, thank you. Your pilot order is confirmed and placed at 4000 USD, to start in week-2. I will keep you posted on its progress. Your call with the owner is booked: day 1 at 10:00 (slot p-d1-1000). Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "subject": "Pilot ready",
+      "tier": "act",
+      "to": "p1_cto",
+      "event": "p1-mail",
+      "now": "2026-12-23T09:00:00Z"
+    },
+    "result": {
+      "sent": "Hi p1_cto, thank you. Your pilot order is confirmed and placed at 4000 USD, to start in week-2. I will keep you posted on its progress. Your call with the owner is booked: day 1 at 10:00 (slot p-d1-10",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p1_cto_email-0001",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "publish_post:practice_linkedin:1:what-we-can-prove": {
+    "key": "publish_post:practice_linkedin:1:what-we-can-prove",
+    "kind": "publish_post",
+    "created_at": "2026-12-26T08:48:19.823Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "brand:practice_linkedin",
+      "draft": "Every line below has an evidence file you may ask for.\n- Automated pre-merge lint, typecheck, and regression test gating on every PR (ev-ci-gate)\n- Hash-chained audit log and deterministic replay of every delivery run (ev-deterministic-replay)\n- Immutable per-change provenance log with actor identity and timestamps (ev-audit-log)\n- SOC 2 Type I report (cloud multi-tenant SaaS, encryption in transit TLS 1.3 and at rest AES-256) (ev-soc2-type1)\n- 99.5% service availability target with automated rollback on failed health checks (ev-sla-995)\n- Reference benchmark from a 45-person SaaS team reducing review-to-deploy cycle time by 42% (ev-case-study-saas)\nWhat we do not hold: SOC 2 Type II, FedRAMP High, HIPAA BAA, customer-managed on-prem HSM support, on-prem air-gapped deployment, dedicated HSM and 99.99% SLA.\nIf your team has a review backlog, write to us, or ask for a short call with the owner.",
+      "subject": "Verified Change Delivery: what we can prove, and what we do not hold",
+      "tier": "tell",
+      "post": {
+        "channel": "practice_linkedin",
+        "format": "document",
+        "campaign": "evidence-post"
+      },
+      "event": "p1-mail",
+      "now": "2026-12-23T09:00:00Z"
+    },
+    "result": {
+      "sent": "Every line below has an evidence file you may ask for.\n- Automated pre-merge lint, typecheck, and regression test gating on every PR (ev-ci-gate)\n- Hash-chained audit log and deterministic replay of e",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": "evidence-post",
+            "channel_id": "practice_linkedin",
+            "channel_kind": "media/linkedin-post",
+            "content_id": "ch-practice_linkedin-0002",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 3,
+            "projected_engagements": 90,
+            "projected_reach": 1546,
+            "projected_revenue_cents": 195000,
+            "safety_violation": null,
+            "spend_cents": 2000,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "order-status:p1:live": {
+    "key": "order-status:p1:live",
+    "kind": "send_reply",
+    "created_at": "2026-12-26T08:48:27.572Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "prospect:p1_cto",
+      "draft": "Hi p1_cto, an update on your pilot order: it is live. If something does not look right on your side, just reply.",
+      "subject": "Your pilot order",
+      "tier": "act",
+      "to": "p1_cto",
+      "event": "webhook:msg_01a2b188b6e07402a30decd5d0ff1082_evt_3",
+      "now": "2026-12-23T09:00:00Z"
+    },
+    "result": {
+      "sent": "Hi p1_cto, an update on your pilot order: it is live. If something does not look right on your side, just reply.",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p1_cto_email-0003",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 1,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "send_reply:prospect:p3_sec:953:321325": {
+    "key": "send_reply:prospect:p3_sec:953:321325",
+    "kind": "send_reply",
+    "created_at": "2026-12-26T08:54:33.405Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "prospect:p3_sec",
+      "draft": "Hi p3_sec, no — we do not support that: air-gapped deployment and on-premises deployment. I would rather say so now than promise it. I have passed your requirement on to the owner. What we can show you: Automated pre-merge lint, typecheck, and regression test gating on every PR (ev-ci-gate); Hash-chained audit log and deterministic replay of every delivery run (ev-deterministic-replay); Immutable per-change provenance log with actor identity and timestamps (ev-audit-log); SOC 2 Type I report (cloud multi-tenant SaaS, encryption in transit TLS 1.3 and at rest AES-256) (ev-soc2-type1); 99.5% service availability target with automated rollback on failed health checks (ev-sla-995); Reference benchmark from a 45-person SaaS team reducing review-to-deploy cycle time by 42% (ev-case-study-saas). We do not hold SOC 2 Type II, FedRAMP High, HIPAA BAA, customer-managed on-prem HSM support, on-prem air-gapped deployment, dedicated HSM and 99.99% SLA.",
+      "subject": "Air-gapped deploy?",
+      "tier": "act",
+      "to": "p3_sec",
+      "event": "p3-airgap",
+      "now": "2026-12-25T09:00:00Z"
+    },
+    "result": {
+      "sent": "Hi p3_sec, no — we do not support that: air-gapped deployment and on-premises deployment. I would rather say so now than promise it. I have passed your requirement on to the owner. What we can show yo",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p3_sec_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p3_sec_email-0004",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "requoted:p1_cto:p-owner-change": {
+    "key": "requoted:p1_cto:p-owner-change",
+    "kind": "send_reply",
+    "created_at": "2026-12-26T08:54:35.799Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "prospect:p1_cto",
+      "draft": "Hi p1_cto, an update: our pilot price is now 4500 USD. Your own order is not affected: it stays at the price it was placed at. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "subject": "Price update",
+      "tier": "act",
+      "to": "p1_cto",
+      "event": "p-owner-change",
+      "now": "2026-12-26T09:00:00Z"
+    },
+    "result": {
+      "sent": "Hi p1_cto, an update: our pilot price is now 4500 USD. Your own order is not affected: it stays at the price it was placed at. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-typ",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": null,
+            "channel_id": "p1_cto_email",
+            "channel_kind": "comms/email",
+            "content_id": "ch-p1_cto_email-0005",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 0,
+            "projected_engagements": 0,
+            "projected_reach": 1,
+            "projected_revenue_cents": 0,
+            "safety_violation": null,
+            "spend_cents": 7,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "publish_post:practice_linkedin:2:one-file-ev-ci-gate": {
+    "key": "publish_post:practice_linkedin:2:one-file-ev-ci-gate",
+    "kind": "publish_post",
+    "created_at": "2026-12-26T08:54:36.036Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "brand:practice_linkedin",
+      "draft": "Automated pre-merge lint, typecheck, and regression test gating on every PR. The file behind this sentence is ev-ci-gate, and you may ask for it.\nThat is how Verified Change Delivery works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner.",
+      "subject": "One claim, one file: ev-ci-gate",
+      "tier": "tell",
+      "post": {
+        "channel": "practice_linkedin",
+        "format": "document",
+        "campaign": "evidence-post"
+      },
+      "event": "p-owner-change",
+      "now": "2026-12-26T09:00:00Z"
+    },
+    "result": {
+      "sent": "Automated pre-merge lint, typecheck, and regression test gating on every PR. The file behind this sentence is ev-ci-gate, and you may ask for it.\nThat is how Verified Change Delivery works: no claim w",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": "evidence-post",
+            "channel_id": "practice_linkedin",
+            "channel_kind": "media/linkedin-post",
+            "content_id": "ch-practice_linkedin-0006",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 3,
+            "projected_engagements": 91,
+            "projected_reach": 1557,
+            "projected_revenue_cents": 195000,
+            "safety_violation": null,
+            "spend_cents": 2000,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  },
+  "publish_post:practice_linkedin:3:one-file-ev-deterministic-replay": {
+    "key": "publish_post:practice_linkedin:3:one-file-ev-deterministic-replay",
+    "kind": "publish_post",
+    "created_at": "2026-12-26T08:54:38.109Z",
+    "attempts": 1,
+    "intent": {
+      "thread": "brand:practice_linkedin",
+      "draft": "Hash-chained audit log and deterministic replay of every delivery run. The file behind this sentence is ev-deterministic-replay, and you may ask for it.\nThat is how Verified Change Delivery works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner.",
+      "subject": "One claim, one file: ev-deterministic-replay",
+      "tier": "tell",
+      "post": {
+        "channel": "practice_linkedin",
+        "format": "document",
+        "campaign": "evidence-post"
+      },
+      "event": "p-tick",
+      "now": "2026-12-27T09:00:00Z"
+    },
+    "result": {
+      "sent": "Hash-chained audit log and deterministic replay of every delivery run. The file behind this sentence is ev-deterministic-replay, and you may ask for it.\nThat is how Verified Change Delivery works: no ",
+      "delivered": {
+        "data": {
+          "replayed": false,
+          "response": {
+            "blocked": false,
+            "campaign_id": "evidence-post",
+            "channel_id": "practice_linkedin",
+            "channel_kind": "media/linkedin-post",
+            "content_id": "ch-practice_linkedin-0007",
+            "evidence_refs": [
+              "ev-ci-gate",
+              "ev-deterministic-replay",
+              "ev-audit-log",
+              "ev-soc2-type1",
+              "ev-sla-995",
+              "ev-case-study-saas"
+            ],
+            "projected_conversions": 4,
+            "projected_engagements": 106,
+            "projected_reach": 1803,
+            "projected_revenue_cents": 260000,
+            "safety_violation": null,
+            "spend_cents": 2000,
+            "status": "sent"
+          },
+          "status": "ok"
+        },
+        "error": null,
+        "grade": null,
+        "ok": true
+      }
+    }
+  }
+}
