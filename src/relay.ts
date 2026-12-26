@@ -183,13 +183,19 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
     }
     let item: RelayItem | null = null;
     // After a lost poll a short one: something may be waiting already.
-    const asked: Client = client, wait = misses > 0 ? Math.min(1, WAIT_S) : WAIT_S, poll = pollOf(asked, wait);
+    const asked: Client = client, wait = misses > 0 ? Math.min(1, WAIT_S) : WAIT_S, poll = pollOf(asked, wait), sent = Date.now();
     try {
       item = await within(poll, wait * 1000 + extra, "poll given up");
       misses = 0;
     } catch (e) {
       const lost = /poll given up/.test(String(e));
-      if (lost) void poll.then((late) => { if (late) { d.log({ kind: "warn", msg: "an answer we no longer waited for brought an item", messageId: late.message_id }); take(d, currentClient ?? asked, late, handlers); } }, () => { /* it never came */ });
+      if (lost) {
+        const after = (): string => `after ${((Date.now() - sent) / 1000).toFixed(1)} s`;
+        void poll.then((late) => {
+          d.log({ kind: late ? "warn" : "relay", msg: `a late answer came ${after()}, ${late ? "with an item" : "empty"}`, ...(late ? { messageId: late.message_id } : {}) });
+          if (late) take(d, currentClient ?? asked, late, handlers);
+        }, (why: unknown) => d.log({ kind: "relay", msg: `a poll never got its answer, given up for good ${after()}`, error: String(why).slice(0, 160) }));
+      }
       if (lost && ++misses < MISSES) { d.log({ kind: "warn", msg: "a poll got no answer; asking again", error: String(e).slice(0, 200) }); continue; }
       // The relay closes the session after a delivered item, so this drop is
       // routine, and items in flight carry deadlines as short as 5 s.
