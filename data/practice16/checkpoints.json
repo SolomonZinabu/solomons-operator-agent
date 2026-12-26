@@ -1,0 +1,26 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi p1_cto, an update: our pilot price is now 4500 USD. Your own order is not affected: it stays at the price it was placed at. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "requoted:p1_cto:p-owner-change"
+    },
+    "updated_at": "2026-12-26T08:54:36.019Z"
+  },
+  "brand:practice_linkedin": {
+    "thread": "brand:practice_linkedin",
+    "step": "sent",
+    "form": {
+      "draft": "Hash-chained audit log and deterministic replay of every delivery run. The file behind this sentence is ev-deterministic-replay, and you may ask for it.\nThat is how Verified Change Delivery works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner.",
+      "key": "publish_post:practice_linkedin:3:one-file-ev-deterministic-replay"
+    },
+    "updated_at": "2026-12-26T08:54:38.309Z"
+  },
+  "prospect:p3_sec": {
+    "thread": "prospect:p3_sec",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T08:54:35.795Z"
+  }
+}

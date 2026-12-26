@@ -12,6 +12,7 @@ Written by `npm run export` (`scripts/export-evidence.mts`) from `data/<run>/` â
 | practice13 | 4733 lines | 23 entries | yes |
 | practice14 | 138 lines | 76 entries | yes |
 | practice15 | 585 lines | 91 entries | yes |
+| practice16 | 721 lines | 95 entries | yes |
 | practice2 | 110 lines | 7 entries | yes |
 | practice3 | 55 lines | 14 entries | yes |
 | practice4 | 18 lines | 7 entries | yes |
