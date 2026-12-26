@@ -375,3 +375,4 @@
 {"agent":"relay","summary":"relay connect failed; retrying — Error: no connection after 4500ms","at":"2026-12-26T13:46:56.540Z"}
 {"agent":"relay","summary":"relay connect failed; retrying — Error: no connection after 4500ms","at":"2026-12-26T13:47:03.070Z"}
 {"agent":"relay","summary":"relay connect failed; retrying — Error: no connection after 4500ms","at":"2026-12-26T13:47:09.605Z"}
+{"agent":"relay","summary":"a poll got no answer; asking again — Error: poll given up after 5500ms","at":"2026-12-26T13:48:21.645Z"}
