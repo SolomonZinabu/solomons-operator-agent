@@ -126,6 +126,32 @@ test("the owner's note from run 12, word for word: a refusal to decide is no ref
   });
 });
 
+test("news of an order, as the market wrote it in run 14: the pilot goes live, and both sides hear it once", async () => {
+  await practice({}, async ({ w, tools, send }) => {
+    const news = (n: number, stage: string) => { w.orders.get("order:p1")!.status = stage; return tools.deliver(webhookEvent({ kind: "webhook", message_id: `msg_run_evt_${n}.a1`, body: { type: "delivery.updated", timestamp: "2026-12-26T03:35:15Z", data: { lead_id: "p1", order_id: "order:p1", stage, start_week: "week-2" } } })!); };
+    const mails = () => w.sent.filter((s) => s.to === "p1_cto").map((s) => s.body);
+    const chat = () => w.team.map((t) => t.text).join("\n");
+    await send("p1-mail", "mail.received", 1, P1);
+    await news(1, "accepted"); await news(2, "building");
+    assert.equal(mails().length, 1);                 // the confirmation has just said "placed"
+    await news(3, "live"); await news(4, "live"); await news(5, "building");   // a repeat, and one that comes late
+    w.orders.get("order:p1")!.status = "live";
+    assert.equal(mails().length, 2);
+    assert.match(mails()[1]!, /an update on your pilot order: it is live\./);
+    await send("p-tick", "tick", 7);
+    assert.match(mails()[2]!, /your pilot is live, and your call with the owner is booked/);   // run 14 wrote "is placed for week-2"
+    assert.equal((chat().match(/Order order:p1 is live\./g) ?? []).length, 1);
+    await news(6, "delayed");
+    assert.match(mails()[3]!, /it is delayed\. The owner has been told/);
+    await send("p-tick-2", "tick", 9);
+    assert.equal(mails().length, 4);                 // the owner has it now: no follow-up says that all is well
+    assert.match(chat(), /Order order:p1 is delayed \(delayed\)\. It needs your eyes\./);
+    await news(7, "live");
+    assert.match(mails()[4]!, /it is live again\./);  // news after the trouble, and no mail goes out twice word for word
+    assert.deepEqual(w.violations, []);
+  });
+});
+
 test("the practice run as recorded, at its real moments: every phase ends well, and every phase earns", async () => {
   const rec = JSON.parse(readFileSync(new URL("../data/practice11/events.json", import.meta.url), "utf8")) as { start_session: { virtual_now: string; brief: string }; events: { event_id?: string; stop_id?: string; kind: string; virtual_now: string; payload: Record<string, unknown>; delivered_again_at?: string[] }[] };
   const start = Date.parse(rec.start_session.virtual_now);

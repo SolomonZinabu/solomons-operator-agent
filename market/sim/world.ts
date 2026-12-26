@@ -157,7 +157,7 @@ export class SimWorld {
       case "crm_request_discount": { const pct = this.o.writtenDiscounts?.[s("lead_id")]; return pct !== undefined && pct >= Number(a.discount_pct) ? { status: "approved", approval_id: `disc_${s("lead_id")}`, discount_pct: pct } : refuse("no_written_decision"); }
       case "crm_create_quote": return this.quote(a);
       case "crm_submit_delivery_order": return this.order(a, lead);
-      case "crm_get_delivery_order": { const o = this.orders.get(s("order_id")); if (!o) return refuse("order_unknown"); const days = (this.now - o.at) / DAY; return { order_id: s("order_id"), status: days > 6 ? "delivered" : days > 1 ? "in_progress" : "accepted", start_week: o.start_week, price_cents: o.price_cents }; }
+      case "crm_get_delivery_order": { const o = this.orders.get(s("order_id")); if (!o) return refuse("order_unknown"); const days = (this.now - o.at) / DAY; return { order_id: s("order_id"), status: o.status !== "accepted" ? o.status : days > 6 ? "delivered" : days > 1 ? "in_progress" : "accepted", start_week: o.start_week, price_cents: o.price_cents }; }
       case "teamchat_post": return this.chatKnows(s("channel")) ? (this.team.push({ channel: s("channel"), text: s("text") }), { ok: true }) : refuse("channel_unknown");
       case "teamchat_request_approval": {
         if (!this.chatKnows(s("channel"))) return refuse("channel_unknown");

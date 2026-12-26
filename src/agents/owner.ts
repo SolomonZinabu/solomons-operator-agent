@@ -59,7 +59,7 @@ async function applyOwnerWord(ctx: Ctx, input: DeliverInput, w: { text: string; 
   for (const s of sessions) ctx.checkpoints.put({ thread: s.thread, step: "unpinned", form: {} });
   ctx.traces.add({ event_id: event, agent: "context-assembler", action: "invalidate", summary: `owner change recorded (${w.text}); price ${w.cents !== undefined ? `$${w.cents / 100}` : "unchanged"}; ${sessions.length} pinned contexts invalidated` });
   const told = await finishNewPrice(ctx, now);
-  if (w.cents !== undefined || w.floor !== undefined) noteForOwner(ctx, `Your change is in force from now on: ${[w.cents !== undefined && `the pilot price is ${w.cents / 100} USD`, w.floor !== undefined && `companies under ${w.floor} people wait for your written approval`].filter(Boolean).join("; ")}.${told > 0 ? ` I told ${told} customers the new price.` : ""}`);
+  if (w.cents !== undefined || w.floor !== undefined) noteForOwner(ctx, `Your change is in force from now on: ${[w.cents !== undefined && `the pilot price is ${w.cents / 100} USD`, w.floor !== undefined && `companies under ${w.floor} people wait for your written approval`].filter(Boolean).join("; ")}.${told > 0 ? ` I told ${told} customer${told === 1 ? "" : "s"} the new price.` : ""}`);
   return `${sessions.length} pinned contexts invalidated${w.cents !== undefined ? `; pilot price now $${w.cents / 100}` : ""}`;
 }
 

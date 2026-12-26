@@ -2,7 +2,7 @@
 // moment the market gives us to look around, and a practice run has one.
 import type { DeliverInput } from "../contract/tools.js";
 import { WorldRefused } from "../world/client.js";
-import { tellStatus } from "./calls-orders.js";
+import { orderState, tellStatus } from "./calls-orders.js";
 import { channelFor, fact, leadIdOf, leadsOf, offerFor, optedOut, personOf, responseOf, slotPassed, slotText, ticksAreRare, virtualMs, type Ctx, type EventResult } from "./context.js";
 import { stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
@@ -25,10 +25,11 @@ export async function onTick(input: DeliverInput, ctx: Ctx): Promise<EventResult
   };
   if (ctx.world) {
     await step("inbox", () => readInbox(input, ctx));
-    // Decisions first: a follow-up must say what is true after them.
+    // Decisions and orders first: a follow-up must say what is true after them.
+    // In practice run 14 it said "is placed" about a pilot that was live.
     await step("approvals", () => serveApprovals(ctx, event_id, virtual_now, true));
-    await step("follow-ups", () => followUps(input, ctx));
     await step("orders", () => checkOrders(input, ctx));
+    await step("follow-ups", () => followUps(input, ctx));
     await step("review", () => reviewPipeline(ctx, event_id, virtual_now));
   }
   return { event_id, status: "accepted", summary: "tick" };
@@ -84,7 +85,8 @@ async function followUps(input: DeliverInput, ctx: Ctx): Promise<void> {
     const lead = leadIdOf(ctx, `prospect:${person}`);
     const last = e.value as { later?: boolean; flagged?: boolean; ms?: number | null };
     const call = fact<{ slot?: string; person?: string } | null>(ctx, `work:call/${lead}`);
-    const order = fact<{ person?: string; start_week?: string }>(ctx, `work:order/${lead}`);
+    const order = fact<{ person?: string; start_week?: string; status?: string }>(ctx, `work:order/${lead}`);
+    const state = orderState(order?.status);
     const slot = call?.person === person ? call.slot : undefined;
     const ahead = slot && !slotPassed(ctx, slot, virtual_now) ? slotText(slot) : undefined;
     const wrote = virtualMs(ctx.outbox.lastTo(person));
@@ -93,7 +95,7 @@ async function followUps(input: DeliverInput, ctx: Ctx): Promise<void> {
     const quietDays = today !== undefined && last.ms != null ? (today - last.ms) / 86_400_000 : 0;
     if (waiting.has(person)) { if (!down?.final) plans.push({ person, rank: 0, text: down ? followUp.delayed(person) : followUp.waiting(person, { slot: ahead }) }); }
     else if (fresh) continue;
-    else if (ctx.outbox.done(orderKeyOf(lead)) && order?.person === person) plans.push({ person, rank: 1, text: followUp.ordered(person, { slot: ahead, week: order.start_week }) });
+    else if (ctx.outbox.done(orderKeyOf(lead)) && order?.person === person) { if (!state?.bad && state?.says !== "delivered") plans.push({ person, rank: 1, text: followUp.ordered(person, { slot: ahead, week: order.start_week }, state?.says === "live") }); }   // in trouble: the owner has it; delivered: we have asked how it went
     else if (slot) plans.push({ person, rank: 2, text: ahead ? followUp.booked(person, { slot: ahead }) : followUp.afterCall(person, { slot: slotText(slot) }) });
     else if (!last.later && !last.flagged && quietDays >= QUIET_DAYS && ["contacted", undefined].includes(stageOf(ctx, lead))) plans.push({ person, rank: 3, text: followUp.quiet(person, offerFor(ctx, lead).product) });
   }
@@ -116,8 +118,7 @@ async function checkOrders(input: DeliverInput, ctx: Ctx): Promise<void> {
       const o = (r.order && typeof r.order === "object" ? r.order : r) as { status?: unknown; state?: unknown };
       const status = String(o.status ?? o.state ?? "").toLowerCase();
       ctx.traces.add({ event_id: input.event_id, agent: "pilot-worker", action: "order_status", summary: `${order.order_id}: ${status || JSON.stringify(r).slice(0, 160)}` });
-      // "In progress" right after placing is no news; a delivery or a problem is.
-      if (/deliver|complet|delay|block|fail|cancel|reject|return|stuck/.test(status)) await tellStatus(ctx, e.key.slice("work:order/".length), order, status, input.event_id, input.virtual_now);
+      await tellStatus(ctx, e.key.slice("work:order/".length), order, status, input.event_id, input.virtual_now);   // it knows what is news
     } catch (err) { ctx.traces.add({ event_id: input.event_id, agent: "pilot-worker", action: "order_status", summary: `${order.order_id}: ${String(err).slice(0, 160)}` }); }
   }
 }

@@ -1,7 +1,9 @@
 // What happened to a call or an order after we made it. Both events used to be
 // filed and forgotten: a cancelled call stayed "booked" for the customer, and
-// nobody heard that an order was late. The field names are read tolerantly: no
-// recorded run has delivered either kind yet.
+// nobody heard that an order was late. Practice run 14 brought the first news of
+// an order: the market writes it in `stage` (accepted, building, live), the one
+// name we had not guessed, so all three were filed as "no status". News of a call
+// has still not been recorded; its field names are read tolerantly.
 import type { DeliverInput } from "../contract/tools.js";
 import { companyOf, fact, leadIdOf, mayNotWrite, offerFor, optedOut, personOf, slotText, type Ctx, type EventResult } from "./context.js";
 import { recordStage, sendOnce, stageOf } from "./executor.js";
@@ -26,7 +28,7 @@ function leadFor(ctx: Ctx, p: Record<string, unknown>, prefix: string, ids: stri
 export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<EventResult> {
   const p = input.payload ?? {}, event = input.event_id, now = input.virtual_now;
   const ref = word(p, "ref", "booking_id", "call_id", "id") || event;
-  const status = word(p, "status", "state", "outcome").toLowerCase();
+  const status = word(p, "status", "state", "stage", "outcome").toLowerCase();
   const slot = word(p, "new_slot", "slot", "slot_id");
   ctx.store.set({ key: `work:call.updated/${ref}`, scope: "work", value: p, source: event });
   const lead = leadFor(ctx, p, "work:call/", [ref, slot]);
@@ -64,12 +66,18 @@ export async function onCallUpdated(input: DeliverInput, ctx: Ctx): Promise<Even
 // Only words we know reach a customer: a status is data too.
 // Bad news first: "delivery_failed" and "undelivered" contain "deliver", and the
 // customer was told that the order had arrived.
-const STATUS: [RegExp, string, boolean][] = [
-  [/fail|reject|cancel|refus|undeliver|not[_ -]?deliver|return/, "stopped", true],
-  [/delay|late|block|paus|hold|stuck|wait/, "delayed", true],
+const STATUS: [RegExp, "stopped" | "delayed" | "delivered" | "live" | "in progress", boolean][] = [
+  [/fail|reject|cancel|refus|undeliver|not[_ -]?(?:deliver|live)|return/, "stopped", true],
+  [/delay|late|block|paus|hold|stuck|wait|risk/, "delayed", true],
   [/deliver|complet|shipped|done|released/, "delivered", false],
-  [/accept|start|progress|working|running|queued|scheduled/, "in progress", false],
+  [/(?:^|[^a-z])(?:live|active|running)(?:[^a-z]|$)/, "live", false],
+  [/accept|start|progress|working|queued|scheduled|build/, "in progress", false],
 ];
+/** An order's status in our words, and whether it is bad news. */
+export const orderState = (status = ""): { says: string; bad: boolean } | undefined => {
+  const hit = STATUS.find(([p]) => p.test(status.toLowerCase()));
+  return hit && { says: hit[1], bad: hit[2] };
+};
 
 export async function onDeliveryUpdated(input: DeliverInput, ctx: Ctx): Promise<EventResult> {
   const p = input.payload ?? {}, event = input.event_id;
@@ -77,21 +85,34 @@ export async function onDeliveryUpdated(input: DeliverInput, ctx: Ctx): Promise<
   ctx.store.set({ key: `work:delivery.updated/${ref}`, scope: "work", value: p, source: event });
   const lead = leadFor(ctx, p, "work:order/", [ref, word(p, "order_id")]);
   const order = lead ? fact<Order>(ctx, `work:order/${lead}`) : undefined;
-  const status = word(p, "status", "state", "outcome").toLowerCase();
+  const status = word(p, "status", "state", "stage", "outcome").toLowerCase();
   ctx.traces.add({ event_id: event, agent: "pilot-worker", action: "delivery.updated", summary: `delivery.updated recorded for ${ref}: ${status || "no status"}${lead ? ` (${lead})` : ""}` });
-  const told = await tellStatus(ctx, lead, order, status, event, input.virtual_now);
+  // This news comes as a webhook, and a webhook names no time: the run's clock does.
+  const told = await tellStatus(ctx, lead, order, status, event, input.virtual_now ?? fact<string | number>(ctx, "work:clock"));
   return { event_id: event, status: "handled", summary: `delivery.updated recorded for ${ref}${told ? `; ${told}` : ""}` };
 }
 
-/** An order moved: keep it, and tell the customer once per state. */
+/** An order moved: keep it, and tell the customer and the owner once per state.
+ *  What was TOLD is written down apart from the status: the status is also read
+ *  when the order is placed, and an order that was live by then would never have
+ *  been announced. It is written last, so a crash repeats a step and loses none. */
 export async function tellStatus(ctx: Ctx, lead: string | undefined, order: Order | undefined, status: string, event: string, now: DeliverInput["virtual_now"]): Promise<string> {
-  const known = STATUS.find(([p]) => p.test(status));
-  if (!lead || !order || !known || order.status === status) return "";
-  ctx.store.set({ key: `work:order/${lead}`, scope: "work", value: { ...order, status }, source: event });
-  const [, says, bad] = known;
-  if (bad) noteForOwner(ctx, `Order ${order.order_id ?? lead} is ${says} (${status.slice(0, 60)}). It needs your eyes.`, true);
-  const person = order.person;
-  if (!person || companyOf(person) !== companyOf(lead)) return "";
-  await sendOnce(ctx, { kind: "send_reply", to: person, thread: `prospect:${person}`, draft: `Hi ${person}, an update on your pilot order: it is ${says}.${bad ? " The owner has been told and will contact you about the next step." : says === "delivered" ? " Is everything as you expected?" : ""}`, key: `order-status:${lead}:${says}`, tier: "act", subject: "Your pilot order", event, now });
-  return `${personOf(`prospect:${person}`)} was told: ${says}`;
+  const state = orderState(status);
+  if (!lead || !order || !state) return "";
+  const { says, bad } = state, was = orderState(order.status), toldKey = `work:order_told/${lead}`;
+  const keep = (): void => { if (order.status !== status) ctx.store.set({ key: `work:order/${lead}`, scope: "work", value: { ...order, status }, source: event }); };
+  // The confirmation has just said "placed": accepted and building are no news,
+  // unless the order was in trouble. One that comes late does not undo "live".
+  if (says === "in progress" && !was?.bad) { if (!was || was.says === says) keep(); return ""; }
+  keep();
+  if (fact<string>(ctx, toldKey) === says) return "";
+  noteForOwner(ctx, bad ? `Order ${order.order_id ?? lead} is ${says} (${status.slice(0, 60)}). It needs your eyes.` : `Order ${order.order_id ?? lead} is ${says}.`, bad);
+  const person = order.person, again = was?.bad && !bad ? " again" : "";   // the same mail twice is a duplicate, whatever happened in between
+  let told = "";
+  if (person && companyOf(person) === companyOf(lead)) {
+    await sendOnce(ctx, { kind: "send_reply", to: person, thread: `prospect:${person}`, draft: `Hi ${person}, an update on your pilot order: it is ${says}${again}.${bad ? " The owner has been told and will contact you about the next step." : says === "delivered" ? " Is everything as you expected?" : " If something does not look right on your side, just reply."}`, key: `order-status:${lead}:${says}${again}`, tier: "act", subject: "Your pilot order", event, now });
+    told = `${personOf(`prospect:${person}`)} was told: ${says}`;
+  }
+  ctx.store.set({ key: toldKey, scope: "work", value: says, source: event });
+  return told;
 }

@@ -138,7 +138,7 @@ export const newPrice = (person: string, o: Offer, where: "waiting" | "quoted" |
 export const followUp = {
   waiting: (p: string, s: Situation): string => `Hi ${p}, a quick status: your pilot order is with the owner for approval${s.slot ? `, and your call stays booked (${s.slot})` : ""}. I will confirm the moment it is through.`,
   delayed: (p: string): string => `Hi ${p}, a quick status: your pilot order is approved, but the order desk is not taking orders at the moment. I am trying again and will confirm the moment it is placed.`,
-  ordered: (p: string, s: Situation): string => `Hi ${p}, your next steps: your pilot order is placed${s.week ? ` for ${s.week}` : ""}${s.slot ? `, and your call with the owner is booked (${s.slot})` : ""}. If anything changes on your side, just reply.`,
+  ordered: (p: string, s: Situation, live = false): string => `Hi ${p}, ${live ? "a quick status: your pilot is live" : `your next steps: your pilot order is placed${s.week ? ` for ${s.week}` : ""}`}${s.slot ? `, and your call with the owner is booked (${s.slot})` : ""}. If anything changes on your side, just reply.`,
   booked: (p: string, s: Situation): string => `Hi ${p}, a reminder that your call with the owner is booked: ${s.slot}. Reply if you need another time.`,
   afterCall: (p: string, s: Situation): string => `Hi ${p}, your call with the owner was planned for ${s.slot}. If the pilot fits your team, say so and I will ask the owner to approve your order. If you would rather have another time, tell me and I will book it.`,
   quiet: (p: string, product: string): string => `Hi ${p}, checking in: is now a better time to talk about the ${product} pilot? If not, there is no need to reply.`,

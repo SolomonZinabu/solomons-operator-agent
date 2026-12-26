@@ -135,6 +135,16 @@ test("an order that is late reaches the customer and the owner; the same state i
   assert.match(m.w.team.map((t) => t.text).join("\n"), /needs your eyes/);
 });
 
+test("no message told us, but the CRM knows: the round reads the order first, and one mail says the truth", async () => {
+  const m = await gradedMarket();
+  await m.mail("MW-12", 1);
+  const n = m.to("c1_staff_eng").length;
+  await m.deliver("t", "tick", 9);
+  assert.deepEqual(m.to("c1_staff_eng").slice(n).map((b) => /it is delivered|is placed/.exec(b)?.[0]), ["it is delivered"]);
+  await m.deliver("t2", "tick", 16);
+  assert.equal(m.to("c1_staff_eng").length, n + 1);
+});
+
 test("a calendar outage: the booking comes later, and then the customer hears the time", async () => {
   const m = await gradedMarket({ outage: (tool, now) => tool.startsWith("calendar_") && now < START + 2 * DAY });
   await m.mail("MW-02", 1);

@@ -19,7 +19,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DAY, LINKEDIN, SimWorld } from "../market/sim/world.js";
 
-const share = Number(process.argv[2] ?? 0), seed = Number(process.argv[3] ?? 1);
+const said = Number(process.argv[2] ?? 0), share = said > 1 ? said / 100 : said;   // "15" once lost every request
+const seed = Number(process.argv[3] ?? 1);
 const repo = resolve(process.argv[4] ?? fileURLToPath(new URL("..", import.meta.url)));
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 let state = seed;
