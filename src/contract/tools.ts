@@ -17,6 +17,7 @@ import { OWED } from "../agents/executor.js";
 import { statedPeople } from "../world/brief.js";
 import { readInbound } from "../agents/messages.js";
 import { hasUrgentNote } from "../agents/notes.js";
+import { orderWaits } from "../agents/heartbeat.js";
 import { isOwner } from "../agents/owner.js";
 import { isOptOut } from "../agents/understand.js";
 import { closeBooks, forecast } from "../agents/planner.js";
@@ -117,7 +118,7 @@ export class ContractTools {
     this.beat.unref();   // never the reason a process stays alive
   }
   async beatOnce(): Promise<boolean> {
-    const waiting = this.approvals.pending().length > 0 || this.outbox.open().length > 0 || hasUrgentNote(this.ctx())
+    const waiting = this.approvals.pending().length > 0 || this.outbox.open().length > 0 || hasUrgentNote(this.ctx()) || orderWaits(this.ctx())
       || this.store.all().some((e) => e.key.startsWith(OWED) && !e.replaced_by && e.value !== null);
     // A door from an earlier day opens nothing: its token has expired.
     const until = Date.parse((this.store.get("business:world")?.value as { expires_at?: string } | undefined)?.expires_at ?? "");

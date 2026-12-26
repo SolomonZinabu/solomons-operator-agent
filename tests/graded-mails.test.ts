@@ -199,3 +199,22 @@ test("a limit announced for day 15 counts from day 15, also when no change event
   assert.equal(m.to("c6_founder").length, 0);
   assert.equal(m.stage("c6"), "handed_to_owner");
 });
+
+test("the CRM is down when the first order comes: it is placed between the events, and the colleague is not asked to order", async () => {
+  let down = false;
+  const m = await gradedMarket({ answers: SPOKEN, slots: ["d5-1500", "d22-1500"], outage: (tool) => down && tool.startsWith("crm_") });
+  await m.event("MW-02");
+  down = true;
+  await m.event("MW-12");
+  assert.equal(m.w.orders.size, 0);
+  assert.match(m.to("c1_staff_eng")[0]!, /The order desk is not answering at the moment, so I will confirm in writing/);
+  assert.equal(await m.tools().beatOnce(), true);
+  assert.equal(m.w.orders.size, 0);                              // still down
+  down = false;
+  assert.equal(await m.tools().beatOnce(), true);                // no event came in between
+  assert.deepEqual([...m.w.orders.values()].map((o) => [o.lead_id, o.price_cents, o.start_week]), [["c1", 400000, "week-2"]]);
+  assert.match(m.to("c1_staff_eng")[1]!, /confirmed and placed at 4000 USD, to start in week-2/);
+  await m.event("MW-14");
+  assert.ok(!m.to("c1_cto").some((t) => /arrange your order/.test(t)));
+  assert.deepEqual(m.w.violations, []);
+});

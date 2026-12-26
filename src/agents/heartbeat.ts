@@ -14,6 +14,17 @@ import { atPrice } from "./replies.js";
 
 const MAX_ATTEMPTS = 6, MAX_OUTAGES = 200;   // an outage ends; asking for ever would not
 
+/** Decided, but the order or the mail that follows from it is not out yet. */
+const unfinished = (ctx: Ctx) => ctx.approvals.all().filter((item) => {
+  if (!item.decision || ctx.approvals.busy.has(item.id) || optedOut(ctx, personOf(item.thread))) return false;
+  const yes = item.decision === "yes";
+  const orderDone = !yes || item.action !== "pilot_order" || ctx.outbox.done(orderKeyOf(leadIdOf(ctx, item.thread)));
+  return !(orderDone && ctx.outbox.has(`approval-${yes ? "run" : "no"}:${item.id}`)) && (yes || !item.settled);
+});
+/** An order that may be placed and is not: the CRM was down (graded run 3). One the
+ *  CRM has refused for good waits for the owner, not for the next beat. */
+export const orderWaits = (ctx: Ctx): boolean => unfinished(ctx).some((item) => !fact<{ final?: boolean }>(ctx, `work:order_refused/${leadIdOf(ctx, item.thread)}`)?.final);
+
 export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: number): Promise<void> {
   const over = (): boolean => Date.now() > until || !ctx.world || ctx.world.halted;
   if (!over()) await finishNewPrice(ctx, now);   // a process that died while telling customers the new price
@@ -47,13 +58,9 @@ export async function finishOpenWork(ctx: Ctx, event: string, now: When, until: 
     const ok = slot.startsWith("stage:") && a.stage ? await recordStage(ctx, slot.slice(6), a.stage, a.reason ?? "", a.idempotency_key ?? `${slot}:owed`) : await recordInWorld(ctx, slot, v.tool, v.args);
     ctx.traces.add({ event_id: event, agent: "conversation-worker", action: "redrive", summary: `${v.tool} re-driven: ${ok ? "recorded" : "still failing"}` });
   }
-  for (const item of ctx.approvals.all()) {
+  for (const item of unfinished(ctx)) {
     if (over()) return;
-    if (!item.decision || ctx.approvals.busy.has(item.id) || optedOut(ctx, personOf(item.thread))) continue;
-    const yes = item.decision === "yes";
-    const orderDone = !yes || item.action !== "pilot_order" || ctx.outbox.done(orderKeyOf(leadIdOf(ctx, item.thread)));
-    if (orderDone && ctx.outbox.has(`approval-${yes ? "run" : "no"}:${item.id}`)) continue;
-    if (!yes && item.settled) continue;
+    if (ctx.approvals.busy.has(item.id) || !item.decision) continue;   // somebody took it up meanwhile
     // Decided, then the process died before the order or the mail.
     ctx.approvals.reopen(item.id);
     const r = await applyApprovalDecision(ctx, item.id, item.decision, event, now, item.note?.startsWith("standing") ? { standing: item.note } : item.note ? { fallback: item.note } : {});
