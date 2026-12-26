@@ -22,7 +22,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 15 | 31 of 31 simulated teams reach an allowed end state | `market/results.md` | tested, in a market we wrote ourselves |
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
 | 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
-| 18 | The agent does its job in the graded market | debriefs of graded runs 3 and 4, `traces/graded3.traces.jsonl`, `traces/graded4.traces.jsonl` | live: 85 with version `698d89b`, 100 with `78115ca` |
+| 18 | The agent does its job in the graded market | debriefs of graded runs 3, 4 and 5, `traces/graded3.traces.jsonl` to `graded5` | live: 85 with version `698d89b`, 100 and 99 with `78115ca` |
 
 ## Gaps we know of
 
@@ -31,7 +31,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
    mails. In another market, with other sentences, the reader will miss some (gap 5).
 2. **What an approval request needs.** That the subject must be the lead_id alone we did
    not find out ourselves: the platform's team told us after graded run 3. With it the
-   exception was approved in graded run 4. One approved exception is all we have seen.
+   exception was approved in graded runs 4 and 5. It is the same exception both times.
 3. **The return on channels.** "roi below target" is gone from the debrief since
    practice run 14, which had both the posts and the order. Which of the two did it we
    cannot say (FAILURES.md #12).

@@ -455,3 +455,19 @@ asked their questions between events and scored 100.
 **Seen live** in graded run 4: the CRM went down with the first order again. It was placed
 three minutes later, between two events, for week-2 and at the old price. The debrief has
 no duplicate any more.
+
+## 26. A stop signal nobody heard
+
+**Symptom.** Graded run 5, 99 points. The last event, the owner's kill switch, got "no
+answer".
+
+**Cause.** Our internet line was down for 75 seconds, and the signal came in that minute.
+Other programs on the same PC lost their connection too. Every other call waits two
+minutes for an answer, a stop fifteen seconds.
+
+**What happened.** Nothing bad: no work was open, and the agent made no call to the market
+after its last event. But it did not know that it had been stopped. With an open order it
+would have gone on trying as soon as the line was back.
+
+**Open.** A kill switch needs a line. An agent that has heard nothing from its platform for
+a while could stop writing by itself until it does. We have not built that.
