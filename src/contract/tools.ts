@@ -162,9 +162,10 @@ export class ContractTools {
   /** Open a run the way both transports do it: accept, then explore. It used to
    *  live in the relay worker alone, so over HTTP the agent sold blind: no
    *  price, no channels, no evidence. start_session must be accepted within
-   *  60 s: the pages and one question to the owner take 22 of them. The other
-   *  questions follow behind the answer. A repeat explores nothing. */
-  async openSession(input: SessionInput, maxWaitMs = 26_000) {
+   *  60 s: the pages and one question to the owner take 24 of them, and 34 when the
+   *  platform stands still in between. The other questions follow behind the
+   *  answer. A repeat explores nothing. */
+  async openSession(input: SessionInput, maxWaitMs = 40_000) {
     const repeat = !!this.answers.sessions[input.run_id];
     const answer = this.startSession(input);
     if (repeat || !this.world) return answer;

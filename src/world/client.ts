@@ -29,8 +29,9 @@ const BREAK_MS = Number(process.env.WORLD_BREAK_MS ?? 8_000);
  *  mostly gets through. It carries the same key, so it cannot act twice. The
  *  last try is patient: a slow service is not a dead one. */
 const TRIES_MS = [2_000, 3_000, 5_000, 9_000];
-/** A person answers after 20.2 to 20.4 seconds. What takes longer is lost. */
-const ASK_MS = Number(process.env.ASK_TIMEOUT_MS ?? 23_500);
+/** A person answers after 20.2 to 20.4 seconds. The platform can stand still for ten
+ *  more in between (26 December, every half minute); what takes longer is lost. */
+const ASK_MS = Number(process.env.ASK_TIMEOUT_MS ?? 33_000);
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export class WorldClient {

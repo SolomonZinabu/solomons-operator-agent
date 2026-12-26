@@ -100,9 +100,9 @@ At 30% only 4, 6 and 4 of the 8 calls were answered in time, and in seed 1 the a
 tried to place an order at the old price, because the owner's change had not reached
 it yet. The market refused that order. On such a line the answer is another line.
 
-On the real line, on the morning of 26 December, most of the loss was new connections
-that hung (FAILURES.md #21). Ten bursts of five requests to the platform's public page,
-both versions in the same minute:
+On the real line, on the morning of 26 December, some new connections hung, and the
+relay itself stood still for seconds (FAILURES.md #21). For the connections: ten bursts
+of five requests to the platform's public page, both versions in the same minute:
 
 | | Answered | Lost |
 |---|---|---|

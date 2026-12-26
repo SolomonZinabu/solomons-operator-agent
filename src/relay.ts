@@ -3,7 +3,7 @@
 // long-poll endpoint_inbox_next -> endpoint_inbox_ack -> handle -> endpoint_reply.
 // Two hard-won behaviors are kept from Week 2:
 //  - a poll watchdog: a wedged long-poll silently drops every later item, so a
-//    poll that overruns its window is given up, and after three of them the
+//    poll that overruns its window is given up, and after four of them the
 //    session as well;
 //  - reply retries that follow the CURRENT connection: a reconnect under an
 //    in-flight handler must not lose a finished answer (it cost dozens of
@@ -21,8 +21,7 @@ type Limits = { connectMs: number; callMs: number; pollExtraMs: number; pollWait
 /** A connect takes about a second, a small call a quarter, an empty poll its
  *  waiting time and a little more. */
 const LIMITS: Limits = { connectMs: 4_500, callMs: 2_500, pollExtraMs: 2_500, pollWaitS: 3 };
-/** How long a poll we no longer wait for may still bring its answer. On the line
- *  of 26 December one connection in eight hung for 15 seconds and then went on. */
+/** How long a poll we no longer wait for may still bring its answer. */
 const LATE_MS = 100_000;
 export type RelayDeps = {
   relayUrl: string;
@@ -127,11 +126,11 @@ async function replyWithRetry(d: RelayDeps, item: RelayItem, reply: { output?: u
   d.log({ kind: "error", msg: "reply given up: its deadline has passed", messageId });
 }
 
-// "Given up" means that the loop asks again, not that the answer is unwanted. The
-// relay hands an item out once. A poll that hung on its way and arrived 15 seconds
-// later took the item with it, and its answer was thrown away: that is how practice
-// run 13 can have lost two events. So whatever still comes back is handled, and a
-// session is closed only when its open polls are done.
+// "Given up" means that the loop asks again, not that the answer is unwanted. On 26
+// December the relay stood still for 7 to 10 seconds in every 34: polls of three
+// seconds were answered after ten or eleven. The oldest poll is answered first, so it
+// is the one that brings the next item, and its answer was thrown away. So whatever
+// still comes back is handled, and a session is closed only when its polls are done.
 const openPolls = new WeakMap<Client, Set<Promise<unknown>>>();
 function pollOf(c: Client, wait_s: number): Promise<RelayItem | null> {
   const poll = c.callTool({ name: "endpoint_inbox_next", arguments: { wait_s } }, undefined, { timeout: LATE_MS }).then((r) => itemIn(textContent(r)));
@@ -152,7 +151,7 @@ export async function runRelayLoop(d: RelayDeps, handlers: RelayHandlers): Promi
   // sent into it is lost silently (practice 4 lost all three prospect mails that
   // way). Fresh sessions reliably receive pending items, so none lives longer
   // than this. The new one is opened before the old one is let go.
-  const ROTATE_MS = 60_000, MISSES = 3;
+  const ROTATE_MS = 60_000, MISSES = 4;
   const connect = async (): Promise<Client | null> => {
     try {
       const c = await connectRelay(d);

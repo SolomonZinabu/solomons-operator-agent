@@ -128,13 +128,12 @@ test("the relay on a bad line: a connect without an answer is given up, and a fi
   await loop;
 });
 
-// The relay hands an item out once. One new connection in ten hung for 15 seconds on
-// 26 December: a poll on it reaches the relay long after we have stopped waiting for it,
-// takes the next item along, and brings it to nobody.
-for (const [what, swallowed] of [["in the same session", 0], ["after the session was given up", 2]] as const) test(`an item in a late answer is handled, ${what}`, { timeout: 20_000 }, async () => {
+// On 26 December the relay stood still for seconds, twice a minute. The poll we had
+// stopped waiting for was then answered first, and brought the next item to nobody.
+for (const [what, swallowed] of [["in the same session", 0], ["after the session was given up", 3]] as const) test(`an item in a late answer is handled, ${what}`, { timeout: 20_000 }, async () => {
   let polls = 0, opened = 0;
   const handled: string[] = [];
-  const r = await relay([], (name) => { if (name === "initialize") opened++; if (name !== "endpoint_inbox_next") return false; polls++; return polls === 1 ? 1_100 : polls <= 1 + swallowed; },
+  const r = await relay([], (name) => { if (name === "initialize") opened++; if (name !== "endpoint_inbox_next") return false; polls++; return polls === 1 ? 1_500 : polls <= 1 + swallowed; },
     [{ message_id: "m1", kind: "call", tool: "deliver", deadline: new Date(Date.now() + 60_000).toISOString() }]);
   const over = new AbortController();
   const loop = runRelayLoop({ relayUrl: r.url, relayKey: "k", name: "t", version: "0", log: () => {}, signal: over.signal, limits: { connectMs: 400, callMs: 300, pollExtraMs: 200, pollWaitS: 0.1 } }, { onItem: async (item) => { handled.push(String(item.message_id)); return { output: { ok: true } }; } });

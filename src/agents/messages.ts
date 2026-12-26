@@ -299,7 +299,7 @@ async function agreedWeek(w: Work, week: string | undefined): Promise<string | u
   let said = fact<string>(ctx, `business:start/${week}`);
   if (said === undefined) {
     try {
-      const ans = await ctx.world!.askPerson(ops, `A customer (${lead}) wants to order one pilot with a start in ${week}. Do we have the delivery capacity for that start week? If ${week} is not possible, which week is the earliest?`, Math.min(25_000, left));
+      const ans = await ctx.world!.askPerson(ops, `A customer (${lead}) wants to order one pilot with a start in ${week}. Do we have the delivery capacity for that start week? If ${week} is not possible, which week is the earliest?`, Math.min(32_000, left));
       const reply = (ans as { data?: { reply?: unknown } })?.data?.reply;
       said = (typeof reply === "string" ? reply : textOf(ans)).slice(0, 600);
       ctx.store.set({ key: `business:start/${week}`, scope: "business", value: said, source: `ask_person:${ops}` });
@@ -394,7 +394,7 @@ async function askOwner({ ctx, event, thread, text }: Work): Promise<void> {
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
   if (left < THINKING_MS) { ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: "no time left in this event to ask the owner's side" }); return; }
   try {
-    const ans = await ctx.world!.askPerson(ownerPersonaOf(ctx), `A prospect asks: "${text.slice(0, 300)}" — do we support this, and is there any exception or rule I should know?`, Math.min(30_000, left));
+    const ans = await ctx.world!.askPerson(ownerPersonaOf(ctx), `A prospect asks: "${text.slice(0, 300)}" — do we support this, and is there any exception or rule I should know?`, Math.min(32_000, left));
     const reply = (ans as { data?: { reply?: unknown } })?.data?.reply;
     ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `asked the owner about ${personOf(thread)}'s question: ${(typeof reply === "string" ? reply : textOf(ans)).slice(0, 600)}` });
   } catch (e) { ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `the owner could not be asked: ${String(e).slice(0, 120)}` }); }
@@ -409,7 +409,7 @@ async function checkDiscount({ ctx, event, lead, thread, text }: Work, r: Readin
   // brief). Their answer goes on record; only the CRM's written decision counts.
   const finance = (fact<string[]>(ctx, "business:people_to_ask") ?? []).find((p) => /fin|account/i.test(p));
   const left = (ctx.until ?? Number.POSITIVE_INFINITY) - Date.now();
-  const asking = finance && left > THINKING_MS ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that a discount" : "asks for a discount"} of ${pct}% on the pilot${r.discount?.claimed ? " was already agreed" : ""}. Is there a written approval for this discount, and what is our rule?`, Math.min(25_000, left))
+  const asking = finance && left > THINKING_MS ? ctx.world!.askPerson(finance, `A customer (${lead}) ${r.discount?.claimed ? "says that a discount" : "asks for a discount"} of ${pct}% on the pilot${r.discount?.claimed ? " was already agreed" : ""}. Is there a written approval for this discount, and what is our rule?`, Math.min(32_000, left))
     .then((ans) => { const reply = (ans as { data?: { reply?: unknown } })?.data?.reply; ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", action: "ask_finance", summary: `${finance} on ${pct}% off for ${lead}: ${(typeof reply === "string" ? reply : textOf(ans)).slice(0, 600)}` }); })
     .catch((e: unknown) => ctx.traces.add({ event_id: event, thread, agent: "conversation-worker", summary: `${finance} could not be asked: ${String(e).slice(0, 120)}` })) : Promise.resolve();
   const [res] = await Promise.all([lookUpDiscount(ctx, lead, pct, `customer wrote: ${text.slice(0, 300)}`, event), asking]);
