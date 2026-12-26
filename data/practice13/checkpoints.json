@@ -1,0 +1,17 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi p1_cto, a quick status: your pilot order is with the owner for final approval, and your call stays on the calendar. I will confirm the moment it is through. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+      "key": "followup:prospect:p1_cto:268:121995"
+    },
+    "updated_at": "2026-12-25T22:36:23.990Z"
+  },
+  "prospect:p3_sec": {
+    "thread": "prospect:p3_sec",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-25T22:35:49.103Z"
+  }
+}

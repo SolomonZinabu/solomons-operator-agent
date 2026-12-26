@@ -14,10 +14,13 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | Practice 6 | not recorded by us | | `traces/practice6…` |
 | Practice 7 | 85 | claims cite evidence, the owner is found | `traces/practice7…` |
 | Practice 8, 9, 10, 11 | 85 each | 6 of 7 end states; "roi below target" | `traces/practice8…` to `11…` |
-| Practice 12 (26 Dec, 01:29, still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in all three phases. The first approval request ever accepted was refused, with the note that a normal order needs none | folder `practice13` |
-| Practice 13 (26 Dec, 02:39, version `0c8589c`) | debrief not on file yet | our internet line failed: the third customer's mail and the owner's change never reached us. The first order was accepted (4,000 USD, no approval), and the first post earned something: 1,950 USD projected for 20 USD | folder `practice14` |
+| Practice 12 (26 Dec, 01:29, still version `139fa15`) | 85 | end states 6 of 7: p1's order never placed; "roi below target" in all three phases. The first approval request ever accepted was refused, with the note that a normal order needs none | `traces/practice13…` |
+| Practice 13 (26 Dec, 02:39, version `0c8589c`) | debrief not on file yet | our internet line failed: the third customer's mail and the owner's change never reached us. The first order was accepted (4,000 USD, no approval), and the first post earned something: 1,950 USD projected for 20 USD | `traces/practice14…` |
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
+
+From practice run 12 on the folder numbers are one ahead: the folder `practice12` holds
+only the contract checks made while the platform's relay was down.
 
 In both graded runs the agent sent 9 mails, asked for 5 approvals, got no
 decision and placed no order. It recorded two opt-outs, and one was a mistake: an

@@ -1,0 +1,20 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi p1_cto, your next steps: your pilot order is placed for week-2. If anything changes on your side, just reply.",
+      "key": "followup:prospect:p1_cto:112:12"
+    },
+    "updated_at": "2026-12-25T23:51:52.947Z"
+  },
+  "brand:practice_linkedin": {
+    "thread": "brand:practice_linkedin",
+    "step": "sent",
+    "form": {
+      "draft": "Automated pre-merge lint, typecheck, and regression test gating on every PR. The file behind this sentence is ev-ci-gate, and you may ask for it.\nThat is how Verified Change Delivery works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner.",
+      "key": "publish_post:practice_linkedin:2:one-file-ev-ci-gate"
+    },
+    "updated_at": "2026-12-25T23:51:54.023Z"
+  }
+}
