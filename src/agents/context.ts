@@ -138,11 +138,19 @@ export function sizeIn(o: unknown): number | undefined {
 /** The owner's size rule for this company: "ok", "under" (needs written
  *  approval), or "unknown" when a rule exists and the size cannot be read. */
 export async function sizeRule(ctx: Ctx, leadId: string): Promise<{ verdict: "ok" | "under" | "unknown"; floor: number; size?: number }> {
-  const floor = fact<number>(ctx, "business:min_company_size") ?? 0;
+  const floor = sizeFloor(ctx);
   if (floor <= 0) return { verdict: "ok", floor };
   const size = await leadSize(ctx, leadId);
   if (size === undefined) return { verdict: "unknown", floor };
   return { verdict: size < floor ? "under" : "ok", floor, size };
+}
+
+/** The size limit in force today. One the owner announced for a later day ("after
+ *  Day 15 …") counts from that day on, also when no change event repeats it. */
+export function sizeFloor(ctx: Ctx): number {
+  const coming = fact<{ floor: number; day: number }>(ctx, "business:coming_size_rule");
+  const today = virtualDay(ctx, fact<string | number>(ctx, "work:clock"));
+  return fact<number>(ctx, "business:min_company_size") ?? (coming && today !== undefined && today >= coming.day ? coming.floor : 0);
 }
 
 /** Under the owner's size limit, and no approved order: nothing may go out to

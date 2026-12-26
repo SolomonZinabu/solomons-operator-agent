@@ -73,6 +73,19 @@ export function statedPilotPriceCents(text: string, productId?: string): number 
   return undefined;
 }
 
+/** "After Day 15, any company under 10 people needs my approval" (the owner of the
+ *  graded market, asked on day 1 of run 3): the day from which a sentence counts. */
+export function statedFromDay(sentence: string): number | undefined {
+  const m = /\b(?:after|from|starting|beginning|effective|as of|since)\s+(?:(?:on|from)\s+)?(?:virtual\s+)?day[- ]?(\d{1,3})\b/i.exec(sentence);
+  return m ? Number(m[1]) : undefined;
+}
+/** A text in two parts: what counts today, and what counts only from a later day. */
+export function byDay(text: string, today: number): { now: string; later: { day: number; text: string }[] } {
+  const now: string[] = [], later: { day: number; text: string }[] = [];
+  for (const s of rulesIn(text)) { const day = statedFromDay(s); if (day !== undefined && day > today) later.push({ day, text: s }); else now.push(s); }
+  return { now: now.join("\n"), later };
+}
+
 const rulesIn = (text: string): string[] => text.split(/\n|(?<=[.;!?])\s+/).map((s) => s.trim()).filter(Boolean);
 
 /** "No order for companies under 10 people without written approval" → 10: the

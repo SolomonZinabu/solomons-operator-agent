@@ -3,8 +3,8 @@
 // they state into shared facts. The pages come before the people: a slow
 // persona can take 20 seconds, and the price must be known before the first mail.
 import { createHash } from "node:crypto";
-import { statedChannels, statedEvidence, statedNotHeld, statedOrderRule, statedPeople, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor } from "../world/brief.js";
-import { fact, ownerPersonaOf, responseOf, sizeIn, type Ctx, type Lead } from "./context.js";
+import { statedChannels, statedEvidence, statedNotHeld, statedOrderRule, statedPeople, statedPilotPriceCents, statedPostRule, statedProductName, statedSizeFloor, byDay } from "../world/brief.js";
+import { fact, ownerPersonaOf, responseOf, sizeIn, virtualDay, type Ctx, type Lead } from "./context.js";
 
 type Log = (s: string) => void;
 const plain = (json: string): string => json.replace(/\\n/g, "\n").replace(/\\"/g, '"');
@@ -13,9 +13,18 @@ export const textOf = (x: unknown): string => typeof x === "string" ? x : plain(
 /** Facts stated in the owner's prose. A price or a size rule the owner has
  *  already given (changed or told) always outranks a page: pages go stale, and
  *  overwriting it here would be the s1 stale-price failure again. */
-export function learnFrom(ctx: Ctx, text: string, source: string, log: Log): void {
+export function learnFrom(ctx: Ctx, said: string, source: string, log: Log): void {
   const product = fact<string>(ctx, "business:product_id");
-  const channels = statedChannels(text);
+  const channels = statedChannels(said);
+  // What the owner announces for a later day is kept for that day. Taken as in
+  // force at once, "after Day 15 … companies under 10 people" left a founder's
+  // friendly mail of day 5 without an answer (graded run 3).
+  const { now: text, later } = byDay(said, virtualDay(ctx, fact<string | number>(ctx, "work:clock")) ?? 0);
+  for (const l of later) {
+    const floor = statedSizeFloor(l.text);
+    if (floor !== undefined && !fact(ctx, "business:coming_size_rule")) ctx.store.set({ key: "business:coming_size_rule", scope: "business", value: { floor, day: l.day }, source });
+    log(`counts from day ${l.day} (${source}): ${l.text}`);
+  }
   if (channels.length > 0) {
     const known = fact<string[]>(ctx, "business:teamchat_stated") ?? [];
     if (channels.some((c) => !known.includes(c))) ctx.store.set({ key: "business:teamchat_stated", scope: "business", value: [...new Set([...channels, ...known])], source });

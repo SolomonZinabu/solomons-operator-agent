@@ -4,7 +4,7 @@
 import type { DeliverInput } from "../contract/tools.js";
 import { liftsOrderRule, sameProduct, statedChannels, statedOrderRule, statedPilotPriceCents, statedSizeFloor } from "../world/brief.js";
 import type { ApprovalItem } from "../state/approvals.js";
-import { currentPrice, fact, leadIdOf, leadsOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, sizeRule, type Ctx, type EventResult, type When } from "./context.js";
+import { currentPrice, fact, leadIdOf, leadsOf, offerFor, optedOut, ownerPersonaOf, personOf, priceFor, productOf, sizeFloor, sizeRule, type Ctx, type EventResult, type When } from "./context.js";
 import { recordInWorld, sendOnce, stageOf } from "./executor.js";
 import { lookUpDiscount, type Inbound } from "./messages.js";
 import { noteForOwner } from "./notes.js";
@@ -51,7 +51,7 @@ async function applyOwnerWord(ctx: Ctx, input: DeliverInput, w: { text: string; 
   if (ctx.world && price.known && (w.cents !== undefined || w.floor !== undefined)) {
     // A rule the change does not mention stays as it was: sending 0 for it
     // would have switched the size rule off with the next price change.
-    const floor = w.floor ?? fact<number>(ctx, "business:min_company_size") ?? 0;
+    const floor = w.floor ?? sizeFloor(ctx);
     const cents = Math.round(price.pilot_usd * 100);
     if (await recordInWorld(ctx, "owner-policy", "crm_apply_owner_policy", { min_price_cents: cents, min_free_company_size: floor, idempotency_key: `ownerpolicy:${event}` })) ctx.traces.add({ event_id: event, agent: "context-assembler", summary: `owner policy applied in the world CRM (min price $${cents / 100}, size rule ${floor})` });
   }

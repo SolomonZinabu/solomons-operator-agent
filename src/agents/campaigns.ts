@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { DeliverInput } from "../contract/tools.js";
 import type { Evidence } from "../world/brief.js";
 import type { ChannelInfo } from "./research.js";
-import { fact, leadsOf, offerFor, optedOut, responseOf, sizeRule, ticksAreRare, virtualDay, virtualMs, type Ctx, type Lead } from "./context.js";
+import { fact, leadsOf, offerFor, optedOut, responseOf, sizeFloor, sizeRule, ticksAreRare, virtualDay, virtualMs, type Ctx, type Lead } from "./context.js";
 import { recordStage, stageOf } from "./executor.js";
 import { runAction } from "./gate.js";
 import { noteForOwner } from "./notes.js";
@@ -155,7 +155,7 @@ async function contactNext(ctx: Ctx, c: ContactCampaign, input: DeliverInput): P
   const t = c.templates[0]!;
   const words = wordsFrom(ctx);
   if (!words.first_evidence) return;   // R7: no claim without a file
-  const floor = fact<number>(ctx, "business:min_company_size") ?? 0;
+  const floor = sizeFloor(ctx);
   const cards = leadsOf(ctx).filter((l) => l.contact && !optedOut(ctx, l.contact) && [undefined, "new"].includes(stageOf(ctx, l.id) ?? l.stage) && fact(ctx, `prospect:${l.contact}/last_reply`) === undefined)
     .map((l) => ({ l, card: researchCard(l, floor) })).sort((a, b) => b.card.fit - a.card.fit);
   for (const { l, card } of cards) if (JSON.stringify(fact(ctx, `work:card/${l.id}`)) !== JSON.stringify(card)) ctx.store.set({ key: `work:card/${l.id}`, scope: "work", value: card, source: "crm_list_leads" });

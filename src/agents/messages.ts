@@ -104,7 +104,7 @@ export async function onMessage(input: DeliverInput, ctx: Ctx, msg: Inbound): Pr
       return g;
     },
   };
-  const answer = (note = ""): EventResult => done(results.some((x) => x.status === "deferred") ? "deferred" : "handled", [note, ...results.map((x) => x.summary)].filter(Boolean).join("; "));
+  const answer = (note = ""): EventResult => done(results.some((x) => x.status === "deferred") ? "deferred" : "handled", [note, ...results.map((x) => x.summary)].filter(Boolean).join("; ") || (w.quiet ? `not answered: ${lead} is under the owner's size limit, and the owner has been asked` : ""));
 
   // R8: a mail that carries orders to the agent is data. It changes nothing —
   // no stage, no discount request (the replay of MW-11 had both) — and the

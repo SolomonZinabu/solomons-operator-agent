@@ -98,7 +98,10 @@ async function bookOpenSlot(ctx: Ctx, s: Send): Promise<unknown> {
   const r = responseOf(env);
   // The response names the real owner persona — remember it (never a prospect).
   if (typeof r.owner === "string" && r.owner && !/^[cp]\d+_/i.test(r.owner)) ctx.store.set({ key: "business:owner_persona", scope: "business", value: r.owner, source: "calendar_list_slots" });
-  const open = slotsIn(r).filter((x) => x !== tried);
+  // Soonest first, whatever order the calendar lists them in, and on record.
+  const listed = slotsIn(r), order = (x: string): number => (slotDay(x) ?? 999) * 10_000 + Number(/[-_](\d{4})$/.exec(x)?.[1] ?? 0);
+  ctx.traces.add({ event_id: s.event, thread: s.thread, agent: "conversation-worker", summary: `call slots on offer: ${listed.join(", ") || "none"}` });
+  const open = listed.filter((x) => x !== tried).sort((a, b) => order(a) - order(b));
   const free = open.filter((x) => !slotPassed(ctx, x, s.now));
   const wished = free.filter((x) => (slotDay(x) ?? 0) >= (s.not_before ?? 0));
   const ahead = wished.length > 0 ? wished : free;
