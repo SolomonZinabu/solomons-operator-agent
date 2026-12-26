@@ -1,0 +1,18 @@
+[
+  {
+    "key": "standing:prospect:p1_cto:233",
+    "thread": "prospect:p1_cto",
+    "action": "pilot_order",
+    "evidence": "Hi p1_cto, your pilot order is confirmed and placed at 4000 USD, to start in week-2. I will keep you posted on its progress. Backed by: ev-ci-gate, ev-deterministic-replay, ev-audit-log, ev-soc2-type1, ev-sla-995, ev-case-study-saas.",
+    "tier": "wait",
+    "rule": "R5",
+    "on_yes": "place the order, then confirm it",
+    "on_no": "no order; tell the customer it was not approved",
+    "refusal": "Hi p1_cto, thank you for waiting. The owner has not approved this pilot order, so it will not be placed. The owner will contact you about the next step. Pricing on request.",
+    "id": "a1",
+    "created_at": "2026-12-26T03:35:15.016Z",
+    "decision": "yes",
+    "decided_at": "2026-12-26T03:35:15.019Z",
+    "note": "standing permission: an order at the price in force needs no approval unless one of the owner's rules asks for it"
+  }
+]

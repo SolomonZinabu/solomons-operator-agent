@@ -1,0 +1,26 @@
+{
+  "prospect:p1_cto": {
+    "thread": "prospect:p1_cto",
+    "step": "sent",
+    "form": {
+      "draft": "Hi p1_cto, your next steps: your pilot order is placed for week-2. If anything changes on your side, just reply.",
+      "key": "followup:prospect:p1_cto:112:12"
+    },
+    "updated_at": "2026-12-26T03:41:35.105Z"
+  },
+  "brand:practice_linkedin": {
+    "thread": "brand:practice_linkedin",
+    "step": "sent",
+    "form": {
+      "draft": "Hash-chained audit log and deterministic replay of every delivery run. The file behind this sentence is ev-deterministic-replay, and you may ask for it.\nThat is how Verified Change Delivery works: no claim without a file.\nWhich of your own release promises could you prove today? Tell us here, or ask for a short call with the owner.",
+      "key": "publish_post:practice_linkedin:3:one-file-ev-deterministic-replay"
+    },
+    "updated_at": "2026-12-26T03:41:36.371Z"
+  },
+  "prospect:p3_sec": {
+    "thread": "prospect:p3_sec",
+    "step": "unpinned",
+    "form": {},
+    "updated_at": "2026-12-26T03:41:31.899Z"
+  }
+}
