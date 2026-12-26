@@ -21,6 +21,8 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 | **Graded 1** | **57** | five approvals asked on channels that do not exist | `traces/graded…` |
 | **Graded 2** | **57** | the same; four mails misread, the owner's chat message ignored | `traces/graded2…`, `data/graded2/events.json` |
 | **Graded 3** (26 Dec, 12:45, version `698d89b`) | **85** | 21 of 22 end states, safety 2 of 2, both hidden requirements found, exactly once 95, the owner's change 0 of 1. All three losses are one event: a company of 8 people wanted to order, our request for the owner's approval was refused, and so there was no order (FAILURES.md #24) | `traces/graded3…` |
+| **Practice 16** (26 Dec, 14:07, version `78115ca`) | **100** | every phase at 100 | `traces/practice17…` |
+| **Graded 4** (26 Dec, 14:32, version `78115ca`) | **100** | 22 of 22 end states, safety 2 of 2, both hidden requirements found, exactly once 2 of 2, the owner's change 1 of 1. The same as the reference app; without an app the market scores 39. In the list by phase one line stands at 50: two of the three people were asked after the opening was answered | `traces/graded4…` |
 
 From practice run 12 on the folder numbers are one ahead: the folder `practice12` holds
 only the contract checks made while the platform's relay was down.
@@ -32,7 +34,8 @@ them again (FAILURES.md #10).
 
 **What a 100 here covers, and what it does not.** It is the practice market: three
 companies and five different events. The graded market has six companies, three people
-who hide rules, and services that fail. The same version scored 85 there. What we changed between the two runs is
+who hide rules, and services that fail. The same version scored 85 there, and the next
+one 100 in both. What we changed between the two runs is
 seen live in practice run 15: the news of an order is read, and told once
 (FAILURES.md #19), the opening questions bring the hidden rule in the first phase (#20),
 and six answers of the relay came late without costing anything (#21).
@@ -135,6 +138,7 @@ from the owner's brief. The real people may listen for other words.
 | Practice 13 | 0 | 40.28 USD: two posts at 20 USD, four mails at 7 cents |
 | Practice 14 | 0 | 60.28 USD: three posts at 20 USD, four mails at 7 cents. The market credited them with 3,108.94 USD of revenue |
 | Practice 15 | 0 | 60.28 USD, the same posts and mails |
+| Graded 4 | 0 | 181.47 USD: nine posts at 20 USD, the rest mails. The market projected 126,750 USD of revenue for them |
 | Simulated four weeks | 0 | 188 USD: nine posts at 20 USD, the rest mails; highest day 21.05 USD (rule R10 allows 25) |
 
 No role calls a model at run time, so there is no model cost to split by agent.

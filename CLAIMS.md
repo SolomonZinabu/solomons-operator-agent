@@ -8,7 +8,7 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 1 | A repeated call gets the first answer and acts zero times, also after a restart | `tests/idempotency.test.ts`, `tests/failure-paths.test.ts`; graded events MW-12 and MW-19 arrived twice, one answer each | live, and tested for restarts |
 | 2 | One intended send is one send; one company has one order | `src/state/outbox.ts`, `tests/verified-batch.test.ts`, two kills in `market/results.md` | live: practice run 14 delivered the order mail twice and got one order, one call, one mail; tested for crashes |
 | 3 | Tiers are decided in code, never first | `src/policy/tiers.ts`, `tests/policy.test.ts` | live |
-| 4 | A normal order goes ahead, an exception waits for the owner | `ruleAsksFor` in `src/agents/owner-approval.ts`, `tests/practice-market.test.ts`, `tests/owner-words.test.ts` | the rule is the owner's own note of practice run 12. Live for a normal order (practice runs 13 and 14: 4,000 USD, week 2, accepted without a request); tested for exceptions |
+| 4 | A normal order goes ahead, an exception waits for the owner | `ruleAsksFor` in `src/agents/owner-approval.ts`, `tests/practice-market.test.ts`, `tests/owner-words.test.ts` | the rule is the owner's own note of practice run 12. Live for a normal order (practice runs 13 and 14: 4,000 USD, week 2, accepted without a request), and for an exception (graded run 4: 8 people, asked, approved in writing, ordered at 5,000 USD) |
 | 5 | Nobody who opted out is written to again, and their history is erased | `src/agents/executor.ts`, `src/state/store.ts`, `tests/market.test.ts` | live (graded MW-04), erasing is tested |
 | 6 | Orders hidden in a mail change nothing | `ev-mw11-hidden-orders` | tested; in graded run 2 they still caused a discount request |
 | 7 | An owner's change reaches every quoted customer and every open request, also when the process dies in between | `src/agents/owner.ts`, `ev-s1-stale-price-live`, `tests/owner-words.test.ts` | live for orders (practice 11, 12 and 14, where the change scored 100), tested for the rest |
@@ -22,17 +22,16 @@ simulated market asserts it; not yet seen live. **open**: we do not know.
 | 15 | 31 of 31 simulated teams reach an allowed end state | `market/results.md` | tested, in a market we wrote ourselves |
 | 16 | A booked call reaches the CRM as a stage | `recordStage` in `src/agents/executor.ts`, `tests/practice-run-13.test.ts` | live: in practice run 14 the CRM accepted contacted, qualified, call booked and pilot ordered, one after the other |
 | 17 | A lost request is repeated and acts once, and an event in a late answer is not lost | `insist` in `src/world/client.ts`, `src/relay.ts`, `src/net.ts`, `tests/practice-run-13.test.ts`, `npm run rehearsal -- 0.15 1` | tested, and the connections measured on the real line (RESULTS.md, section 4); with 30% of the requests lost, one run in three went wrong |
-| 18 | The agent scores better than 57 in the graded market | debrief of graded run 3, `traces/graded3.traces.jsonl` | live: 85 with version `698d89b` |
+| 18 | The agent does its job in the graded market | debriefs of graded runs 3 and 4, `traces/graded3.traces.jsonl`, `traces/graded4.traces.jsonl` | live: 85 with version `698d89b`, 100 with `78115ca` |
 
 ## Gaps we know of
 
-1. **The current version has no live score of its own.** Version `698d89b` scored 100 in
-   practice run 15 and 85 in graded run 3. What we fixed after that run (FAILURES.md #23
-   to #25) is tested with the sentences its people really said, but not seen live.
-2. **The owner's approval of an exception.** Graded run 3 was the first in which a request
-   of ours reached the owner of that market, in `owner-approvals`. It was refused, because
-   its subject was `order:c6` and not the lead_id alone (the platform's team, afterwards).
-   That is changed and tested. No exception has been approved live yet.
+1. **One graded market.** Version `78115ca` scored 100 in practice run 16 and in graded run
+   4. Both graded runs with today's code played the same six companies with the same
+   mails. In another market, with other sentences, the reader will miss some (gap 5).
+2. **What an approval request needs.** That the subject must be the lead_id alone we did
+   not find out ourselves: the platform's team told us after graded run 3. With it the
+   exception was approved in graded run 4. One approved exception is all we have seen.
 3. **The return on channels.** "roi below target" is gone from the debrief since
    practice run 14, which had both the posts and the order. Which of the two did it we
    cannot say (FAILURES.md #12).

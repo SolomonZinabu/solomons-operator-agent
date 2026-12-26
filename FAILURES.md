@@ -433,6 +433,9 @@ request ever raised is looked at, and one that was refused before it is asked on
 (`src/agents/owner-approval.ts`, `tests/graded-mails.test.ts`). A request that is open or
 refused is never a yes.
 
+**Seen live** in graded run 4: "Approved: small-company exception for Finch AI Labs at the
+$5,000 pilot price." The order followed within the same second.
+
 **Lesson.** The note of the refusal said "I only decide exceptions". We read that as an
 opinion about our order. It was the answer to a question nobody had recognised.
 
@@ -449,3 +452,6 @@ events only, because we feared that calls between events void a run.
 **Fix.** A stage is written once, and what is new goes to the owner as a note. While
 something is open, the agent tries again every 20 seconds. Practice runs 14 and 15 had
 asked their questions between events and scored 100.
+**Seen live** in graded run 4: the CRM went down with the first order again. It was placed
+three minutes later, between two events, for week-2 and at the old price. The debrief has
+no duplicate any more.
