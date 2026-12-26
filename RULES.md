@@ -84,3 +84,8 @@ Who wants what, at which price, from when, which rule stopped it, and the exact
 words that go out on a yes. A no has its own text: it once reused the approved
 one, and would have told a refused customer "your pilot order is confirmed"
 (FAILURES.md #11).
+
+Its subject is the company's `lead_id` and nothing else, because the market finds the
+owner's written decision by it (FAILURES.md #24). If a rule of the owner asks for the
+approval, the reason names that rule in its first sentence. A request that is open or
+refused is never a yes.

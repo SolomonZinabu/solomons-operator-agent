@@ -31,7 +31,7 @@ npm run rehearsal:graded   # all events of graded run 2 at six times the speed, 
 npm start             # MCP server on PORT (default 18100), POST /mcp
 ```
 
-Node 22 or later. No key and no model is needed for any of these. The live run
+Node 22.19 or later. No key and no model is needed for any of these. The live run
 uses `npm run supervise` with `SUPERVISE_TARGET=src/relay-worker.ts` and the
 relay address and key in `.env` (never committed). Give each run its own folder
 with `DATA_DIR=data/<run>`.

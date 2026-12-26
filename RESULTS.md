@@ -28,7 +28,7 @@ scored by Sim Hours, the **simulated market** and the **evals** are ours.
 From practice run 12 on the folder numbers are one ahead: the folder `practice12` holds
 only the contract checks made while the platform's relay was down.
 
-In both graded runs the agent sent 9 mails, asked for 5 approvals, got no
+In graded runs 1 and 2 the agent sent 9 mails, asked for 5 approvals, got no
 decision and placed no order. It recorded two opt-outs, and one was a mistake: an
 interested engineer wrote that a *colleague* had opted out, and we never answered
 them again (FAILURES.md #10).
